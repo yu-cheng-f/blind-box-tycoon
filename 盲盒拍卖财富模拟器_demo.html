@@ -1500,6 +1500,8 @@ function resumeGame(){
     if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){ S.secPrev[x.code] = x.price; x.dayOpen = x.price; });
   }
   if(!S.pity) S.pity = { miss:0 };
+  /* V4.17 旧档补齐：馆藏升级次数（老档一律视为还没用过） */
+  (S.museum || []).forEach(function(m){ if(typeof m.swap !== 'number') m.swap = 0; });
   S.commission = S.commission || null; S.freeRepo = !!S.freeRepo;
   if(typeof S.discount !== 'number') S.discount = null;
   if(!Array.isArray(S.team)) S.team = S.talent ? [S.talent] : null;
@@ -1568,6 +1570,15 @@ function ticketPay(){
   return Math.round(raw * (eq('curator') ? 1.15 : 1));
 }
 function museumHasSame(name){ return S.museum.some(m => m.name === name); }
+/* 馆藏同款规则：一件同名只收一件；但允许用「更值钱的同款」升级一次（每件仅一次，不返现金）。
+   返回 new=可新收 / swap=可替换 / low=馆里那件更贵 / used=替换机会已用掉 */
+function museumCheck(it){
+  const m = S.museum.find(function(x){ return x.name === it.name; });
+  if(!m) return { st:'new' };
+  if((m.swap || 0) >= 1) return { st:'used', m:m };
+  if((it.base || 0) <= (m.value || 0)) return { st:'low', m:m };
+  return { st:'swap', m:m };
+}
 
 /* ================= 音效（WebAudio 合成） ================= */
 let AC = null;
@@ -1859,7 +1870,7 @@ function collectModal(o){
   const tp = sellPrice(o.base);
   const tk = museumTicketOf(o.base);
   const full = S.store.length >= S.storeCap;
-  const dup = museumHasSame(o.name);
+  const mck = museumCheck(o);
   S._pending = o;
   flash('藏品三选一 · ' + (o.from || '开箱'),
     o.art +
@@ -1872,8 +1883,11 @@ function collectModal(o){
     '<button class="btn" onclick="collectSell()">直接出售 +' + money(tp) + '（随行情波动）</button>' +
     '<button class="btn ghost" onclick="collectStore()" '+(full?'disabled':'')+'>' +
       (full ? '库房已满（' + S.storeCap + ' 格）' : '存入私人库房（点亮图鉴，可囤货等牛市）') + '</button>' +
-    '<button class="btn ghost" onclick="collectDonate()" '+(dup?'disabled':'')+'>' +
-      (dup ? '博物馆已有同款，不再重复收藏' : '捐赠博物馆（日票 +' + money(tk) + '，永久）') + '</button>' +
+    '<button class="btn ghost" onclick="collectDonate()" '+((mck.st==='low'||mck.st==='used')?'disabled':'')+'>' +
+      (mck.st === 'new'  ? '捐赠博物馆（日票 +' + money(tk) + '，永久）'
+       : mck.st === 'swap' ? '升级馆藏（日票 ' + money(museumTicketOf(mck.m.value)) + ' → ' + money(tk) + '，每件限一次）'
+       : mck.st === 'low'  ? '馆里那件同款更值钱（' + money(mck.m.value) + '）'
+       : '馆里同款已用过唯一的替换机会') + '</button>' +
     (full ? '<p class="sub center" style="margin-top:6px">库房满了：可以当场出售，或先去库房处理一件</p>' : ''), {noClose:true});
 }
 /* 拍卖开箱走完三选一后必须清场，否则拍卖行残留一个已结束的假场子，点啥都没反应 */
@@ -1906,10 +1920,32 @@ function setCheckAnnounce(name){
   return null;
 }
 function collectDonate(){
-  const o = S._pending;
-  if(museumHasSame(o.name)){ closeMask(); return; }  /* 同款只收一件，双保险 */
+  const o = S._pending; if(!o) { closeMask(); return; }
+  const ck = museumCheck(o);
+  if(ck.st === 'swap'){
+    /* 同款但更值钱：升级馆藏，替换不返现金（换钱那是「出售」的事） */
+    const oldT = museumTicketOf(ck.m.value);
+    ck.m.value = o.base; ck.m.ticket = museumTicketOf(o.base); ck.m.art = o.art || ck.m.art; ck.m.swap = 1;
+    say('馆藏升级：【' + o.name + '】换成估值 ' + money(o.base) + ' 的那件，日票 ' + money(oldT) + ' → ' + money(ck.m.ticket) + '（不返现）');
+    auctionCleanup(); S._pending = null; closeMask(); renderAll();
+    return;
+  }
+  if(ck.st === 'low' || ck.st === 'used'){
+    /* 收不了：给变现出口，别让玩家白丢一件东西 */
+    const v = Math.round(sellPrice(o.base) * setBonusOf(o.name));
+    say('博物馆已有同款【' + o.name + '】（' + (ck.st==='used' ? '且已用过替换机会' : '估值更高 ' + money(ck.m.value)) + '），这件不再收藏');
+    flash('馆里已有同款',
+      '<div class="center" style="margin:4px 0"><b>' + o.name + '</b></div>' +
+      '<p class="sub center">馆藏那件估值 ' + money(ck.m.value) + '，' +
+        (ck.st === 'used' ? '已经用过唯一的升级机会。' : '比这件更值钱，没必要换。') + '</p>' +
+      '<p class="sub center">这件可以当场变现。</p>' +
+      '<button class="btn" onclick="collectSell()">直接出售 +' + money(v) + '</button>' +
+      '<button class="btn ghost" onclick="collectStore()" '+(S.store.length>=S.storeCap?'disabled':'')+'>' +
+        (S.store.length>=S.storeCap?'库房已满':'存入私人库房') + '</button>', {noClose:true});
+    return;
+  }
   const tk = museumTicketOf(o.base);
-  S.museum.push({ name:o.name, value:o.base, ticket:tk, art:o.art });
+  S.museum.push({ name:o.name, value:o.base, ticket:tk, art:o.art, swap:0 });
   say('【' + o.name + '】捐赠博物馆，日票 +' + money(tk));
   const sd = setCheckAnnounce(o.name);
   if(sd) say('✨ 套装【' + sd.n + '】集齐！对应藏品出售价 ×' + sd.b + ' 永久生效');
@@ -2057,7 +2093,9 @@ function daysToAuction(){ return (AUCTION_EVERY - ((S.day - 1) % AUCTION_EVERY))
 
 function auctionLot(){
   /* 12 件拍品从 V3.2 藏品体系生成：真品/画/杂物混合，估值=基准×市场 */
-  const r = Math.random();
+  const _am = MAPS[S.map] || MAPS.home;
+  const _q = AUCTION_Q[S.map] || 0;    /* 场子越硬，杂件越少、品级越高 */
+  const r = Math.random() * (1 - _q * 0.5);
   let name, base, art, gtag, paint = null;
   if(r < 0.22){
     const p = genPaint();
@@ -2068,7 +2106,9 @@ function auctionLot(){
     gtag = '<span class="tag y">' + p.status + '</span>';
   } else if(r < 0.82){
     const cat = pick(ITEM_CATS);
-    const era = weightedPick(ERAS), g = rollGrade();
+    const era = weightedPick(ERAS);
+    let g = rollGrade();
+    if(_q && Math.random() < _q * 0.55) g = Math.min(7, g + 1);   /* 好场子偶尔高一级成色 */
     name = pick(cat.items) + ' · ' + era.n;
     base = Math.max(30, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult / 10) * 10);
     art = itemArt({a:cat.a, photo:cat.photo});
@@ -2081,52 +2121,53 @@ function auctionLot(){
     gtag = '<span class="tag">杂件</span>';
   }
   /* 地图分层：同样的老物件，在快递站是地摊价，在古董街就是拍卖价 */
-  const _am = MAPS[S.map] || MAPS.home;
   base = base * (_am.aucScale || 1) * (0.7 + S.market*0.3);
   base = Math.max(_am.aucMin || 20, Math.min(_am.aucMax || 1e12, base));
   base = Math.max(10, Math.round(base / 10) * 10);
   return { name, base, art, gtag, paint, est:base, used:false,
            tier:{ name, base:Math.max(10, Math.round(base*0.25/10)*10), est:[base, base] } };
 }
-/* V4.16 压轴件分三档：不是每场都要押上身家。
-   多数场次是「小重器」（估值只占现金两三成，抢的人少），
-   偶尔撞上「孤品」（估值接近全部身家，才是真正的恶战）。 */
+/* V4.17 压轴件按地图分级：前面的场子只出小件，越往后越可能撞上「得压上全部身家」的孤品。
+   档位一律不对外标注——图录只给估值，值不值得举牌自己判断。 */
+const BIG_PUSH = { home:0, area:0, cont:0.02, air:0.10, old:0.16, customs:0.26, rich:0.36, sea:0.46, anti:0.58 };
+/* 各图拍品档次：0=地摊杂件多，1=几乎全是真品/字画。越贵的东西越配得上越高的起拍价 */
+const AUCTION_Q = { home:0, area:0.06, cont:0.14, air:0.24, old:0.30, customs:0.38, rich:0.48, sea:0.56, anti:0.66 };
 const BIG_TIERS = [
-  { k:'light', p:0.56, est:[0.16, 0.38], cap:[0.76, 1.04], wallet:0.70, nm:'压轴 · 小重器',
-    tip:'图录存疑 · 轻注' },
-  { k:'mid',   p:0.31, est:[0.40, 0.72], cap:[0.78, 1.06], wallet:0.95, nm:'压轴 · 重器',
-    tip:'图录存疑 · 重注' },
-  { k:'top',   p:0.13, est:[0.78, 1.02], cap:[0.80, 1.08], wallet:0.99, nm:'压轴 · 孤品',
-    tip:'图录存疑 · 豪赌' }
+  { k:'light', est:[0.14, 0.34], cap:[0.72, 0.98], wallet:0.55 },
+  { k:'mid',   est:[0.34, 0.62], cap:[0.75, 1.02], wallet:0.80 },
+  { k:'top',   est:[0.62, 0.88], cap:[0.78, 1.06], wallet:0.95 },
+  { k:'allin', est:[0.86, 1.04], cap:[0.96, 1.02], wallet:0.99 }
 ];
+function bigTierOf(k){
+  return BIG_TIERS.find(function(t){ return t.k === k; }) || BIG_TIERS[0];
+}
 function rollBigTier(){
-  const r = Math.random(); let acc = 0;
-  for(let i=0;i<BIG_TIERS.length;i++){
-    acc += BIG_TIERS[i].p;
-    if(r < acc) return BIG_TIERS[i];
-  }
-  return BIG_TIERS[0];
+  const push = BIG_PUSH[S.map] || 0;   /* 越往后的地图，大货与恶战越多 */
+  const r = Math.random();
+  if(r < push * 0.34)  return bigTierOf('allin');   /* 只有后段场子才可能：必须压上全部身家 */
+  if(r < push)         return bigTierOf('top');
+  if(r < push + 0.36)  return bigTierOf('mid');
+  return bigTierOf('light');
 }
 function bigAuctionAvail(){
   return MAP_ORDER.indexOf(S.map) >= 2 && !S.brokeLock && S.day >= 6;
 }
 function bigLot(){
-  const lot = auctionLot();
+  /* 估值上百万的东西不会是一把纽扣：重掷到像样的真品/字画为止 */
+  let lot = auctionLot();
+  for(let i = 0; i < 6 && /杂件/.test(lot.name); i++) lot = auctionLot();
   const cash = Math.max(2000, S.money);
   const nw = Math.max(cash, netWorth());
   const bt = rollBigTier();
-  /* 估值锚在「这一档占你现金多少」，再受净资产约束——不是每次都等于全部身家 */
-  /* 净资产只做「别把钱全压在拍卖上」的兜底，不压住档位本身——
-     否则净资产≈现金时，最高档的孤品也永远到不了大半身家 */
+  /* 净资产只做「别把钱全压在拍卖上」的兜底，不压住档位本身 */
   const est = Math.max(1200, Math.round(Math.min(cash * rnd(bt.est[0], bt.est[1]), nw * 0.88) / 100) * 100);
   lot.est = est;
   lot.base = est;
   lot.big = true;
   lot.bigTier = bt.k;
-  /* 压轴件图录只给物名，藏起年代/真伪——落槌鉴定才见真章 */
-  const nm = lot.tier.name.split(' · ')[0];
-  lot.gtag = '<span class="tag" style="color:#e8b84a;border-color:#e8b84a">' + bt.tip + '</span>';
-  lot.tier = { name: bt.nm + ' · ' + nm, base: Math.max(50, Math.round(est * 0.35 / 10) * 10), est:[est, est] };
+  /* 图录只给物名与估值，藏起年代/真伪/是不是大拍——落槌才见真章 */
+  lot.gtag = '<span class="tag" style="color:#e8b84a;border-color:#e8b84a">图录存疑</span>';
+  lot.tier = { name: lot.name, base: Math.max(50, Math.round(est * 0.35 / 10) * 10), est:[est, est] };
   return lot;
 }
 /* 压轴专属倍率：期望约 1.14 倍，尾部极厚——大头留给你赌，不白送 */
@@ -2152,8 +2193,12 @@ function rollOffers(){
     if(special){
       /* 专场只刷书画 */
       const p = genPaint();
+      const am = MAPS[S.map] || MAPS.home;
       lot.name = p.name + ' · ' + p.painter;
-      lot.base = int(p.v[0], p.v[1]);
+      /* 名画同样要过地图分层：专场的画在古董街也是几十万起，不该掉回地摊价 */
+      let pb = int(p.v[0], p.v[1]) * (am.aucScale || 1) * (0.7 + S.market*0.3);
+      pb = Math.max(am.aucMin || 20, Math.min(am.aucMax || 1e12, pb));
+      lot.base = Math.max(10, Math.round(pb/10)*10);
       lot.art = itemArt({a:'fan', photo:'scroll'});
       lot.paint = p;
       lot.gtag = '<span class="tag y">' + p.status + '</span>';
@@ -2183,19 +2228,19 @@ function startAuction(offer){
     usedSkills:{},
     ais: AI_TYPES.map((a, ai) => {
       /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
-      const aiEst = offer.est * rnd(0.70, 1.12);
+      /* 大额标的大家都会多看一眼，AI 的估值误差跟着收窄（小件才容易看走眼） */
+      const aiEst = offer.est * (offer.big ? rnd(0.82, 1.08) : rnd(0.70, 1.12));
       /* m.aiBoost 只有部分地图定义过，缺省必须兜底 0——否则 1+undefined = NaN，
          cap 变成 NaN 后「超上限就退出」永远判不成立，人机会一路顶到你没钱为止 */
       const capRaw = aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + (m.aiBoost || 0));
-      /* 压轴件的心理价：按本场档位在「图录估值」上下浮动，再乘各自的估值误差。
-         小重器有人只肯出估值的九成，孤品才有人一路顶到 1.3 倍；
-         另有硬顶（现金的 70%/95%/99%），保证全押这一手永远接得住、不会必输。 */
+      /* 压轴件的心理价：按本场档位在「图录估值」上下浮动，再乘各自的估值误差；
+         钱包硬顶保证「全押」这一手永远接得住，档位越高越接近全部身家。 */
       let cap = capRaw;
       if(offer.big){
-        const bt = BIG_TIERS.find(function(t){ return t.k === offer.bigTier; }) || BIG_TIERS[1];
-        cap = Math.min(aiEst * rnd(bt.cap[0], bt.cap[1]), S.money * bt.wallet, S.money * 0.99);
+        const bt = bigTierOf(offer.bigTier);
+        cap = Math.min(aiEst * rnd(bt.cap[0], bt.cap[1]), S.money * bt.wallet, S.money * 0.985);
       }
-      cap = Math.max(cap, Math.min(base * 1.05, S.money * 0.99));   /* 起拍价总得有人接 */
+      cap = Math.max(cap, Math.min(base * 1.05, S.money * 0.985));   /* 起拍价总得有人接 */
       return {
         name:a.name, style:a.style, c:a.c, est:aiEst,
         img:IMG['av' + ((ai % 6) + 1)],
@@ -2205,7 +2250,7 @@ function startAuction(offer){
     }),
     done:false, busy:false, reveal:false, accurate:false
   };
-  if(offer.big) say('🎲 压轴大拍开拍：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '——这一件可能让你翻倍，也可能让你见底。');
+  if(offer.big) say('这件标的比别的大一圈：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
   say((offer.trap ? '⚠ 传闻【' + t.name + '】是做局的局中局，便宜有诈——也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
     '（落槌才付款，战术点 ' + (S.ptsBank||0) + '/' + ptsCap() + '）');
   switchTab('auction'); renderAll();
@@ -2236,10 +2281,14 @@ function useSkill(k){
   renderAll();
 }
 
-/* V4.1 压轴大拍：全押当前现金（只在压轴件上开放） */
+/* 全押只在「标的够大」时开放：估值超过现金三成，普通小件没必要押上全部家当 */
+function bigBidOpen(){
+  const A = S.auction;
+  return !!(A && A.est >= S.money * 0.3);
+}
 function allIn(){
   const A = S.auction; if(!A || A.done || A.busy) return;
-  if(!A.big){ say('只有压轴大拍才允许全押'); return; }
+  if(!bigBidOpen()){ say('这件标的太小，没必要押上全部现金'); return; }
   if(S.money <= A.price){ say('现金不足以全押（当前最高价 ' + money(A.price) + '）'); return; }
   A.price = S.money; A.leader = 'player';
   say('你把全部现金 ' + money(S.money) + ' 押了上去——要么翻倍，要么从头再来。');
@@ -2287,8 +2336,8 @@ function aiRound(){
       const giveUp = Math.random() < (ai.quit + tension + nearCap) * (1 + (A.aiRounds || 0) * 0.04)
                      && A.price > ai.est * 0.9;
       const overCap = need > ai.cap;
-      /* 压轴件：出价不得超过玩家现金的 95%，保证「全押」这一手一定接得住 */
-      const overWallet = A.big && need > S.money * 0.95;
+      /* 大额标的：出价不得超过玩家现金的 99%，保证「全押」这一手一定接得住 */
+      const overWallet = A.big && need > S.money * 0.99;
       /* 虚张声势：偶发咬牙超出心理价一手，让「跟到底=大奖」不再成立 */
       const bluff = overCap && !overWallet && !ai.bluffed && Math.random() < 0.14;
       if(bluff){ ai.bluffed = true; }
@@ -2770,7 +2819,7 @@ function renderMe(){
       segs.map(function(x){ return '<span class="sub"><b style="color:' + x.c + '">■</b> ' + x.n + ' ' + money(x.v) + ' · ' + Math.round(x.v/nwv*100) + '%</span>'; }).join('') +
     '</div>' +
     '<p class="sub" style="margin:10px 0 0">' + (investUnlocked()
-      ? '后期靠配置：房产吃租金、股票基金吃波动，拍卖压轴只用来做超额收益。'
+      ? '后期靠配置：房产吃租金、股票基金吃波动，拍卖只用来博超额收益。'
       : '现金占比过高就是钱在空转：解锁「交易所」（6 图 + 净资产 15 万）后，钱才能自己生钱。') + '</p>' +
   '</div></div>';
 
@@ -2843,15 +2892,44 @@ function sellStore(i){
 }
 function donateStore(i){
   const it = S.store[i]; if(!it) return;
-  if(museumHasSame(it.name)){ say('博物馆已有同款【' + it.name + '】，不再重复收藏'); return; }
+  const ck = museumCheck(it);
+  if(ck.st === 'low'){
+    say('馆里那件【' + it.name + '】估值更高（' + money(ck.m.value) + '），不必换成更便宜的'); return;
+  }
+  if(ck.st === 'used'){
+    say('【' + it.name + '】在馆里已经升级过一次，博物馆每件只收一件'); return;
+  }
+  if(ck.st === 'swap'){
+    const oldT = museumTicketOf(ck.m.value), newT = museumTicketOf(it.base);
+    flash('升级馆藏 · ' + it.name,
+      '<div class="center" style="margin:4px 0"><b>' + it.name + '</b></div>' +
+      '<p class="sub center">馆里那件：估值 ' + money(ck.m.value) + ' · 日票 ' + money(oldT) + '</p>' +
+      '<p class="sub center">库里这件：估值 <b>' + money(it.base) + '</b> · 日票 ' + money(newT) + '</p>' +
+      '<p class="sub center">换上去以后日票 +' + money(newT - oldT) + '，<b>不返现金</b>（返钱那是出售）。' +
+        '这件的升级机会用掉就没了。</p>' +
+      '<button class="btn" onclick="donateSwap(' + i + ')">确认替换</button>' +
+      '<button class="btn ghost" onclick="closeMask()">再想想</button>');
+    return;
+  }
   const tk = museumTicketOf(it.base);
-  S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art });
+  S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0 });
   S.store.splice(i,1);
   say('【' + it.name + '】捐赠博物馆，日票 +' + money(tk));
   const sd = setCheckAnnounce(it.name);
   if(sd) say('✨ 套装【' + sd.n + '】集齐！对应藏品出售价 ×' + sd.b + ' 永久生效');
   commCheck();
   renderAll();
+}
+function donateSwap(i){
+  const it = S.store[i]; if(!it) return;
+  const m = S.museum.find(function(x){ return x.name === it.name; });
+  if(!m) return;
+  const oldT = museumTicketOf(m.value);
+  m.value = it.base; m.ticket = museumTicketOf(it.base); m.art = it.art || m.art; m.swap = 1;
+  S.store.splice(i,1);
+  say('馆藏升级：【' + it.name + '】日票 ' + money(oldT) + ' → ' + money(m.ticket) + '（不返现，替换机会已用）');
+  commCheck();
+  closeMask(); renderAll();
 }
 function sellToVisitor(){
   const v = S._visitor;
@@ -3967,7 +4045,9 @@ function renderMuseum(){
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
       '<p>每日门票收益 <b>'+money(t)+'</b>（约估值的 6.7%/天，永久，不受行情波动）</p>' +
       (S.museum.length ? S.museum.map(m =>
-        '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+'</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
+        '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
+          ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
+          '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
         : iconMuseum() + '<p class="sub center">展柜还空着。开出收藏级珍品后，可以选择捐赠。</p>') +
     '</div>' +
     '<div class="card"><h3>🏺 套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
@@ -4153,7 +4233,7 @@ function renderAuction(){
         '<div class="auc-fg">' +
         '<div class="auc-title">' + A.tier.name + '</div>' +
         '<div class="center sub">图录估值 ' + money(A.est) + ' · 落槌才付款，鉴定才见真章</div>' +
-        (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">🎲 压轴大拍 · 单件可翻倍或见底</span></div>' : '') +
+        (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
         (A.art || '') +
         '<div class="price" style="font-size:30px">'+money(A.price)+'<small>当前最高价 · 领先：'+lead+'</small></div>' +
@@ -4163,7 +4243,7 @@ function renderAuction(){
           '<span style="opacity:.7">（跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'）</span></div>' +
         '<div class="skillbar skill2">' + sk + '</div>' +
         (A.trap ? '<p class="sub center" style="color:#d98a76">⚠ 传闻这件是做局的局：便宜背后有诈——也可能真是漏儿</p>' : '') +
-        (A.big ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>🎲 全押 '+money(S.money)+'</button>' : '') +
+        (bigBidOpen() ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>全押 '+money(S.money)+'</button>' : '') +
         '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>'+(A.busy?'⏳ 对手正在出价…':'🔨 加价到 '+money(A.price+minInc(A.est)))+'</button>' +
         '<button class="btn ghost" onclick="playerPass()" '+lock+'>'+((A.leader==='player'||A.leader==='none')?'收槌':'放弃')+'</button>' +
         '<p class="sub" style="margin-top:4px">技能只在轮次间隙释放；干扰技能会被 AI 抵抗，没有稳赢战术。</p>' +
@@ -4196,7 +4276,7 @@ function renderAuction(){
     mapToggleBar() +
     '<div class="card"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
       '<p class="sub">以拍品图录估值为基准：75% 的拍品真实价值在 0.2–2 倍（估值大体靠谱）｜20% 值 3–20 倍（捡漏）｜少数拍品能翻几十上百倍。地摊最容易捡出 extreme 漏儿；越贵的场子倍数越收敛——几十上百万的拍品，没人会看走眼 100 倍。举牌需谨慎，落槌不后悔。</p>' +
-      '<p class="sub" style="margin-top:6px;color:#c8a35a">🎲 从第 3 张地图起，每场最后一件是<b>压轴大拍</b>，分三档：<b>小重器</b>（估值约占现金两三成，抢的人少，常常三五成身家就能拿下）、<b>重器</b>（约五到七成）、<b>孤品</b>（贴近全部身家，才是真正的恶战）。档位不是每场都一样，撞上什么看运气。压轴件额外开放「全押」。</p>' +
+      '<p class="sub" style="margin-top:6px;color:#c8a35a">越往后走，场子里的大货越硬：偶尔会撞上一件估值压着你大半身家的标的。标的估值超过现金三成时，额外开放「全押」这一手——但值不值得押，自己判断。</p>' +
     '</div>' +
     ((S.streak||0) >= 2 ? '<div class="card"><h3>🔥 触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
       '<p class="sub">连败逆袭生效：鉴定捡漏/真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'%（相对）。胆子大就上，输了明天更猛。</p></div>' : '') +
@@ -4215,7 +4295,7 @@ function renderAuction(){
           '<div class="lot-tag">' + (o.gtag || '') + '</div>' +
           '<div class="lot-est">图录估值 ' + money(o.est) + '</div>' +
           '<div class="lot-price">' + (o.used ? '已落槌' : (poor ? '资金不足' : '起拍 ' + money(baseV))) + '</div>' +
-          (o.big ? '<div class="risk" style="margin:2px 0 0;color:#e8b84a">🎲 压轴大拍</div>' : (risky && !o.used ? '<div class="risk" style="margin:2px 0 0">⚠ 50%+</div>' : '')) +
+          (risky && !o.used ? '<div class="risk" style="margin:2px 0 0">⚠ 50%+</div>' : '') +
         '</div>';
       }).join('') +
       '</div>' +
