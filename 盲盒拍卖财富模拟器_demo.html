@@ -775,42 +775,43 @@ function probeCost(sk){
 function probeClue(sk, b){
   const L = b.loot, lv = (S.probeLv && S.probeLv[sk.k]) || 1;
   const fine = lv >= 2;
+  const C = (L.cat && typeof L.cat === 'object') ? L.cat : L;   /* 修复：真品箱品类字段扁平存本体（L.cat 只是名字字符串），残次/仿品才挂完整品类对象 */
   switch(sk.k){
     case 'xray': {
       if(L.type === 'empty') return '轮廓：内部空荡，似乎只有填充物。';
       if(L.type === 'junk')  return '轮廓：不规则' + (fine ? '小件杂物' : '物品') + '。';
       if(L.type === 'paint') return '检测到纸本与颜料层，疑似画作或' + (fine ? '印刷品或卷轴' : '平面物') + '。';
-      if(L.type === 'broken')return '轮廓：能分辨出' + L.cat.shape + '，边缘影像' + (fine ? '有缺损阴影' : '模糊') + '。';
-      if(L.type === 'fake')  return '轮廓：标准' + L.cat.shape + '，但' + (fine ? '结构影像偏粗糙' : '质地存疑') + '。';
-      return '轮廓：' + L.cat.shape + (fine ? '，形态规整' : '') + '。';
+      if(L.type === 'broken')return '轮廓：能分辨出' + C.shape + '，边缘影像' + (fine ? '有缺损阴影' : '模糊') + '。';
+      if(L.type === 'fake')  return '轮廓：标准' + C.shape + '，但' + (fine ? '结构影像偏粗糙' : '质地存疑') + '。';
+      return '轮廓：' + C.shape + (fine ? '，形态规整' : '') + '。';
     }
     case 'metal':
       if(L.type === 'empty') return '无任何金属反应。';
       if(L.type === 'junk')  return Math.random() < .5 ? '微弱金属反应。' : '无金属反应。';
       if(L.type === 'paint') return (fine ? '画框' : '边框处') + '检测到金属或含金属颜料。';
-      if(L.type === 'broken')return L.cat.metal ? '检测到金属，但信号杂乱（可能损坏）。' : '无金属反应。';
-      if(L.type === 'fake')  return L.cat.metal ? '检测到金属，材质信号' + (fine ? '偏贱金属' : '一般') + '。' : '无金属反应。';
-      return L.cat.metal ? '检测到金属材质' + (fine ? '，信号饱满' : '') + '。' : '无金属反应。';
+      if(L.type === 'broken')return C.metal ? '检测到金属，但信号杂乱（可能损坏）。' : '无金属反应。';
+      if(L.type === 'fake')  return C.metal ? '检测到金属，材质信号' + (fine ? '偏贱金属' : '一般') + '。' : '无金属反应。';
+      return C.metal ? '检测到金属材质' + (fine ? '，信号饱满' : '') + '。' : '无金属反应。';
     case 'shake':
       if(L.type === 'empty') return '晃动无声，非常轻。';
       if(L.type === 'junk')  return '内部有细碎小件碰撞声。';
       if(L.type === 'paint') return '内部有轻微纸张摩擦声，物品较薄。';
       if(L.type === 'broken')return '细碎零件声，似乎有东西碎裂或松脱。';
       if(L.type === 'fake')  return '实心硬物声，但' + (fine ? '有轻微松脱感' : '手感一般') + '。';
-      return L.cat.sound;
+      return C.sound;
     case 'smell':
       if(L.type === 'empty') return '只有纸箱的尘土味。';
       if(L.type === 'junk')  return Math.random() < .5 ? '淡淡旧物味。' : '尘土和陈旧气味。';
       if(L.type === 'paint') return '闻到旧纸、油墨和木质框气味，可能是老画或印刷装饰画。';
       if(L.type === 'broken')return '刺鼻霉味，内部可能腐朽或损坏。';
       if(L.type === 'fake')  return '新漆或化学味偏重，' + (fine ? '老味可能是做旧' : '存疑') + '。';
-      return L.cat.smell + (fine ? '，包浆气息自然' : '');
+      return C.smell + (fine ? '，包浆气息自然' : '');
     case 'weigh': {
       if(L.type === 'empty') return '重量不足 0.2kg。';
       if(L.type === 'junk')  return '约 0.3–1kg，小件。';
       if(L.type === 'paint') return '约 0.5–2kg，薄而大件。';
       const w = { '圆片':[0.2,0.8], '小巧件':[0.1,0.5], '瓶罐':[0.5,2.5], '摆件':[1,4], '温润小件':[0.1,0.6], '方块硬物':[0.5,1.5], '圆盒':[0.5,3], '长条':[0.8,2.5], '不规则摆件':[0.5,5], '薄纸本':[0.2,0.8], '圆盘':[0.3,1.2], '轻质摆件':[0.2,1] };
-      const rg = (w[L.cat.shape] || [0.3,2]);
+      const rg = (w[C.shape] || [0.3,2]);
       return '约 ' + (fine ? rg[0] : rg[0]*0.7).toFixed(1) + '–' + (fine ? rg[1] : rg[1]*1.4).toFixed(1) + 'kg。';
     }
   }
