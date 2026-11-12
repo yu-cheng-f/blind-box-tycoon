@@ -1140,7 +1140,7 @@ const TALENT_LV_COST = 3000;   /* 人才升级：3000 / 6000，封顶 Lv.3 */
 /*  人才羁绊：特定组合同阵触发小幅加成 */
 const BONDS = [
   { k:'steady',  need:['appraiser','hunter'], n:'稳中求胜',   d:'老师傅+猎手同阵：拍卖残次概率 -3%' },
-  { k:'friends', need:['appraiser','agent'],  n:'老友班底',   d:'老师傅+经纪人同阵：拍卖保证金减半' },
+  { k:'friends', need:['appraiser','agent'],  n:'老友班底',   d:'老师傅+经纪人同阵：落槌鉴定价值 +5%' },
   { k:'pick',    need:['agent','hunter'],     n:'捡漏二人组', d:'经纪人+猎手同阵：AI 上限额外 ×0.95' },
   { k:'shade',   need:['fixer','blacker'],    n:'黑白通吃',   d:'修复+黑市同阵：上门/黑市出价 +10%' }
 ];
@@ -2233,7 +2233,8 @@ function rollLotMult(forPlayer){
 function revealLot(){
   const A = S.auction;
   const mult = A.big ? rollBigMult() : rollLotMult(true);
-  const value = Math.max(5, Math.round(A.est * mult));
+  /* 老友班底：老师傅掌眼 + 经纪人谈价，鉴定出的真实价值更体面 */
+  const value = Math.max(5, Math.round(A.est * mult * (hasBond('friends') ? 1.05 : 1)));
   const profit = value - A.price;
   const prevStreak = S.streak || 0;
   let kind, tag;
@@ -3117,7 +3118,6 @@ function rollDailyEvent(){
   S.discount = null;   /* 折扣只限当日 */
   if(S.brokeLock) return;
   const pool = [];
-  if(!S.freeRepo) pool.push({ w:2, f(){ S.freeRepo = true; say('🎁 机遇：拍卖行老友塞给你一张【免费仓库券】，下一场拍卖免保证金'); } });
   pool.push({ w:2, f(){ S.discount = 0.7; say('🏷 机遇：拍卖行限时折扣！今日货源起拍价 7 折'); } });
   pool.push({ w:2, f(){ startBoxRain(); } });
   if(S.store.length) pool.push({ w:2, f:rollBlack });
@@ -3325,7 +3325,7 @@ function nextDay(){
   flash('打烊结算',
     '<div class="item"><span>快递盲盒变现</span><span class="sub" style="color:#7fbf95">+'+money(courierV)+'</span></div>' +
     '<div class="item"><span>博物馆门票（不受行情）</span><span class="sub" style="color:#7fbf95">+'+money(payV)+'</span></div>' +
-    (aucV !== 0 ? '<div class="item"><span>拍卖收支（保证金/成交/开箱）</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
+    (aucV !== 0 ? '<div class="item"><span>拍卖收支（成交/开箱）</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
       (aucV>=0?'+':'-')+money(Math.abs(aucV))+'</span></div>' : '') +
     (othV !== 0 ? '<div class="item"><span>买家上门收购</span><span class="sub" style="color:#7fbf95">+'+money(othV)+'</span></div>' : '') +
     '<div class="item"><span>房租 / 人工</span><span class="sub" style="color:#d98a76">-'+money(rentV)+'</span></div>' +
@@ -3333,7 +3333,7 @@ function nextDay(){
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
     (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低：明天打烊会有老主顾补贴 +¥80，不用怕</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
-      (waitDays === 1 ? '（明天开市，记得留钱交保证金）' : '（还有 '+waitDays+' 天）')+'</p>' +
+      (waitDays === 1 ? '（明天开市）' : '（还有 '+waitDays+' 天）')+'</p>' +
     '<button class="btn" onclick="settleDay()">确认打烊，进入第 '+(S.day+1)+' 天</button>' +
     '<button class="btn ghost" onclick="closeMask()">再逛一会儿</button>');
 }
@@ -3458,7 +3458,6 @@ function renderMarket(){
     comHtml = '<p class="sub center">📩 手机安静着。收藏家的委托随时可能打进来，留意顶部弹幕。</p>';
   }
   const evs = [];
-  if(S.freeRepo) evs.push('🎁 免费仓库券：下一场拍卖免保证金');
   if(S.discount && S.discount < 1) evs.push('🏷 拍卖行限时折扣：今日起拍 7 折');
   if((S.streak||0) >= 2) evs.push('🔥 连败逆袭：连亏 '+S.streak+' 场，开箱极品概率临时提升');
   const evHtml = evs.length ? evs.map(x=>'<div class="item"><span>'+x+'</span></div>').join('')
@@ -3758,8 +3757,7 @@ function renderAuction(){
       '<p class="sub">连败逆袭生效：鉴定捡漏/真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'%（相对）。胆子大就上，输了明天更猛。</p></div>' : '') +
     '<div class="card"><h3>今日拍品 <span class="tag">12 件 · 还剩 '+left+' 件</span>' +
       (S.auctionSpecial ? ' <span class="tag y">🖼 名画专场</span>' : '') +
-      (S.discount ? ' <span class="tag y">限时折扣 7 折</span>' : '') +
-      (S.freeRepo ? ' <span class="tag y">免费券待用</span>' : '') + '</h3>' +
+      (S.discount ? ' <span class="tag y">限时折扣 7 折</span>' : '') + '</h3>' +
       '<div class="lotgrid">' +
       S.offers.map((o,i) => {
         const baseV = Math.max(10, Math.round(o.tier.base * ((S.discount||1) * (o.trap?0.5:1))));
