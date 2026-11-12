@@ -1037,7 +1037,7 @@ const MAPS = {
     name:'老旧社区快递站', acc:'#d8a441', desc:'市井老物件 · 风险极低', bannerKey:'courier',
     theme:{ gold:'#d8a441', gold2:'#f0c877', bg1:'#15120f', bg2:'#0d0b09',
             btn1:'#4a3a1e', btn2:'#33280f', nav1:'#3a2f1f', nav2:'#2a2318', chiprgb:'216,164,65' },
-    need:null, fee:0, needUnbox:0, itemCap:8000, lootBoost:0.075, itemFloor:0.60, gradeBoost:0.10, bigBad:0.55, needPrev:0, prevName:'',
+    need:null, fee:0, needUnbox:0, itemCap:8000, lootBoost:0.075, itemFloor:0.60, gradeBoost:0.10, bigBad:0.55, needPrev:0, prevName:'', aucScale:0.45, aucMin:8, aucMax:800, lotK:1.00,
     tiers:[
       { name:'小额仓', base:120,  est:[180,380],    fee:10 },
       { name:'杂物仓', base:400,  est:[500,1000],   fee:25 }
@@ -1056,56 +1056,56 @@ MAPS.home.boxMult = 1;
 Object.assign(MAPS, {
   area: {
     name:'盲盒区', acc:'#9a7ab8', desc:'仓储包裹 · 第一个付费地图', bannerKey:'auction',
-    need:6000, fee:2500, needUnbox:10, needDay:3, itemCap:40000, lootBoost:0.100, itemFloor:0.60, gradeBoost:0.10, bigBad:0.62, needPrev:0, prevName:'', boxMult:1.6,
+    need:6000, fee:2500, needUnbox:10, needDay:3, itemCap:40000, lootBoost:0.100, itemFloor:0.60, gradeBoost:0.10, bigBad:0.62, needPrev:0, prevName:'', boxMult:1.6, aucScale:3, aucMin:30, aucMax:5000, lotK:0.85,
     tiers:[ { name:'货架仓', base:300, est:[400,900], fee:15 }, { name:'整托盘', base:900, est:[1200,2600], fee:35 } ],
     theme:{ gold:'#9a7ab8', gold2:'#d0b8f0', bg1:'#131019', bg2:'#0c0a10', btn1:'#332a42', btn2:'#231d2e',
             nav1:'#282036', nav2:'#1c1726', chiprgb:'154,122,184', bannerFilter:'grayscale(.2) hue-rotate(40deg) brightness(.9)' }
   },
   cont: {
     name:'盲盒集装箱', acc:'#c06a3a', desc:'内陆集装箱 · 锈蚀 / 赃物风险', bannerKey:'auction',
-    need:24000, fee:9000, needUnbox:28, needDay:7, itemCap:70000, lootBoost:0.085, itemFloor:0.58, gradeBoost:0.08, bigBad:0.68, needPrev:3, prevName:'盲盒区', boxMult:2.5,
+    need:24000, fee:9000, needUnbox:28, needDay:7, itemCap:70000, lootBoost:0.085, itemFloor:0.58, gradeBoost:0.08, bigBad:0.68, needPrev:3, prevName:'盲盒区', boxMult:2.5, aucScale:15, aucMin:200, aucMax:30000, lotK:0.70,
     tiers:[ { name:'整柜', base:800, est:[1000,2600], fee:30 }, { name:'货柜车', base:2200, est:[3000,7000], fee:70 } ],
     theme:{ gold:'#c06a3a', gold2:'#e8a06a', bg1:'#131015', bg2:'#0b090c', btn1:'#25313d', btn2:'#1a222b',
             nav1:'#222b36', nav2:'#181f28', chiprgb:'192,106,58', bannerFilter:'grayscale(.15) sepia(.15) hue-rotate(-10deg) saturate(1.15) brightness(.85)' }
   },
   air: {
     name:'机场滞留行李拍卖场', acc:'#8fb8d8', desc:'高价值小件 · 空箱概率', bannerKey:'auction',
-    need:60000, fee:22000, needUnbox:48, needDay:11, itemCap:150000, lootBoost:0.030, itemFloor:0.48, bigBad:0.80, bigBad:0.80, needPrev:3, prevName:'盲盒集装箱', boxMult:4,
+    need:60000, fee:22000, needUnbox:48, needDay:11, itemCap:150000, lootBoost:0.030, itemFloor:0.48, bigBad:0.80, needPrev:3, prevName:'盲盒集装箱', boxMult:4, aucScale:60, aucMin:800, aucMax:120000, lotK:0.55,
     tiers:[ { name:'行李批', base:2000, est:[2600,7000], fee:60 }, { name:'头等舱行李', base:6000, est:[8000,20000], fee:160 } ],
     theme:{ gold:'#8fb8d8', gold2:'#c2dcee', bg1:'#10151b', bg2:'#0a0d11', btn1:'#26333f', btn2:'#1a232c',
             nav1:'#212c36', nav2:'#182029', chiprgb:'143,184,216', bannerFilter:'grayscale(.35) brightness(.9) contrast(1.05)' }
   },
   customs: {
     name:'海关跨国集装箱码头', acc:'#6a8ab8', desc:'海运集装箱 · 环球古董', bannerKey:'auction',
-    need:140000, fee:55000, needUnbox:80, needDay:18, itemCap:300000, lootBoost:0.020, itemFloor:0.48, bigBad:0.85, bigBad:0.85, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:6,
+    need:140000, fee:55000, needUnbox:80, needDay:18, itemCap:300000, lootBoost:0.020, itemFloor:0.48, bigBad:0.85, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:6, aucScale:230, aucMin:3000, aucMax:400000, lotK:0.45,
     tiers:[ { name:'扣留柜', base:5000, est:[6500,18000], fee:130 }, { name:'整船舱位', base:15000, est:[20000,55000], fee:380 } ],
     theme:{ gold:'#6a8ab8', gold2:'#a8c0e0', bg1:'#0f1318', bg2:'#090b0e', btn1:'#22304a', btn2:'#16202f',
             nav1:'#1d2839', nav2:'#141c29', chiprgb:'106,138,184', bannerFilter:'grayscale(.3) brightness(.85)' }
   },
   rich: {
     name:'滞留行李箱（富豪寄存）', acc:'#d8a441', desc:'豪门私藏 · 高风险高回报', bannerKey:'auction',
-    need:340000, fee:130000, needUnbox:100, needDay:22, itemCap:400000, lootBoost:0.020, itemFloor:0.46, needPrev:0, prevName:'', boxMult:8,
+    need:340000, fee:130000, needUnbox:100, needDay:22, itemCap:400000, lootBoost:0.020, itemFloor:0.46, needPrev:0, prevName:'', boxMult:8, aucScale:600, aucMin:8000, aucMax:600000, lotK:0.32,
     tiers:[ { name:'寄存批', base:12000, est:[16000,45000], fee:300 }, { name:'名流寄存', base:36000, est:[50000,140000], fee:900 } ],
     theme:{ gold:'#d8a441', gold2:'#f0c877', bg1:'#18100e', bg2:'#100a09', btn1:'#4a2e1e', btn2:'#332015',
             nav1:'#3a2519', nav2:'#281a11', chiprgb:'216,164,65', bannerFilter:'sepia(.2) saturate(1.2) brightness(.9)' }
   },
   old: {
     name:'旧货仓库', acc:'#b89a5a', desc:'旧货箱 · 画类/古物概率更高', bannerKey:'auction',
-    need:170000, fee:65000, needUnbox:60, needDay:14, itemCap:150000, lootBoost:0.030, itemFloor:0.46, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1,
+    need:170000, fee:65000, needUnbox:60, needDay:14, itemCap:150000, lootBoost:0.030, itemFloor:0.46, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1, aucScale:115, aucMin:1500, aucMax:200000, lotK:0.50,
     tiers:[ { name:'旧货垛', base:9000, est:[12000,32000], fee:230 }, { name:'阁楼旧藏', base:26000, est:[35000,95000], fee:650 } ],
     theme:{ gold:'#b89a5a', gold2:'#e0cc96', bg1:'#14120c', bg2:'#0d0b08', btn1:'#3c321c', btn2:'#292213',
             nav1:'#2f2817', nav2:'#211c10', chiprgb:'184,154,90', bannerFilter:'sepia(.25) brightness(.92)' }
   },
   sea: {
     name:'远洋货仓', acc:'#5a8a9a', desc:'远洋集装箱 · 大件/海水锈蚀', bannerKey:'auction',
-    need:580000, fee:150000, needUnbox:130, needDay:28, itemCap:600000, lootBoost:0.020, itemFloor:0.46, bigBad:0.90, needPrev:4, prevName:'海关跨国集装箱码头', boxMult:10,
+    need:580000, fee:150000, needUnbox:130, needDay:28, itemCap:600000, lootBoost:0.020, itemFloor:0.46, bigBad:0.90, needPrev:4, prevName:'海关跨国集装箱码头', boxMult:10, aucScale:1500, aucMin:20000, aucMax:1200000, lotK:0.24,
     tiers:[ { name:'整舱', base:26000, est:[34000,95000], fee:650 }, { name:'巨轮货位', base:80000, est:[105000,280000], fee:2000 } ],
     theme:{ gold:'#5a8a9a', gold2:'#9ac8d8', bg1:'#0e1416', bg2:'#080c0d', btn1:'#1e343a', btn2:'#142327',
             nav1:'#192b30', nav2:'#101e22', chiprgb:'90,138,154', bannerFilter:'grayscale(.25) hue-rotate(15deg) brightness(.85)' }
   },
   anti: {
     name:'古董寄存柜', acc:'#e0b860', desc:'终局地图 · 高价值古董', bannerKey:'auction',
-    need:900000, fee:350000, needUnbox:170, needDay:34, itemCap:1000000, lootBoost:0.015, itemFloor:0.44, bigBad:0.92, needPrev:4, prevName:'远洋货仓', boxMult:15,
+    need:900000, fee:350000, needUnbox:170, needDay:34, itemCap:1000000, lootBoost:0.015, itemFloor:0.44, bigBad:0.92, needPrev:4, prevName:'远洋货仓', boxMult:15, aucScale:3000, aucMin:50000, aucMax:3000000, lotK:0.18,
     tiers:[ { name:'寄存柜群', base:80000, est:[105000,290000], fee:2000 }, { name:'保险库', base:240000, est:[320000,900000], fee:6000 } ],
     theme:{ gold:'#e0b860', gold2:'#f6e0a0', bg1:'#171208', bg2:'#0f0b05', btn1:'#4a3a14', btn2:'#332709',
             nav1:'#3a2d11', nav2:'#281f0b', chiprgb:'224,184,96', bannerFilter:'sepia(.3) saturate(1.25) brightness(.95)' }
@@ -2080,9 +2080,13 @@ function auctionLot(){
     art = itemArt({a:j.a});
     gtag = '<span class="tag">杂件</span>';
   }
-  base = Math.max(30, Math.round(base * (0.7 + S.market*0.3)));
+  /* 地图分层：同样的老物件，在快递站是地摊价，在古董街就是拍卖价 */
+  const _am = MAPS[S.map] || MAPS.home;
+  base = base * (_am.aucScale || 1) * (0.7 + S.market*0.3);
+  base = Math.max(_am.aucMin || 20, Math.min(_am.aucMax || 1e12, base));
+  base = Math.max(10, Math.round(base / 10) * 10);
   return { name, base, art, gtag, paint, est:base, used:false,
-           tier:{ name, base:Math.max(20, Math.round(base*0.25/10)*10), est:[base, base] } };
+           tier:{ name, base:Math.max(10, Math.round(base*0.25/10)*10), est:[base, base] } };
 }
 /* V4.1 压轴大拍：估值直接按「现金 / 净资产」定价——
    敢接就得压上大半身家，一场翻倍或一场见底，都发生在这一件上。 */
@@ -2158,10 +2162,20 @@ function startAuction(offer){
     ais: AI_TYPES.map((a, ai) => {
       /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
       const aiEst = offer.est * rnd(0.70, 1.12);
+      /* m.aiBoost 只有部分地图定义过，缺省必须兜底 0——否则 1+undefined = NaN，
+         cap 变成 NaN 后「超上限就退出」永远判不成立，人机会一路顶到你没钱为止 */
+      const capRaw = aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + (m.aiBoost || 0)) * (offer.big ? 0.60 : 1);
+      /* 压轴件封顶：AI 会一路顶到你现金的 90%~98.5%，但永远留最后一口——
+         全押一定抢得到，只是要压上几乎全部身家。既不是必输局，也不是低吸捡漏。 */
+      /* 压轴件：估值本来就是「按你的身家定的」，所以 AI 直接顶到现金 90%~99%，
+         但永远差最后一口——全押一定抢得到，代价是几乎压上全部现金 */
+      const cap = offer.big
+        ? Math.min(Math.max(S.money * rnd(0.90, 0.985), base * 1.02), S.money * 0.99)
+        : capRaw;
       return {
         name:a.name, style:a.style, c:a.c, est:aiEst,
         img:IMG['av' + ((ai % 6) + 1)],
-        cap:aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + m.aiBoost) * (offer.big ? 0.60 : 1),
+        cap: cap,
         step:a.step * offer.est, quit:a.quit, act:a.act, bluffed:false
       };
     }),
@@ -2249,10 +2263,12 @@ function aiRound(){
       const giveUp = Math.random() < (ai.quit + tension + nearCap) * (1 + (A.aiRounds || 0) * 0.04)
                      && A.price > ai.est * 0.9;
       const overCap = need > ai.cap;
+      /* 压轴件：出价不得超过玩家现金的 95%，保证「全押」这一手一定接得住 */
+      const overWallet = A.big && need > S.money * 0.95;
       /* 虚张声势：偶发咬牙超出心理价一手，让「跟到底=大奖」不再成立 */
-      const bluff = overCap && !ai.bluffed && Math.random() < 0.14;
+      const bluff = overCap && !overWallet && !ai.bluffed && Math.random() < 0.14;
       if(bluff){ ai.bluffed = true; }
-      if(giveUp || (overCap && !bluff)){
+      if(giveUp || overWallet || (overCap && !bluff)){
         A.passed[i] = true; A.out[i] = true; i++; setTimeout(step, 240);
       } else {
         A.price = need; A.leader = i;
@@ -2317,6 +2333,12 @@ function winAuction(){
 
 /*  收益区间：图录估值 ≠ 真实价值，落槌鉴定才揭晓——
    75% 拍品值 0.2–2 倍估值 / 20% 值 3–20 倍 / 4% 约 50 倍 / 1% 极限 100 倍 */
+/* 地图收敛：越贵的场子越不会「十块钱捡出国宝」——百万级拍品没人会看走眼 100 倍。
+   k=1 保持原样（地摊），k 越小倍数越向 1 靠拢 */
+function mapLotK(){
+  const m = MAPS[S.map];
+  return (m && m.lotK != null) ? m.lotK : 1;
+}
 function rollLotMult(forPlayer){
   let r = Math.random();
   if(forPlayer && (S.streak||0) >= 2){
@@ -2336,7 +2358,8 @@ function rollLotMult(forPlayer){
 /* 落槌后鉴定揭晓：拍的就是这件拍品本身，价值浮动来自「看走眼/捡漏」 */
 function revealLot(){
   const A = S.auction;
-  const mult = A.big ? rollBigMult() : rollLotMult(true);
+  const _lm = rollLotMult(true);
+  const mult = A.big ? rollBigMult() : (1 + (_lm - 1) * mapLotK());
   /* 老友班底：老师傅掌眼 + 经纪人谈价，鉴定出的真实价值更体面 */
   const value = Math.max(5, Math.round(A.est * mult * (hasBond('friends') ? 1.05 : 1)));
   const profit = value - A.price;
@@ -2411,7 +2434,8 @@ function endAuction(who){
     renderAll(); return;
   }
   const ai = A.ais[A.leader];
-  const mult = A.big ? rollBigMult() : rollLotMult(false);
+  const _lm2 = rollLotMult(false);
+  const mult = A.big ? rollBigMult() : (1 + (_lm2 - 1) * mapLotK());
   const value = Math.max(5, Math.round(A.est * mult));
   const profit = value - A.price;
   S.auction = null;
@@ -3162,7 +3186,7 @@ function tradeSec(code, act, pct){
         '（' + (x.price>=costPx?'浮盈 +':'浮亏 -') + Math.abs((x.price/costPx-1)*100).toFixed(1) + '%）</p>' : '') +
     '<p class="sub center">' + (act === 'buy'
       ? (isFund ? '按今日净值成交，净值每日日终更新一次，反应比股票慢一拍。'
-                : '按实时价成交（股价每 5 秒跳动一次），随时可卖，单日反复做 T 也可以。')
+                : '按实时价成交（股价每 10 秒跳动一次），随时可卖，单日反复做 T 也可以。')
       : (isFund ? '按今日净值赎回，当日只能申赎 1 次。' : '按实时价卖出，成交后现金立即到账。')) + '</p>' +
     '<button class="btn" onclick="tradeGo(\'' + code + '\',\'' + act + '\',' + pct + ')">确认</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
@@ -3251,7 +3275,7 @@ function renderInvest(){
       '<div><span class="tag" style="color:' + phC + ';border-color:' + phC + '">' + phN + '</span></div></div>' +
     '</div>' +
     '<canvas id="kline" style="width:100%;height:160px;margin-top:8px;background:#0d0f11;border-radius:8px"></canvas>' +
-    '<div class="sub center">虚构板块指数走势（涨红跌绿·A股配色）· 股价盘中实时跳动，收盘价每日零时结算</div>' +
+    '<div class="sub center">虚构板块指数走势（涨红跌绿·A股配色）· 股价盘中每 10 秒跳动，收盘价每日零时结算</div>' +
     '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">' +
       '<div class="sub" style="margin-bottom:6px">板块热度 · 近 5 日累计涨幅</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
@@ -3272,7 +3296,7 @@ function renderInvest(){
         ? '房产不受操作次数限制，随时买卖；收益 = 每日租金 + 市价涨跌。'
         : (INV_TAB === 'fund'
           ? '基金净值每日日终才更新一次，比股票慢一拍；当日起只能申赎 1 次（今日剩 ' + fundOpLeft() + ' 次）。三类：指数增强贴板块、稳健配置半仓债、成长精选看经理。'
-          : '股票为实时价（盘中每 5 秒跳动一次），不限制买卖次数，单日反复做 T 都可以。无保底，大跌会实亏。')) + '</p>';
+          : '股票为实时价（盘中每 10 秒跳动一次），不限制买卖次数，单日反复做 T 都可以。无保底，大跌会实亏。')) + '</p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -3384,7 +3408,7 @@ function holdDayChg(){
 let _tickTimer = null, _tickSaveAt = 0;
 function stockTickOn(){
   if(_tickTimer) return;
-  _tickTimer = setInterval(stockTick, 5000);
+  _tickTimer = setInterval(stockTick, 10000);   /* 10 秒一跳：给够看盘与下单的时间 */
 }
 function stockTick(){
   const view = document.getElementById('scene-invest');
@@ -3393,7 +3417,7 @@ function stockTick(){
   ALL_SEC.forEach(function(x){
     if(x.kind !== 'stock') return;            /* 基金净值日更，不参与盘中跳动 */
     const anchor = x.dayOpen || x.price;
-    let c = rnd(-0.0034, 0.0034);
+    let c = rnd(-0.0046, 0.0046);
     const dev = anchor > 0 ? (x.price/anchor - 1) : 0;
     if(Math.abs(dev) > 0.010) c -= (dev > 0 ? 1 : -1) * 0.0022 * Math.min(2, Math.abs(dev)/0.010);
     x.price = Math.max(0.3, x.price * (1 + c));
@@ -4147,7 +4171,7 @@ function renderAuction(){
     banner('auction', m.name + ' · 拍卖会', m.desc) +
     mapToggleBar() +
     '<div class="card"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
-      '<p class="sub">以拍品图录估值为基准：75% 的拍品真实价值在 0.2–2 倍（估值大体靠谱）｜20% 值 3–20 倍（捡漏）｜4% 约 50 倍｜1% 以内极限 100 倍。也可能看走眼拍到不值钱的行货。举牌需谨慎，落槌不后悔。</p>' +
+      '<p class="sub">以拍品图录估值为基准：75% 的拍品真实价值在 0.2–2 倍（估值大体靠谱）｜20% 值 3–20 倍（捡漏）｜少数拍品能翻几十上百倍。地摊最容易捡出 extreme 漏儿；越贵的场子倍数越收敛——几十上百万的拍品，没人会看走眼 100 倍。举牌需谨慎，落槌不后悔。</p>' +
       '<p class="sub" style="margin-top:6px;color:#c8a35a">🎲 从第 3 张地图起，每场最后一件是<b>压轴大拍</b>：估值按你的现金与净资产定价，成交往往要压上大半身家——一场翻倍或一场见底，就发生在这一件上。压轴件额外开放「全押」。</p>' +
     '</div>' +
     ((S.streak||0) >= 2 ? '<div class="card"><h3>🔥 触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
