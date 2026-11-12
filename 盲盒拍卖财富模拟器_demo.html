@@ -4057,7 +4057,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
 
 </script>
 <script>
-/* 静默访问统计：只在后台记一次数，页面不显示任何数字、玩家无感知 */
+/* 静默访问统计：玩家真正动手玩（第一次点按/按键）才记一次，页面不显示任何数字 */
 (function(){
   var NS = 'bbt-87403c87c4ed6421e3d5', HOST = 'https://abacus.jasoncameron.dev';
   /* 只在线上网页访问时计数：本地 file:// 打开、#quick 调试都不算，免得污染真实数据 */
@@ -4066,16 +4066,21 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   function bump(k){
     try{ fetch(HOST + '/hit/' + NS + '/' + k, { mode:'no-cors', cache:'no-store' }).catch(function(){}); }catch(e){}
   }
-  try{
-    bump('pageview');                       /* 每次打开算一次访问 */
-    var K = 'bbt_seen_once';
-    var seen = null;
+  var done = false;
+  function report(){
+    if(done) return;
+    done = true;
+    bump('pageview');                     /* 真的动手了，算一次有效访问 */
+    var K = 'bbt_seen_once', seen = null;
     try{ seen = localStorage.getItem(K); }catch(e){}
     if(!seen){
       try{ localStorage.setItem(K, '1'); }catch(e){}
-      bump('uniquevisitor');                /* 本机第一次打开算一个访客 */
+      bump('uniquevisitor');              /* 本机第一次玩，算一个访客 */
     }
-  }catch(e){}
+  }
+  ['pointerdown','touchstart','keydown','wheel'].forEach(function(t){
+    try{ window.addEventListener(t, report, { once:true, passive:true }); }catch(e){}
+  });
 })();
 </script>
 </body>
