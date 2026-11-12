@@ -3179,10 +3179,18 @@ function rainGo(){
   let spawned = 0;
   const iv = setInterval(function(){
     if(!RAIN){ clearInterval(iv); return; }
-    if(spawned >= total){ clearInterval(iv); return; }
+    if(spawned >= total){ clearInterval(iv); RAIN.allSpawned = true; return; }
     spawnRainBox(); spawned++;
   }, 760);
-  setTimeout(rainEnd, total * 760 + 5200);
+  /* 实时监测：最后一盒落出屏幕/被接住的瞬间立即结算，不再死等定时器 */
+  const watcher = setInterval(function(){
+    if(!RAIN){ clearInterval(watcher); return; }
+    if(RAIN.phase !== 'rain') return;
+    if(RAIN.allSpawned && !document.querySelector('.rain-box:not(.got)')){
+      clearInterval(watcher); rainEnd();
+    }
+  }, 280);
+  setTimeout(rainEnd, total * 760 + 7000);   /* 兜底：防止后台标签页动画暂停导致监测失效 */
 }
 function spawnRainBox(){
   const b = document.createElement('button');
