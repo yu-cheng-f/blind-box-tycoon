@@ -3140,12 +3140,14 @@ function maybeCommission(){
   say('📩 限时委托【' + d.n + '】：' + commTxt() + '，奖励 ' + money(S.commission.reward) + ' + 1 战术点（第 ' + S.commission.ddl + ' 天前完成）');
 }
 
+const RAIN_CASH_MAX = 150000;   /* 超级盲盒雨只在现金 15 万以内触发（前期福利，后期靠钱生钱） */
 function rollDailyEvent(){
   S.discount = null;   /* 折扣只限当日 */
   if(S.brokeLock) return;
   const pool = [];
   pool.push({ w:2, f(){ S.discount = 0.7; say('🏷 机遇：拍卖行限时折扣！今日货源起拍价 7 折'); } });
-  pool.push({ w:2, f(){ startBoxRain(); } });
+  /* 超级盲盒雨只做前期福利：手头现金 15 万以内才可能出现，过了这个线就不再凑热闹 */
+  if(S.money < RAIN_CASH_MAX) pool.push({ w:2, f(){ startBoxRain(); } });
   if(S.store.length) pool.push({ w:2, f:rollBlack });
   if(S.store.length >= 3) pool.push({ w:1, f(){
     const i = int(0, S.store.length - 1), it = S.store[i];
@@ -3173,6 +3175,7 @@ function rollDailyEvent(){
 let RAIN = null;
 function startBoxRain(){
   if(RAIN) return;
+  if(S.money >= RAIN_CASH_MAX) return;   /* 双保险：绕过事件池也不会触发 */
   RAIN = { caught:0, phase:'wait' };
   $('#rainStage').innerHTML =
     '<div class="rain-announce">' +
