@@ -9,7 +9,7 @@
     --bg:#12100e; --panel:#1c1916; --panel2:#241f1a; --line:#3a322a;
     --gold:#d8a441; --gold2:#f0c877; --text:#e8e2d8; --dim:#9d9384;
     --red:#c8503c; --green:#4f9a6a;
-    /* V1.8 §6.2 地图主题跟随：默认=老旧社区（暖橙/米黄/深棕），切图由 setTheme 覆写 */
+    /*  地图主题跟随：默认=老旧社区（暖橙/米黄/深棕），切图由 setTheme 覆写 */
     --bg1:#15120f; --bg2:#0d0b09; --btn1:#4a3a1e; --btn2:#33280f;
     --nav1:#3a2f1f; --nav2:#2a2318; --chiprgb:216,164,65;
   }
@@ -167,7 +167,7 @@
   .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
   .tag.g{color:#7fbf95;border-color:#2f4d3b}
   .tag.r{color:#d98a76;border-color:#5a2f26}
-  .tag.y{color:#d8a441;border-color:#4a3a1e}  /* 稀有度金：固定，不随地图主题变色（V1.8 §6.2） */
+  .tag.y{color:#d8a441;border-color:#4a3a1e}  /* 稀有度金：固定，不随地图主题变色 */
   .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed #2c251e;font-size:13px}
   .item:last-child{border:none}
   .center{text-align:center}
@@ -304,7 +304,7 @@
   .statgrid .sg span{display:block;font-size:9px;color:#9d9384;margin-top:2px;letter-spacing:1px}
   .disclaim{border:1px dashed #6b3226;background:rgba(107,50,38,.15);border-radius:9px;
     padding:8px 10px;font-size:11px;color:#d9a08b;line-height:1.6}
-  /* ---- 包裹池 9 宫格（V3.2 §6，对标参考图3） ---- */
+  /* ---- 包裹池 9 宫格（对标参考图3） ---- */
   .boxgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0}
   .boxcell{position:relative;background:radial-gradient(120% 100% at 50% 0%,#332a1c 0%,#1d1811 70%);
     border:1.5px solid #3d3222;border-radius:11px;padding:8px 6px 8px;text-align:center;
@@ -327,7 +327,7 @@
   .skillbar{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
   .skillbar .skbtn{line-height:1.45;padding:8px 2px}
   .skillbar .skbtn.probing{border-color:var(--gold);color:var(--gold2);background:#2a2318}
-  /* ---- 拍卖 UI（V3.2 §12，对标参考图2） ---- */
+  /* ---- 拍卖 UI（对标参考图2） ---- */
   .auc-stage{position:relative;overflow:hidden;background:linear-gradient(175deg,#241d12,#171208);border-color:#6a5630}
   .auc-stage .auc-bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;
     filter:saturate(.85)}
@@ -412,12 +412,15 @@
   <div id="ticker"></div>
   <header>
     <div>
-      <div class="me-chip" onclick="renameAsk()" title="点击快捷改名">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <div class="me-chip" onclick="renameAsk()" title="点击快捷改名">
         <img id="h-ava" alt="">
         <span>
           <div class="me-name" id="h-name">无名仓主</div>
           <div class="me-sub" id="h-chip-sub">第 1 天</div>
         </span>
+        </div>
+        <button class="snd" onclick="openMapPicker()" title="切换地图">🗺 地图</button>
       </div>
       <div class="money" id="h-money">¥0</div>
       <div class="sub" id="h-sub">第 1 天 · 快递站 Lv.1</div>
@@ -546,9 +549,9 @@ function itemArt(item, sm){
   }
   return (ART[item.a] || ART.goods).replace('<svg ', '<svg class="illo'+c+'" ');
 }
-/* ================= V3.2：包裹池 · 侦查技能 · 藏品生成（§6/§7/§8/§9/§10） ================= */
+/* ================= V3.2：包裹池 · 侦查技能 · 藏品生成 ================= */
 
-/* ---- 8 档品级（V3.2 §14） ---- */
+/* ---- 8 档品级 ---- */
 const GRADES = [
   { n:'白色', c:'#cfc7b9', v:[40,90]   },
   { n:'绿色', c:'#7fbf95', v:[90,220]  },
@@ -566,7 +569,7 @@ function rollGrade(){
   return 0;
 }
 
-/* ---- 15 大类藏品（V3.2 §9.1）：shape/metal/smell/sound 供侦查技能生成线索 ---- */
+/* ---- 15 大类藏品：shape/metal/smell/sound 供侦查技能生成线索 ---- */
 const ITEM_CATS = [
   { cat:'古钱币',   shape:'圆片',     metal:1, smell:'土锈和铜腥味', sound:'实心硬物碰撞声', items:['银元','铜钱串'],       a:'medal', photo:'coin' },
   { cat:'玉器',     shape:'温润小件', metal:0, smell:'清凉石粉味',   sound:'清脆瓷实声',     items:['玉佩','玉镯'],         a:'jade', photo:'jade2' },
@@ -585,7 +588,7 @@ const ITEM_CATS = [
   { cat:'老唱片',   shape:'圆盘',     metal:0, smell:'胶木味',       sound:'脆薄圆盘声',     items:['黑胶唱片'],            a:'tv' }
 ];
 
-/* ---- 年代版本（V3.2 §9.2/§9.3）：同外观价值差距巨大，开箱瞬间判定，图鉴分开收录 ---- */
+/* ---- 年代版本：同外观价值差距巨大，开箱瞬间判定，图鉴分开收录 ---- */
 const ERAS = [
   { n:'现代仿', mult:0.12, p:0.26 },
   { n:'近代',   mult:0.7,  p:0.28 },
@@ -594,7 +597,7 @@ const ERAS = [
   { n:'明以前', mult:3.2,  p:0.09 }
 ];
 
-/* ---- 画类双维度（V3.2 §10）：作者层级 × 真伪状态 ---- */
+/* ---- 画类双维度：作者层级 × 真伪状态 ---- */
 const PAINTERS = {
   unk:['佚名','民间画师','地区画师'],
   mod:['陈墨丘','林晚舟','周白石','王青崖','赵松山'],
@@ -615,14 +618,14 @@ function genPaint(){
   return { name:'大师真迹 '+t, painter:pick(PAINTERS.leg), status:'真迹', g:[6,6], v:[15000,40000], mega:1 };
 }
 
-/* ---- 普通杂物（V3.2 §7 清单） ---- */
+/* ---- 普通杂物（ 清单） ---- */
 const JUNKS = [
   { n:'旧书本', a:'books' }, { n:'玻璃摆件', a:'glasscup' }, { n:'老式工具', a:'toolbox' },
   { n:'一把纽扣', a:'bracelet' }, { n:'旧明信片', a:'stamps' }, { n:'老钥匙', a:'powerbank' },
   { n:'铁皮盒', a:'brick' }, { n:'旧相框', a:'chair' }
 ];
 
-/* ---- 开箱结果生成（V3.3 §7）：低价箱概率与价格脱钩；豪赌箱（≥2500）空箱率翻倍但高品级概率大增 ---- */
+/* ---- 开箱结果生成：低价箱概率与价格脱钩；豪赌箱（≥2500）空箱率翻倍但高品级概率大增 ---- */
 const GRADE_BIG_P = [0.10,0.18,0.24,0.22,0.14,0.08,0.03,0.01];
 function rollGradeBig(){
   let r = Math.random(), acc = 0;
@@ -677,7 +680,7 @@ function fakeBaseOf(cat, g, ratio){
   return Math.max(10, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult * ratio / 10) * 10);
 }
 
-/* ---- 包裹池（V3.3 §6）：价格随净资产上台阶；每图每日 9 个、独立标价、价格互不相同 ---- */
+/* ---- 包裹池：价格随净资产上台阶；每图每日 9 个、独立标价、价格互不相同 ---- */
 const BOX_TIERS = [
   [88,128,188,268,388,588,888,1288,1888],          /* 起步档：净资产 <3万 */
   [388,688,1088,1688,2588,3888,5888,8888,12888],   /* 进阶档：3–15万 */
@@ -688,7 +691,13 @@ function poolTier(){
   const nw = netWorth();
   return nw < 30000 ? 0 : (nw < 150000 ? 1 : (nw < 600000 ? 2 : 3));
 }
-function boxCap(){ return S.ach && S.ach.box6 ? 9 : 6; }   /* V3.9：每日可开 6 箱（原 2），成就后 9 */
+function boxCap(){
+  let cap = 6;
+  if(S.ach && S.ach.box6) cap += 3;
+  if(S.title === 'courier_f') cap += 1;                              /* 快递常客：上限 +1 */
+  if(S.capDay === S.day) cap += (S.capBonus || 0);                   /* 机遇：当日临时上限 */
+  return cap;
+}
 function rollPool(mapKey){
   const mk = mapKey || S.map;
   const mult = (MAPS[mk] && MAPS[mk].boxMult) || 1;
@@ -696,8 +705,7 @@ function rollPool(mapKey){
   const boxes = [];
   for(let i=0;i<9;i++){
     let price = Math.round(tpl[Math.min(i,tpl.length-1)] * mult / 10) * 10;
-    if(mk === 'home' && i < 2 + (S.lv || 1) + (S.title === 'courier_f' ? 1 : 0) +
-        (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 1 : 0)) price = 0;   /* 新手站免费额度：Lv1 起每天 3 个，升级/称号/稳扎稳打签各 +1 */
+    if(mk === 'home' && i < 1) price = 0;   /* 每天只送 1 个免费包裹，升级不加量 */
     boxes.push({ price, loot:genBoxLoot(price), probed:{}, opened:false });
   }
   return boxes;
@@ -708,7 +716,7 @@ function ensurePool(){
   return S.pools[S.map];
 }
 
-/* ---- 侦查技能（V3.2 §8）：只给线索，不改变概率、不告知年代/真伪/作者 ---- */
+/* ---- 侦查技能：只给线索，不改变概率、不告知年代/真伪/作者 ---- */
 const PROBES = [
   { k:'xray',  n:'X光扫描',   ico:'xray',  base:15, d:'查看物品大致轮廓' },
   { k:'metal', n:'金属探测',  ico:'metal', base:12, d:'检测是否含金属材质' },
@@ -801,7 +809,7 @@ function earlyStage(){ return S.day <= 15 && netWorth() < 50000; }
 function probeUpCost(lv){ const base = lv === 1 ? 500 : 2000; return earlyStage() ? Math.round(base/2) : base; }
 function talentUpCost(lv){ return earlyStage() ? Math.round(TALENT_LV_COST * lv / 2) : TALENT_LV_COST * lv; }
 
-/* ---- 开箱（V3.2 §6/§7）：每日限额，概率与价格无关 ---- */
+/* ---- 开箱：每日限额，概率与价格无关 ---- */
 function openBox(bi){
   const pool = ensurePool(), b = pool[bi];
   if(!b || b.opened) return;
@@ -813,7 +821,7 @@ function openBox(bi){
   S.unboxCount = (S.unboxCount||0) + 1;   /* V3.9 修复：累计拆箱从未累加，导致成就/人才/地图解锁全部卡死 */
   S.didWork = true;
   const L = b.loot;
-  const costTxt = b.price > 0 ? '成本 ' + money(b.price) : '免费额度';
+  const costTxt = b.price > 0 ? '成本 ' + money(b.price) : '今日免费';
   if(L.type === 'empty'){
     say('拆开包裹：空的！' + costTxt);
     sfx('bad');
@@ -929,7 +937,7 @@ const COURIER_POOL = [
 ];
 
 
-/* ---- V1.8 §6.2 多地图：主线前三张（分支地图属后续版本） ---- */
+/* ----  多地图：主线前三张（分支地图属后续版本） ---- */
 const MAPS = {
   home: {
     name:'老旧社区快递站', acc:'#d8a441', desc:'市井老物件 · 风险极低', bannerKey:'courier',
@@ -949,7 +957,7 @@ const MAPS = {
   },
 };
 
-/* ---- V3.2 §5：9 张递进地图 ---- */
+/* ---- ：9 张递进地图 ---- */
 MAPS.home.boxMult = 1;
 Object.assign(MAPS, {
   area: {
@@ -1009,13 +1017,13 @@ Object.assign(MAPS, {
             nav1:'#3a2d11', nav2:'#281f0b', chiprgb:'224,184,96', bannerFilter:'sepia(.3) saturate(1.25) brightness(.95)' }
   }
 });
-/* V3.2 §5：9 张地图的解锁阶梯顺序（按净资产门槛递进） */
+/* 9 张地图的解锁阶梯顺序（按净资产门槛递进） */
 const MAP_ORDER = ['home','area','cont','air','customs','old','rich','sea','anti'];
 /* 每张图的上一站：needPrev 的胜场按"上一站"算，旁支图不等于顺序里的前一张 */
 const MAP_PREV = { home:null, area:null, cont:'area', air:'cont', customs:'air',
                    old:'air', rich:null, sea:'customs', anti:'sea' };
 
-/* 旧货仓库：画类产出概率提升（V3.2 §5 特色） */
+/* 旧货仓库：画类产出概率提升（ 特色） */
 const _genBoxLoot0 = genBoxLoot;
 genBoxLoot = function(price){
   if(S.map === 'old' && Math.random() < 0.3){
@@ -1033,8 +1041,8 @@ const FORTUNES = [
     d:'开箱真品率 +6%，起始资金 ×1.3' },
   { k:'sharp',  n:'偏门手气', w:26, c:'#a86ad8', box:-0.04, auc: 0.05,  cash:1.00, free:0,
     d:'开箱平平，但拍卖场嗅觉灵：鉴定倍率整体前移' },
-  { k:'steady', n:'稳扎稳打', w:30, c:'#6aa8d8', box: 0.00, auc: 0.00,  cash:1.00, free:1,
-    d:'每天多 1 个免费快递箱，房租七折' },
+  { k:'steady', n:'稳扎稳打', w:30, c:'#6aa8d8', box: 0.02, auc: 0.00,  cash:1.05, free:0,
+    d:'房租七折，起始资金 ×1.05，开箱略赚' },
   { k:'jinx',   n:'霉运当头', w:22, c:'#c8503c', box:-0.07, auc:-0.02,  cash:0.75, free:0, extreme:1.8,
     d:'开箱吃亏、起始 -25%，但撞上大漏就是惊天大漏（神话概率 ×1.8）' }
 ];
@@ -1057,7 +1065,7 @@ function rollFortune(){
   return { k:'steady', p:1 };
 }
 
-/* ---- V1.8 §6.3.3 开箱倍率：基数 = 实际成交价；亏损下限锁死 ---- */
+/* ----  开箱倍率：基数 = 实际成交价；亏损下限锁死 ---- */
 const LOOT_V18 = [
   { p:0.75, mult:[0.2,2]  },   /* 小亏小赚 */
   { p:0.20, mult:[3,20]   },   /* 小惊喜 */
@@ -1065,7 +1073,7 @@ const LOOT_V18 = [
   { p:0.01, mult:[90,100] }    /* 极限神话 100 倍 */
 ];
 
-/* ---- V1.8 §6.3.2 局内战术技能 ---- */
+/* ----  局内战术技能 ---- */
 const SKILLS = {
   rumor:{ name:'散播小道消息', cost:2, cls:'sk-rumor', desc:'75% 压低 AI 上限 ×0.8；25% 被识破反抬 ×1.15' },
   scout:{ name:'暗中打探情报', cost:1, cls:'sk-scout', desc:'看 AI 性格倾向与心理价（未必准）' },
@@ -1083,19 +1091,19 @@ const AI_TYPES = [
   { name:'富豪陈总', style:'富豪', cap:[1.20,1.55], step:0.07, quit:0.02, c:'#8a6ab8' }
 ];
 
-/* 投资系统已升级为 V3.2 §13 独立子模块（见 renderInvest 区块） */
+/* 投资系统已升级为  独立子模块（见 renderInvest 区块） */
 
 const TALENTS = {
   appraiser:{ name:'鉴宝老师傅', unlock:'达成成就【收集新手】· 旧物集收录 12 种', desc:'仓库线索更详细，等级越高探测器误差越小' },
   hunter:   { name:'寻宝猎手',   unlock:'达成成就【拆箱熟手】· 累计拆 25 个盲盒', desc:'惊喜以上档位概率 +2%（每级 +1%）' },
   agent:    { name:'拍卖经纪人', unlock:'达成成就【落槌新手】· 赢下第一场拍卖',   desc:'AI 上限 ×0.90（每级再 -3%），每天战术点 +2' },
-  /* PRD §7.5：其余人才全部靠成就解锁，无抽卡无购买 */
+  /* 其余人才全部靠成就解锁，无抽卡无购买 */
   fixer:    { name:'修复大师', unlock:'达成成就【妙手回春】· 累计处理 12 件坑件/残次品', desc:'坑件残次修修补补再卖：变现 ×1.5（每级 +0.2）' },
   blacker:  { name:'黑市商人', unlock:'达成成就【暗盘交易】· 完成 3 单黑市委托', desc:'黑市与上门收购出价更高，黑市委托更频繁' }
 };
 const TALENT_LV_COST = 3000;   /* 人才升级：3000 / 6000，封顶 Lv.3 */
 
-/* PRD §7.5.4 人才羁绊：特定组合同阵触发小幅加成 */
+/*  人才羁绊：特定组合同阵触发小幅加成 */
 const BONDS = [
   { k:'steady',  need:['appraiser','hunter'], n:'稳中求胜',   d:'老师傅+猎手同阵：拍卖残次概率 -3%' },
   { k:'friends', need:['appraiser','agent'],  n:'老友班底',   d:'老师傅+经纪人同阵：拍卖保证金减半' },
@@ -1103,7 +1111,7 @@ const BONDS = [
   { k:'shade',   need:['fixer','blacker'],    n:'黑白通吃',   d:'修复+黑市同阵：上门/黑市出价 +10%' }
 ];
 
-/* PRD §7.4 套装 Buff：同类藏品在博物馆集齐，自动生效全局加成 */
+/*  套装 Buff：同类藏品在博物馆集齐，自动生效全局加成 */
 const SET_DEFS = [
   { k:'porcelain', n:'青花雅集', names:['青花小罐','青花瓷瓶','绝版青花瓶'],               b:1.2 },
   { k:'jade',      n:'翡翠良缘', names:['真品翡翠镯','出口翡翠料镯'], need:2,              b:1.2 },
@@ -1112,20 +1120,20 @@ const SET_DEFS = [
   { k:'paper',     n:'纸上千金', names:['旧邮票册','民国银元','老银锁'],                   b:1.2 },
   { k:'folk',      n:'民俗旧物', names:['老缝纫机','黑胶唱机','旧打字机','落地穿衣镜'],     b:1.15 },
   { k:'tech',      n:'声光时代', names:['蓝牙耳机','机械键盘','胶片相机','品牌墨镜','限量球鞋'], b:1.15 },
-  /* V3.2 §10.6 画作套装：按结果名前缀匹配 */
+  /*  画作套装：按结果名前缀匹配 */
   { k:'pmod',    n:'近代书画集', prefix:['近代画家作品'],            need:3, b:1.2 },
   { k:'pshow',   n:'名家真迹录', prefix:['名家真迹'],                need:2, b:1.25 },
   { k:'pmaster', n:'大师藏品录', prefix:['大师真迹','早期大师作品'], need:1, b:1.4 },
   { k:'pfake',   n:'仿画鉴别册', prefix:['名家临摹作','印刷复刻名画'], need:2, b:1.15 }
 ];
 
-/* PRD §7.7 称号系统：白→蓝→紫→金→橙（隐藏绝版），一次佩戴一个 */
+/*  称号系统：白→蓝→紫→金→橙（隐藏绝版），一次佩戴一个 */
 const TITLE_RAR = [
   { n:'普通', c:'#c8c0b0' }, { n:'稀有', c:'#6aa8d8' }, { n:'史诗', c:'#a86ad8' },
   { n:'传奇', c:'#e8b84a' }, { n:'隐藏绝版', c:'#e88a3a' }
 ];
 const TITLES = [
-  { k:'courier_f',  n:'快递常客',   r:0, d:'累计拆 20 个快递盲盒',        buff:'每日免费盲盒 +1',                    cond:s=>s.unboxCount>=20 },
+  { k:'courier_f',  n:'快递常客',   r:0, d:'累计拆 20 个快递盲盒',        buff:'每日开箱上限 +1',                    cond:s=>s.unboxCount>=20 },
   { k:'dex10',      n:'识货新手',   r:1, d:'旧物集收录 10 种',            buff:'快递坑件概率 -2%',                   cond:s=>dexCount()>=10 },
   { k:'blindhand',  n:'盲盒老手',   r:1, d:'累计拆 60 个快递盲盒',        buff:'快递坑件概率再 -3%',                 cond:s=>s.unboxCount>=60 },
   { k:'eye',        n:'慧眼识珠',   r:1, d:'累计赢下 3 场拍卖',           buff:'拍卖残次概率 -3%',                   cond:s=>auctionWins()>=3 },
@@ -1220,7 +1228,7 @@ function iconMuseum(){
 }
 
 function banner(key,title,sub){
-  /* V1.8 §6.2：插画跟随地图主题调色，营造换图氛围 */
+  /* 插画跟随地图主题调色，营造换图氛围 */
   const t = MAPS[S.map] && MAPS[S.map].theme;
   const f = t && t.bannerFilter ? ' style="filter:' + t.bannerFilter + '"' : '';
   return '<div class="banner"><img src="'+IMG[key]+'" alt=""'+f+'><div class="cap"><b>'+title+'</b><span>'+sub+'</span></div></div>';
@@ -1263,7 +1271,7 @@ function freshState(){
     streak:0, offers:[], auction:null, loot:null,
     market:1, marketCat:'杂项', marketForce:null,
     invest:[], ach:{}, brokeLock:false,
-    /* PRD §7.4–7.7：称号 / 人才扩展 / 套装 / 委托 / 机遇 */
+    /* 称号 / 人才扩展 / 套装 / 委托 / 机遇 */
     titles:{}, title:null, team:null, unlockedTalents:{}, talentLv:{},
     stats:{bad:0, black:0, recover:0, bargainWins:0, bestMult:0, myth:0, commDone:0},
     commission:null, freeRepo:false, discount:null,
@@ -1328,7 +1336,7 @@ function newGame(opts){
   rollMarket(true);
   rollOffers();
   say('继承了社区快递站，手里只剩 ' + money(S.money) + '。');
-  say('先靠免费快递盲盒攒启动资金（手气差也亏得慢，余额过低有补贴托底），攒够了去解锁城市仓储地图。');
+  say('每天有 1 个免费包裹，其余自己标价买——手气差也亏得慢，余额过低有补贴托底，攒够了去解锁城市仓储地图。');
   pickTalent();
   renderAll();
 }
@@ -1350,7 +1358,7 @@ function resumeGame(){
     S.fortune = rollFortune(); S.fortuneSeen = true;
   }
   if(typeof S.ptsBank !== 'number') S.ptsBank = 3;  /* 旧档补战术点存量 */
-  /* PRD §7.4–7.7 旧档迁移：称号 / 人才双上阵 / 套装 / 委托 / 机遇 */
+  /*  旧档迁移：称号 / 人才双上阵 / 套装 / 委托 / 机遇 */
   S.titles = S.titles || {}; S.title = S.title || null;
   S.unlockedTalents = S.unlockedTalents || {};
   S.talentLv = S.talentLv || {};
@@ -1379,7 +1387,7 @@ function resumeGame(){
   if(!S.unlocked || !S.unlocked.home) S.unlocked = {home:true};
   if(!S.winsByMap) S.winsByMap = {home:0};
   MAP_ORDER.forEach(function(k){ if(typeof S.winsByMap[k] !== 'number') S.winsByMap[k] = 0; });
-  if(typeof S.free !== 'number') S.free = 2 + S.lv;
+  if(typeof S.free !== 'number') S.free = 1;   /* 旧档字段兜底（已不再参与计价） */
   if(typeof S.boxUsed !== 'number') S.boxUsed = 0;
   S.probeLv = S.probeLv || {};
   S.pools = S.pools || {};
@@ -1420,8 +1428,7 @@ function tickerCelebrate(t){
   tickerShow('🎉 ' + t, true, true);
 }
 
-/* 房租始终略高于免费盲盒现金期望（约 ¥61/¥81/¥102），挂机只会慢慢亏 */
-/* V3.9 爽感调优：房租大幅下调（原 70/90/110），免费箱期望已能覆盖成本并净赚 */
+/* 房租与开箱收益大体相抵，挂机不赚大钱，想翻身得去拍场 */
 function rent(){
   const base = [0,35,55,75][S.lv];
   return Math.round(base * (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 0.7 : 1));
@@ -1502,7 +1509,7 @@ function celebrate(){
   tick();
 }
 
-/* ================= 市场波动（V1.8 §6.8） ================= */
+/* ================= 市场波动 ================= */
 const CATS = ['瓷器','字画','杂项','首饰','家具'];
 function rollMarket(first){
   S.market = S.marketForce || rnd(0.6, 1.8);
@@ -1705,7 +1712,7 @@ function achCheck(){
   ACH_DEFS.forEach(function(d){
     if(!A[d.k] && cond[d.k]){
       A[d.k] = true;
-      const rw = d.rw || 0;   /* PRD §7.4：成就产出游戏资金 */
+      const rw = d.rw || 0;   /* 成就产出游戏资金 */
       if(rw) S.money += rw;
       say('🏆 成就达成【' + d.n + '】' + (rw ? '，奖励 ' + money(rw) : ''));
       sfx('rare');
@@ -1719,7 +1726,7 @@ function achCheck(){
 
 
 
-/* 藏品三向处理（V1.8 §6.4）：直接出售 / 私人库房 / 捐赠博物馆 */
+/* 藏品三向处理：直接出售 / 私人库房 / 捐赠博物馆 */
 function collectModal(o){
   const tp = sellPrice(o.base);
   const tk = museumTicketOf(o.base);
@@ -1787,11 +1794,11 @@ function upgrade(){
   const cost = S.lv === 1 ? 320 : 1000;
   if(S.money < cost || S.lv >= 3) return;
   S.money -= cost; S.lv++;
-  say('快递站升到 Lv.'+S.lv+'：免费盲盒 +1、稀有率 +0.5%（房租升到 ' + money(rent()) + '/天）');
+  say('快递站升到 Lv.'+S.lv+'：稀有率 +0.5%（房租升到 ' + money(rent()) + '/天）');
   renderAll();
 }
 
-/* ================= 地图（V1.8 §6.2） ================= */
+/* ================= 地图 ================= */
 /* 主大厅 UI 主题跟随当前地图：强调色/按钮/导航/背景/名片胶囊整体换色；
    稀有度颜色（tag.b/.p/.y/.k、金光特效）为固定色，不受主题影响 */
 function setTheme(){
@@ -1913,7 +1920,7 @@ function openMapPicker(){
     '<div class="mask-foot"><button class="btn ghost" onclick="closeMask()" style="margin-top:0">关闭</button></div>');
 }
 
-/* ================= 拍卖（V1.8 §6.3） ================= */
+/* ================= 拍卖 ================= */
 function isAuctionDay(){ return (S.day - 1) % AUCTION_EVERY === 0; }
 function daysToAuction(){ return (AUCTION_EVERY - ((S.day - 1) % AUCTION_EVERY)) % AUCTION_EVERY; }
 
@@ -1977,7 +1984,7 @@ function rollBigMult(){
 
 function rollOffers(){
   if(!isAuctionDay()){ S.offers = []; return; }
-  /* 名画专场：名家真迹录套装解锁后，拍卖日 35% 概率专场，全场书画（V3.2 §12） */
+  /* 名画专场：名家真迹录套装解锁后，拍卖日 35% 概率专场，全场书画 */
   const pshowDef = SET_DEFS.find(s=>s.k==='pshow');
   const special = pshowDef && setDone(pshowDef) && Math.random() < 0.35;
   S.auctionSpecial = special;
@@ -2002,7 +2009,7 @@ function rollOffers(){
 function startAuction(offer){
   if(!isAuctionDay() || offer.used) return;
   const t = offer.tier;
-  /* PRD §12：拍卖无保证金，落槌才付成交价；§7.6 机遇限时折扣仍生效 */
+  /* 拍卖无保证金，落槌才付成交价； 机遇限时折扣仍生效 */
   const disc = (S.discount || 1) * (offer.trap ? 0.5 : 1);
   const base = Math.max(10, Math.round(t.base * disc));
   if(S.money < base){ say('资金不足：这件拍品起拍就要 ' + money(base)); return; }
@@ -2170,7 +2177,7 @@ function winAuction(){
   }, 340);
 }
 
-/* PRD §12.2 收益区间：图录估值 ≠ 真实价值，落槌鉴定才揭晓——
+/*  收益区间：图录估值 ≠ 真实价值，落槌鉴定才揭晓——
    75% 拍品值 0.2–2 倍估值 / 20% 值 3–20 倍 / 4% 约 50 倍 / 1% 极限 100 倍 */
 function rollLotMult(forPlayer){
   let r = Math.random();
@@ -2602,7 +2609,7 @@ function openTitles(){
       '<br><span class="sub">'+(own ? t.buff : '🔒 '+t.d)+'</span></span>' +
       '<span class="tag '+(on?'y':'')+'">'+(on?'已佩戴':(own?'点击佩戴':'未解锁'))+'</span></div>';
   }).join('');
-  flash('称号图鉴', '<p class="sub center">一次佩戴一个，卸下立即失效。全部靠游玩解锁，无抽卡（PRD §7.7）。</p>' + rows +
+  flash('称号图鉴', '<p class="sub center">一次佩戴一个，卸下立即失效。全部靠游玩解锁，无抽卡。</p>' + rows +
     '<button class="btn ghost" onclick="closeMask()">收好</button>');
 }
 function toggleTalent(k){
@@ -2613,7 +2620,7 @@ function toggleTalent(k){
     if(S.team.length <= 1){ say('至少保留一名人才上阵'); return; }
     S.team.splice(i,1); say(TALENTS[k].name + ' 卸下，羁绊重新结算');
   } else {
-    if(S.team.length >= 2){ say('同时最多上阵 2 名人才（PRD §7.5）'); return; }
+    if(S.team.length >= 2){ say('同时最多上阵 2 名人才'); return; }
     S.team.push(k);
     const bondHit = activeBonds().some(b => b.need.indexOf(k) >= 0);  /* 上阵后真正成活的羁绊才播报 */
     say(TALENTS[k].name + ' 上阵！' + (bondHit ? '触发羁绊！' : ''));
@@ -2632,7 +2639,7 @@ function upgradeTalent(k){
   sfx('receive'); renderAll();
 }
 
-/* ================= 库房（V1.8 §6.4） ================= */
+/* ================= 库房 ================= */
 function expandStore(){
   const cost = 2000 * Math.pow(2, S.storeCap - 6);
   if(S.money < cost) return;
@@ -2672,8 +2679,8 @@ function sellToVisitor(){
   closeMask(); renderAll();
 }
 
-/* ================= 股票基金（V1.8 §6.9） ================= */
-/* ================= V3.2 §13 投资子模块（独立子游戏：股票/基金/房产） ================= */
+/* ================= 股票基金 ================= */
+/* =================  投资子模块（独立子游戏：股票/基金/房产） ================= */
 const SECTORS = [
   { k:'net',  n:'数字互联', vol:0.12, st:'高波动 · 暴涨暴跌' },
   { k:'cons', n:'民生消费', vol:0.04, st:'波动平缓 · 长期偏稳' },
@@ -2705,7 +2712,7 @@ function buildStocks(){
   return all;
 }
 const ALL_SEC = buildStocks();
-/* 利好/利空新闻（全部原创虚构，V3.2 §13.3） */
+/* 利好/利空新闻（全部原创虚构，） */
 const NEWS_UP = [
   '政策补贴落地：{s}板块获专项扶持','头部企业年报超预期，{s}板块集体走高',
   '{s}板块技术突破，订单排到下半年','海外市场打开，{s}板块出口数据亮眼',
@@ -2788,7 +2795,7 @@ function rollMarketDay(){
   S.estMkt = S.estMkt || {};
   ESTATE_TYPES.forEach(e => { S.estMkt[e.k] = (S.estMkt[e.k] || 1) * (1 + rnd(-0.02, 0.03)); });
 }
-/* ---- 房产（V3.2 §13.4 七类） ---- */
+/* ---- 房产（ 七类） ---- */
 const ESTATE_TYPES = [
   { k:'flat',  n:'单间公寓', cost:80000,    rent:[60,90],    vacP:0.05, d:'低价入门 · 租金低 · 空置率极低' },
   { k:'two',   n:'两居室',   cost:200000,   rent:[150,220],  vacP:0.08, d:'中等价位 · 租金稳定' },
@@ -2863,7 +2870,7 @@ function tradeSec(code, act, pct){
   const warn = pct >= 0.3;
   flash((act==='buy'?'买入':'卖出') + ' · ' + x.name,
     '<div class="price">' + money(amt) + '<small>现价 ' + x.price.toFixed(2) + ' · ' + SECTORS.find(s=>s.k===x.sec).n + '</small></div>' +
-    (warn ? '<p class="center"><span class="risk">⚠ 投入超过现金 30%，风险提示（V3.2 §8.4）</span></p>' : '') +
+    (warn ? '<p class="center"><span class="risk">⚠ 投入超过现金 30%，风险提示</span></p>' : '') +
     '<p class="sub center">' + (act==='buy' ? '买入后锁定持仓，行情每日凌晨刷新；无保底，大跌会产生大额亏损。'
       : '按现价卖出全部对应市值的持仓份额。') + '</p>' +
     '<button class="btn" onclick="tradeGo(\'' + code + '\',\'' + act + '\',' + pct + ')">确认</button>' +
@@ -2995,7 +3002,7 @@ function renderInvest(){
   html += '</div>' +
     (S.news ? '<div class="card"><h3>' + (S.news.up ? '📰 利好' : '📰 利空') + '</h3><p>' + S.news.txt +
       '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
-    '<div class="card"><h3>资产路线参考（V3.2 §13.5）</h3>' +
+    '<div class="card"><h3>资产路线参考</h3>' +
       '<p class="sub">稳健：优先房产吃租金｜博弈：资金押股票基金｜均衡：房产打底 + 剩余博弈。投资亏损不会直接判定破产，现金归零才触发。</p></div>';
   el.innerHTML = html;
   drawKline(document.getElementById('kline'), secIndexHist(), 1, 1);
@@ -3078,7 +3085,7 @@ function rollDailyEvent(){
   const pool = [];
   if(!S.freeRepo) pool.push({ w:2, f(){ S.freeRepo = true; say('🎁 机遇：拍卖行老友塞给你一张【免费仓库券】，下一场拍卖免保证金'); } });
   pool.push({ w:2, f(){ S.discount = 0.7; say('🏷 机遇：拍卖行限时折扣！今日货源起拍价 7 折'); } });
-  pool.push({ w:2, f(){ S.free = (S.free||0) + 3; say('📦 超级盲盒雨：商家塞来一车福袋，今日免费快递 +3'); } });
+  pool.push({ w:2, f(){ S.capDay = S.day; S.capBonus = 2; say('📦 超级盲盒雨：商家塞来一车福袋，今日开箱上限 +2'); } });
   if(S.store.length) pool.push({ w:2, f:rollBlack });
   if(S.store.length >= 3) pool.push({ w:1, f(){
     const i = int(0, S.store.length - 1), it = S.store[i];
@@ -3179,13 +3186,13 @@ function settleDay(){
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
   if(S.day === FORT_DAYS + 1 && S.fortune && S.fortune.k !== 'steady')
     say('🎋 开局手气到期：往后全靠眼光、生意和钱生钱，不再有白送的加成。');
-  S.pools = {};   /* 次日凌晨刷新全部地图包裹池（V3.2 §6） */
+  S.pools = {};   /* 次日凌晨刷新全部地图包裹池 */
   S.ptsBank = Math.min(ptsCap(), (S.ptsBank||0) + (hasTalent('agent') ? 2 : 1));
   S.invYest = invHoldValue();   /* 昨日持仓市值，供投资页算今日涨跌 */
   rollMarket();
-  rollMarketDay();   /* V3.2 §13：股票/基金/房产行情每日凌晨刷新 */
+  rollMarketDay();   /* 股票/基金/房产行情每日凌晨刷新 */
   rollOffers();
-  /* 彩蛋事件（V1.8 §6.6 简化） */
+  /* 彩蛋事件（ 简化） */
   if(Math.random() < 0.18){
     if(Math.random() < 0.5){
       const g = int(50, 300) + S.lv*50;
@@ -3195,7 +3202,7 @@ function settleDay(){
       say('传闻：明天' + pick(CATS) + '有大行情，囤好货。');
     }
   }
-  /* PRD §7.6：随机机遇 / 风险事件 / 限时委托 */
+  /* 随机机遇 / 风险事件 / 限时委托 */
   rollDailyEvent();
   commCheck(true);
   maybeCommission();
@@ -3365,7 +3372,7 @@ function renderMuseum(){
         return '<div class="item"><span>'+d.n+'</span><span class="sub" style="color:'+(done?'#7fbf95':'#a89b84')+'">'+
           c+'/'+nd+' 件'+(done ? ' · 出售价 ×'+d.b+(eq('setmaster')?' +5%':'') : '')+'</span></div>';
       }).join('') +
-      '<p class="sub" style="margin-top:6px">同类珍品在博物馆集齐即自动点亮套装（PRD §7.4）：对应藏品出售价永久加成，集齐 2 套解锁「博物大藏家」称号。</p>' +
+      '<p class="sub" style="margin-top:6px">同类珍品在博物馆集齐即自动点亮套装：对应藏品出售价永久加成，集齐 2 套解锁「博物大藏家」称号。</p>' +
     '</div>' +
     '<div class="card"><h3>📖 旧物集 <span class="tag '+(dexC>=DEX_LIST.length?'y':'')+'">'+dexC+' / '+DEX_LIST.length+' 种</span></h3>' +
       '<div class="pbar"><i style="width:'+Math.round(dexC/DEX_LIST.length*100)+'%"></i></div>' +
@@ -3443,7 +3450,7 @@ function renderCourier(){
     detail += (b.opened
       ? '<p class="sub center">这个包裹已经拆过了。</p>'
       : '<button class="btn" onclick="openBox(' + sel + ')" ' + (used >= cap || S.money < b.price ? 'disabled' : '') + '>' +
-          (used >= cap ? '今日开箱已达上限 ' + used + '/' + cap : (b.price === 0 ? '拆开（免费额度）' : '付 ' + money(b.price) + ' 拆开')) + '</button>');
+          (used >= cap ? '今日开箱已达上限 ' + used + '/' + cap : (b.price === 0 ? '拆开（今日免费）' : '付 ' + money(b.price) + ' 拆开')) + '</button>');
   }
   detail += '</div>';
   const cost = S.lv === 1 ? 320 : (S.lv === 2 ? 1000 : 0);
@@ -3456,11 +3463,11 @@ function renderCourier(){
     '</div>' +
     '<div class="card sec"><div class="sec-h"><span class="ico">📦</span><b>快递站经营</b>' +
       '<span class="meta tag y">Lv.'+S.lv+'</span></div>' +
-      '<div class="sec-b"><p class="sub">今日免费盲盒 '+(2+S.lv+(S.title==='courier_f'?1:0))+' 个/天 · 稀有率 +'+((S.lv-1)*0.5).toFixed(1)+'% · 房租 '+money(rent())+'/天</p>' +
+      '<div class="sec-b"><p class="sub">每日免费包裹 1 个 · 今日可开 '+boxCap()+' 箱 · 稀有率 +'+((S.lv-1)*0.5).toFixed(1)+'% · 房租 '+money(rent())+'/天</p>' +
       (S.lv >= 3
         ? '<p class="center"><span class="tag y">已满级 Lv.3</span></p>'
         : '<button class="btn" onclick="upgrade()" '+(S.money < cost ? 'disabled' : '')+'>升级到 Lv.'+(S.lv+1)+' · '+money(cost)+'</button>' +
-          (S.money < cost ? '<p class="sub center">现金不足（需 '+money(cost)+'）</p>' : '<p class="sub center">升级：免费盲盒 +1 · 稀有率 +0.5% · 房租提高</p>')) +
+          (S.money < cost ? '<p class="sub center">现金不足（需 '+money(cost)+'）</p>' : '<p class="sub center">升级：稀有率 +0.5% · 房租提高</p>')) +
       '</div></div>' +
     '<div class="card"><h3>包裹池 <span class="tag '+(used>=cap?'r':'y')+'">今日 ' + used + '/' + cap + '</span>' +
       '<span class="tag '+(bull?'y':(bear?'r':''))+'" style="margin-left:6px">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
@@ -3499,7 +3506,7 @@ function probeUp(){
       return '<div class="item"><span><b>' + sk.n + '</b> <span class="tag">Lv.' + lv + '</span><br><span class="sub">' + sk.d + '</span></span>' +
         (lv >= 3 ? '<span class="tag y">满级</span>' : '<button class="btn ghost" onclick="upgradeProbe(\'' + sk.k + '\')" ' + (S.money < cost ? 'disabled' : '') + '>升级 ' + money(cost) + '</button>') + '</div>';
     }).join('') +
-    '<p class="sub center">升级只降消耗、细化线索描述——满级也看不到年代、真伪、作者（V3.2 §8 硬约束）。' +
+    '<p class="sub center">升级只降消耗、细化线索描述——满级也看不到年代、真伪、作者。' +
     (earlyStage() ? '<b style="color:#7fbf95">创业期（前15天且净资产<5万）：升级半价！</b>' : '') + '</p>' +
     '<button class="btn" onclick="closeMask()">关闭</button>');
 }
