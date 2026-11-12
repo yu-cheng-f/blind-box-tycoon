@@ -1355,17 +1355,37 @@ function slotWorth(o){
   const sw = (o.store  || []).reduce(function(a,b){ return a + (b.base ||0); }, 0);
   return (o.money||0) + mw + sw;
 }
+/* 行情快照：股票/基金的价格与走势不在 S 里（是全局模块变量），必须单独存，
+   否则重开页面价格会重新随机，持仓 100 万可能一夜之间"缩水"成 20 万 */
+function secSnapshot(){
+  return (typeof ALL_SEC !== 'undefined' ? ALL_SEC : []).map(function(x){
+    return { c:x.code, p:x.price, b:(x.base0 == null ? x.price : x.base0), h:(x.hist || []).slice(-40) };
+  });
+}
+function secRestore(o){
+  if(!o || !Array.isArray(o._sec) || typeof ALL_SEC === 'undefined') return;
+  o._sec.forEach(function(r){
+    const x = ALL_SEC.find(function(s){ return s.code === r.c; });
+    if(!x) return;
+    if(typeof r.p === 'number' && r.p > 0) x.price = r.p;
+    if(typeof r.b === 'number' && r.b > 0) x.base0 = r.b;
+    if(Array.isArray(r.h) && r.h.length) x.hist = r.h.slice();
+  });
+  delete o._sec;   /* 不留在存档里，避免层层套娃 */
+}
 function saveGame(){
   if(typeof S._slot !== 'number') S._slot = curSlot();
-  writeSlot(S._slot, S);
+  const snap = Object.assign({}, S);
+  snap._sec = secSnapshot();
+  writeSlot(S._slot, snap);
 }
 function loadGame(){
   const o = readSlot(curSlot());
-  if(o) return o;
+  if(o){ secRestore(o); return o; }
   /* 兼容 V4.1 及更早的单档：直接吞进当前槽 */
   try{
     const t = localStorage.getItem(SAVE_KEY);
-    if(t){ const d = JSON.parse(t); if(d && d.v18){ writeSlot(curSlot(), d); localStorage.removeItem(SAVE_KEY); return d; } }
+    if(t){ const d = JSON.parse(t); if(d && d.v18){ writeSlot(curSlot(), d); localStorage.removeItem(SAVE_KEY); secRestore(d); return d; } }
   }catch(e){}
   return null;
 }
@@ -2949,6 +2969,8 @@ function tradeGo(code, act, pct){
     h.cost = (h.cost * h.shares + amt) / (h.shares + sh);
     h.shares += sh;
     S.money -= amt;
+    /* 今日涨跌基准同步抬高：买入是换仓不是上涨，否则「今日涨幅」会被本金冲成几百个点 */
+    if(typeof S.invYest === 'number') S.invYest += amt;
     say('买入 ' + x.name + ' ' + money(amt));
   } else {
     const sellSh = h.shares * pct;
@@ -2958,6 +2980,8 @@ function tradeGo(code, act, pct){
     h.shares -= sellSh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
     S.money += get;
+    /* 卖出同理：回款不算下跌，基准同步扣掉，避免「今日大跌」的假象 */
+    if(typeof S.invYest === 'number') S.invYest = Math.max(0, S.invYest - get);
     say('卖出 ' + x.name + '，到手 ' + money(get) + '（' + (pf>=0?'盈利 +':'亏损 -') + money(Math.abs(pf)) + '）');
   }
   useInvOp();
