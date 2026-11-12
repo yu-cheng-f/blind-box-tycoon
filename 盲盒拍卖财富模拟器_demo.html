@@ -1135,13 +1135,13 @@ const SKILLS = {
   chaos:{ name:'舆论搅局', cost:3, cls:'sk-chaos', desc:'大招：全部 AI 上限随机 ×0.7–1.3，不可预判' }
 };
 
-/* AI 出价上限系数（高阶地图更激进：加 MAPS.aiBoost） */
+/* AI 出价上限系数（高阶地图更激进：加 MAPS.aiBoost）；act=每轮出手概率，避免玩家一加价就被全员顶一遍 */
 const AI_TYPES = [
-  { name:'激进老张', style:'激进', cap:[1.00,1.18], step:0.10, quit:0.04, c:'#c8503c' },
-  { name:'保守李姐', style:'保守', cap:[0.80,0.92], step:0.05, quit:0.00, c:'#4a6a8a' },
-  { name:'捡漏阿飞', style:'捡漏', cap:[0.62,0.75], step:0.12, quit:0.15, c:'#4f9a6a' },
-  { name:'乱抬价王五', style:'乱抬价', cap:[1.15,1.45], step:0.16, quit:0.22, c:'#b88a3a' },
-  { name:'富豪陈总', style:'富豪', cap:[1.20,1.55], step:0.07, quit:0.02, c:'#8a6ab8' }
+  { name:'激进老张', style:'激进', cap:[0.80,0.96], step:0.10, quit:0.08, act:0.78, c:'#c8503c' },
+  { name:'保守李姐', style:'保守', cap:[0.66,0.78], step:0.05, quit:0.04, act:0.62, c:'#4a6a8a' },
+  { name:'捡漏阿飞', style:'捡漏', cap:[0.52,0.64], step:0.12, quit:0.20, act:0.55, c:'#4f9a6a' },
+  { name:'乱抬价王五', style:'乱抬价', cap:[0.92,1.12], step:0.16, quit:0.24, act:0.70, c:'#b88a3a' },
+  { name:'富豪陈总', style:'富豪', cap:[0.95,1.18], step:0.07, quit:0.06, act:0.66, c:'#8a6ab8' }
 ];
 
 /* 投资系统已升级为  独立子模块（见 renderInvest 区块） */
@@ -2079,12 +2079,12 @@ function startAuction(offer){
     usedSkills:{},
     ais: AI_TYPES.map((a, ai) => {
       /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
-      const aiEst = offer.est * rnd(0.75, 1.30);
+      const aiEst = offer.est * rnd(0.70, 1.12);
       return {
         name:a.name, style:a.style, c:a.c, est:aiEst,
         img:IMG['av' + ((ai % 6) + 1)],
         cap:aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + m.aiBoost) * (offer.big ? 0.60 : 1),
-        step:a.step * offer.est, quit:a.quit, bluffed:false
+        step:a.step * offer.est, quit:a.quit, act:a.act, bluffed:false
       };
     }),
     done:false, busy:false, reveal:false, accurate:false
@@ -2110,8 +2110,8 @@ function useSkill(k){
     else { A.ais.forEach(a=>a.cap*=1.15); say('谣言被识破！AI 反而抬价 ×1.15。'); sfx('lose'); }
   }
   else if(k === 'bluff'){
-    A.ais.forEach(a => { a.cap *= rnd(1.05,1.2); a.quit = Math.min(0.5, a.quit*2 + 0.06); a.bluffed = true; });
-    say('虚张声势：珍宝传闻四起，AI 冲价更猛——但钱烧得快的会提前退场。'); sfx('bid');
+    A.ais.forEach(a => { a.cap *= rnd(1.0,1.08); a.quit = Math.min(0.55, a.quit + 0.12); a.bluffed = true; });
+    say('虚张声势：你摆出势在必得的架势——对手出价更凶，但也更容易被吓退。'); sfx('bid');
   }
   else if(k === 'chaos'){
     A.ais.forEach(a=>a.cap*=rnd(0.7,1.3));
@@ -2153,6 +2153,7 @@ function playerPass(){
 function aiRound(){
   const A = S.auction; if(!A || A.done) return;
   A.busy = true; A._busyAt = Date.now();
+  A.aiRounds = (A.aiRounds || 0) + 1;   /* 轮次越多 AI 越疲，退场概率上涨 */
   renderAll();
   let i = 0;
   const step = () => {
@@ -2161,8 +2162,14 @@ function aiRound(){
       if(i >= A.ais.length){ afterAI(); return; }
       const ai = A.ais[i];
       if(A.out[i] || A.leader === i){ i++; step(); return; }
+      /* 不是每轮全员跟价：性格决定出手频率，避免你加一手就被五个人轮着顶 */
+      if(Math.random() > (ai.act == null ? 0.7 : ai.act)){ i++; step(); return; }
       const need = A.price + Math.max(minInc(A.est), Math.round(ai.step));
-      const giveUp = Math.random() < ai.quit && A.price > A.est*1.1;
+      const over = A.price - ai.est;
+      const tension = over > 0 ? Math.min(0.5, over / ai.est * 0.55) : 0;   /* 越出自己估值越心虚 */
+      const nearCap = A.price > ai.cap * 0.9 ? 0.25 : 0;                    /* 贴着自己的心理上限更容易放弃 */
+      const giveUp = Math.random() < (ai.quit + tension + nearCap) * (1 + (A.aiRounds || 0) * 0.04)
+                     && A.price > ai.est * 0.9;
       const overCap = need > ai.cap;
       /* 虚张声势：偶发咬牙超出心理价一手，让「跟到底=大奖」不再成立 */
       const bluff = overCap && !ai.bluffed && Math.random() < 0.14;
