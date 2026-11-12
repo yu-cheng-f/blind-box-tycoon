@@ -209,6 +209,28 @@
   .btn:active{transform:scale(.975);box-shadow:0 0 0 2px rgba(216,164,65,.28) inset}
   #mask-box.pop{animation:pop .22s cubic-bezier(.2,1.4,.4,1)}
   @keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
+  /* ---- 超级盲盒雨 ---- */
+  .rain-mask{position:fixed;inset:0;background:rgba(8,7,6,.9);z-index:95;display:flex;flex-direction:column;
+    overflow:hidden;backdrop-filter:blur(3px)}
+  .rain-hud{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
+  .rain-title{color:#f0c877;font-size:16px;letter-spacing:2px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+  .rain-cnt{color:#f0c877;background:rgba(216,164,65,.12);border:1px solid #5a4a2c;border-radius:20px;
+    padding:6px 12px;font-size:14px;font-weight:700}
+  .rain-x{width:28px;height:28px;border-radius:50%;border:1px solid #5a4a2c;background:rgba(20,16,12,.9);
+    color:#d8c8a8;font-size:15px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+  .rain-x:active{transform:scale(.92);color:#f0c877}
+  .rain-note{color:#9d9384;font-size:12px;padding:0 16px 4px}
+  #rainStage{position:relative;flex:1;overflow:hidden}
+  .rain-box{position:absolute;top:-58px;width:52px;height:52px;font-size:29px;line-height:52px;text-align:center;
+    background:rgba(28,22,15,.92);border:1px solid #6a5428;border-radius:12px;cursor:pointer;padding:0;
+    box-shadow:0 4px 12px rgba(0,0,0,.5);animation:rainFall linear forwards}
+  .rain-box.got{animation:rainGot .18s ease-out forwards;pointer-events:none}
+  @keyframes rainFall{from{transform:translateY(-10px) rotate(-6deg)}to{transform:translateY(calc(100vh + 90px)) rotate(8deg)}}
+  @keyframes rainGot{to{transform:scale(1.6);opacity:0}}
+  .rain-foot{padding:12px 16px 18px;border-top:1px solid #2c251e;background:rgba(16,13,9,.94);max-height:52dvh;overflow-y:auto}
+  .rain-res{font-size:13px;color:#d8cdb8}
+  .rain-res .rrow{padding:7px 0;border-bottom:1px dashed #2c251e}
+  .rain-res .rrow:last-child{border:none}
   .illo{display:block;margin:4px auto;width:min(86px,20vw);height:min(86px,20vw)}
   /* ---- 顶部播报弹幕条 ---- */
   #ticker{position:sticky;top:0;z-index:20;height:32px;margin:-14px -14px 10px;
@@ -470,6 +492,18 @@
   </div>
 </div>
 <div id="mask" class="mask hide"><div class="box" id="mask-box"></div></div>
+<div id="rainMask" class="rain-mask hide">
+  <div class="rain-hud">
+    <div class="rain-title">📦 超级盲盒雨</div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="rain-cnt" id="rainCnt">接住 ×0</div>
+      <button class="rain-x" onclick="rainQuit()" aria-label="关闭">✕</button>
+    </div>
+  </div>
+  <div class="rain-note" id="rainNote">免费盲盒从天而降 · 点按接住 · 接住多少拆多少</div>
+  <div id="rainStage"></div>
+  <div class="rain-foot" id="rainFoot"></div>
+</div>
 
 <script>
 /* ================= 数据层：全部数值写死在这里，改这里就能改手感 ================= */
@@ -3085,7 +3119,7 @@ function rollDailyEvent(){
   const pool = [];
   if(!S.freeRepo) pool.push({ w:2, f(){ S.freeRepo = true; say('🎁 机遇：拍卖行老友塞给你一张【免费仓库券】，下一场拍卖免保证金'); } });
   pool.push({ w:2, f(){ S.discount = 0.7; say('🏷 机遇：拍卖行限时折扣！今日货源起拍价 7 折'); } });
-  pool.push({ w:2, f(){ S.capDay = S.day; S.capBonus = 2; say('📦 超级盲盒雨：商家塞来一车福袋，今日开箱上限 +2'); } });
+  pool.push({ w:2, f(){ startBoxRain(); } });
   if(S.store.length) pool.push({ w:2, f:rollBlack });
   if(S.store.length >= 3) pool.push({ w:1, f(){
     const i = int(0, S.store.length - 1), it = S.store[i];
@@ -3107,6 +3141,132 @@ function rollDailyEvent(){
   const tw = pool.reduce((a,x)=>a+x.w,0);
   let r = Math.random()*tw;
   for(const x of pool){ r -= x.w; if(r <= 0){ x.f(); return; } }
+}
+
+/* ---- 超级盲盒雨：事件弹窗 → 天降免费盲盒 → 点按接住计数 → 一口气当场拆开 ---- */
+let RAIN = null;
+function startBoxRain(){
+  if(RAIN) return;
+  RAIN = { caught:0, phase:'wait' };
+  $('#rainStage').innerHTML = '';
+  $('#rainCnt').textContent = '接住 ×0';
+  $('#rainNote').textContent = '免费盲盒从天而降 · 点按接住 · 接住多少拆多少';
+  $('#rainFoot').innerHTML =
+    '<p class="sub center">商家塞来一车福袋，从天上往下撒！<br>点按落下的盲盒把它接住——全部免费，' +
+    '接住多少拆多少，拿了必须当场拆。</p>' +
+    '<button class="btn" onclick="rainGo()">🌧 开门收货！</button>';
+  $('#rainMask').classList.remove('hide');
+  sfx('rare');
+}
+function rainGo(){
+  if(!RAIN || RAIN.phase !== 'wait') return;
+  RAIN.phase = 'rain';
+  $('#rainFoot').innerHTML = '';
+  const total = int(10, 14);
+  let spawned = 0;
+  const iv = setInterval(function(){
+    if(!RAIN){ clearInterval(iv); return; }
+    if(spawned >= total){ clearInterval(iv); return; }
+    spawnRainBox(); spawned++;
+  }, 560);
+  setTimeout(rainEnd, total * 560 + 4200);
+}
+function spawnRainBox(){
+  const b = document.createElement('button');
+  b.className = 'rain-box';
+  b.textContent = '📦';
+  b.style.left = rnd(6, 76) + '%';
+  b.style.animationDuration = rnd(2.3, 3.5).toFixed(2) + 's';
+  b.addEventListener('animationend', function(){ if(b.parentNode) b.parentNode.removeChild(b); });
+  b.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    if(b.dataset.caught || !RAIN) return;
+    b.dataset.caught = '1';
+    RAIN.caught++;
+    $('#rainCnt').textContent = '接住 ×' + RAIN.caught;
+    sfx('click');
+    b.classList.add('got');
+    setTimeout(function(){ if(b.parentNode) b.parentNode.removeChild(b); }, 200);
+  });
+  $('#rainStage').appendChild(b);
+}
+function rainEnd(){
+  if(!RAIN || RAIN.ended || RAIN.phase !== 'rain') return;
+  RAIN.ended = true;
+  const n = RAIN.caught;
+  if(n <= 0){
+    $('#rainFoot').innerHTML = '<p class="sub center">一个都没接住……盲盒雨白下了，明天再碰运气吧。</p>' +
+      '<button class="btn ghost" onclick="rainClose()">退出</button>';
+    return;
+  }
+  $('#rainFoot').innerHTML =
+    '<p class="sub center">雨停了！接住 <b style="color:#f0c877">' + n + '</b> 个免费盲盒，拿了就得当场拆。</p>' +
+    '<button class="btn" onclick="rainOpen()">📦 一口气拆开 ×' + n + '</button>';
+}
+function rainQuit(){ rainClose(); }        /* 中途关闭 = 放弃本次，接到的作废重开局可再触发 */
+function rainClose(){ $('#rainMask').classList.add('hide'); RAIN = null; }
+function rainOpen(){
+  if(!RAIN || !RAIN.caught){ rainClose(); return; }
+  const n = RAIN.caught;
+  const price = BOX_TIERS[poolTier()][0];   /* 免费福袋：按当前进度最便宜一档出货 */
+  const rows = []; let cashAll = 0, stored = 0;
+  for(let i = 0; i < n; i++){
+    const L = genBoxLoot(price);
+    S.unboxCount = (S.unboxCount || 0) + 1;
+    let txt = '', cash = 0, nm = null;
+    if(L.type === 'empty'){
+      txt = '📦 空包裹——只有填充泡沫';
+    } else if(L.type === 'junk'){
+      nm = L.name; cash = Math.round(L.base * sellMultJunk());
+      txt = '杂物【' + nm + '】 +' + money(cash);
+    } else if(L.type === 'broken'){
+      nm = L.cat.items[0] + '（残次）';
+      cash = Math.round(fakeBaseOf(L.cat, 1, 0.15) * fixerMult());
+      S.stats.bad = (S.stats.bad || 0) + 1;
+      txt = '残次品【' + nm + '】 +' + money(cash);
+    } else if(L.type === 'fake' || L.type === 'print'){
+      const isPrint = L.type === 'print';
+      nm = isPrint ? L.paint.name : L.cat.items[0] + '（仿品）';
+      const base = isPrint ? L.paint.v[0] : fakeBaseOf(L.cat, rollGrade(), 0.35);
+      cash = Math.round(base * sellMultJunk());
+      txt = (isPrint ? '印刷复刻【' + nm + '】' : '仿品【' + nm + '】') + ' +' + money(cash);
+    } else {
+      let name2, base, art;
+      if(L.type === 'paint'){
+        const p = L.paint;
+        name2 = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : '（' + p.status + '）');
+        base = Math.round(int(p.v[0], p.v[1]) * (L.ps || 1));
+        art = itemArt({a:'fan', photo:'scroll'});
+      } else {
+        name2 = L.name + ' · ' + L.era;
+        base = L.base;
+        art = itemArt(L);
+      }
+      nm = name2;
+      if(S.store.length >= S.storeCap){
+        cash = sellPrice(base);
+        txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash);
+      } else {
+        S.store.push({ name:name2, base:base, art:art, map:MAPS[S.map].name });
+        stored++;
+        txt = '真品【' + name2 + '】存入库房（基准 ' + money(base) + '）';
+      }
+    }
+    if(nm) dexDiscover(nm);
+    cashAll += cash;
+    S.money += cash;
+    rows.push('<div class="rrow">' + (i + 1) + '. ' + txt + '</div>');
+  }
+  if(cashAll > 0) S.dayCourier = (S.dayCourier || 0) + cashAll;
+  commCheck(); achCheck(); renderAll();
+  say('📦 盲盒雨战报：拆开 ' + n + ' 个，现金 +' + money(cashAll) + (stored ? '，' + stored + ' 件真品入库房' : ''));
+  sfx('rare');
+  $('#rainFoot').innerHTML =
+    '<div style="color:#f0c877;font-size:15px;font-weight:700;margin-bottom:6px">拆箱战报 · ' + n + ' 连开</div>' +
+    '<div class="rain-res">' + rows.join('') + '</div>' +
+    '<div class="center" style="margin:8px 0 6px">现金合计 <b style="color:#f0c877">+' + money(cashAll) + '</b>' +
+      (stored ? ' · 真品入库 ' + stored + ' 件' : '') + '</div>' +
+    '<button class="btn" onclick="rainClose()">收下</button>';
 }
 
 function rollBlack(){
