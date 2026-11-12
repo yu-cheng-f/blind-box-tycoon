@@ -359,6 +359,7 @@
   .lotgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
   .lotcell{background:#171411;border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;cursor:pointer;transition:.13s}
   .lotcell:active{border-color:var(--gold)}
+  .lotcell.big-lot{border-color:#a8832e;background:linear-gradient(180deg,#1e1810,#17130c);box-shadow:0 0 0 1px rgba(232,184,74,.18) inset}
   .lot-ico{padding-top:9px}   /* 图片整体在方框内下移，不再顶格压文字 */
   .lot-ico .illo,.lot-ico svg,.lot-ico img{width:56px;height:56px;border-radius:8px;display:block;margin:0 auto}
   .lot-ico svg{transform:scale(1.22) translateY(2px)}
@@ -594,7 +595,8 @@ function rollGradeBig(){
 function genBoxLoot(price){
   const big = (price||0) >= 2500;          /* 豪赌箱：一念天堂，一念地狱 */
   const ps = Math.max(1, (price||0)/780);  /* 豪赌箱真品价值随价格缩放：期望≈1.05×价格，方差巨大 */
-  const r = Math.random();
+  /* 开局手气：正数把随机数整体推离垃圾档（成色更好），负数相反；25 天后自动归零 */
+  const r = Math.min(0.999, Math.max(0, Math.random() + fortBox()));
   if(r < (big ? 0.12 : 0.06)) return { type:'empty' };
   if(r < (big ? 0.24 : 0.15)) return { type:'broken', cat:pick(ITEM_CATS) };
   if(r < (big ? 0.32 : 0.22)) return { type:'fake',   cat:pick(ITEM_CATS) };
@@ -641,7 +643,8 @@ function rollPool(mapKey){
   const boxes = [];
   for(let i=0;i<9;i++){
     let price = Math.round(tpl[Math.min(i,tpl.length-1)] * mult / 10) * 10;
-    if(mk === 'home' && i < 2 + (S.lv || 1) + (S.title === 'courier_f' ? 1 : 0)) price = 0;   /* 新手站免费额度：Lv1 起每天 3 个，升级/称号各 +1 */
+    if(mk === 'home' && i < 2 + (S.lv || 1) + (S.title === 'courier_f' ? 1 : 0) +
+        (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 1 : 0)) price = 0;   /* 新手站免费额度：Lv1 起每天 3 个，升级/称号/稳扎稳打签各 +1 */
     boxes.push({ price, loot:genBoxLoot(price), probed:{}, opened:false });
   }
   return boxes;
@@ -898,56 +901,56 @@ MAPS.home.boxMult = 1;
 Object.assign(MAPS, {
   area: {
     name:'盲盒区', acc:'#9a7ab8', desc:'仓储包裹 · 第一个付费地图', bannerKey:'auction',
-    need:8000, fee:3000, needUnbox:15, needPrev:0, prevName:'', boxMult:1.6,
+    need:6000, fee:2500, needUnbox:10, needPrev:0, prevName:'', boxMult:1.6,
     tiers:[ { name:'货架仓', base:300, est:[400,900], fee:15 }, { name:'整托盘', base:900, est:[1200,2600], fee:35 } ],
     theme:{ gold:'#9a7ab8', gold2:'#d0b8f0', bg1:'#131019', bg2:'#0c0a10', btn1:'#332a42', btn2:'#231d2e',
             nav1:'#282036', nav2:'#1c1726', chiprgb:'154,122,184', bannerFilter:'grayscale(.2) hue-rotate(40deg) brightness(.9)' }
   },
   cont: {
     name:'盲盒集装箱', acc:'#c06a3a', desc:'内陆集装箱 · 锈蚀 / 赃物风险', bannerKey:'auction',
-    need:30000, fee:12000, needUnbox:0, needPrev:10, prevName:'盲盒区', boxMult:2.5,
+    need:24000, fee:9000, needUnbox:0, needPrev:6, prevName:'盲盒区', boxMult:2.5,
     tiers:[ { name:'整柜', base:800, est:[1000,2600], fee:30 }, { name:'货柜车', base:2200, est:[3000,7000], fee:70 } ],
     theme:{ gold:'#c06a3a', gold2:'#e8a06a', bg1:'#131015', bg2:'#0b090c', btn1:'#25313d', btn2:'#1a222b',
             nav1:'#222b36', nav2:'#181f28', chiprgb:'192,106,58', bannerFilter:'grayscale(.15) sepia(.15) hue-rotate(-10deg) saturate(1.15) brightness(.85)' }
   },
   air: {
     name:'机场滞留行李拍卖场', acc:'#8fb8d8', desc:'高价值小件 · 空箱概率', bannerKey:'auction',
-    need:80000, fee:30000, needUnbox:0, needPrev:10, prevName:'盲盒集装箱', boxMult:4,
+    need:60000, fee:22000, needUnbox:0, needPrev:6, prevName:'盲盒集装箱', boxMult:4,
     tiers:[ { name:'行李批', base:2000, est:[2600,7000], fee:60 }, { name:'头等舱行李', base:6000, est:[8000,20000], fee:160 } ],
     theme:{ gold:'#8fb8d8', gold2:'#c2dcee', bg1:'#10151b', bg2:'#0a0d11', btn1:'#26333f', btn2:'#1a232c',
             nav1:'#212c36', nav2:'#182029', chiprgb:'143,184,216', bannerFilter:'grayscale(.35) brightness(.9) contrast(1.05)' }
   },
   customs: {
     name:'海关跨国集装箱码头', acc:'#6a8ab8', desc:'海运集装箱 · 环球古董', bannerKey:'auction',
-    need:200000, fee:80000, needUnbox:0, needPrev:10, prevName:'机场滞留行李拍卖场', boxMult:6,
+    need:140000, fee:55000, needUnbox:0, needPrev:6, prevName:'机场滞留行李拍卖场', boxMult:6,
     tiers:[ { name:'扣留柜', base:5000, est:[6500,18000], fee:130 }, { name:'整船舱位', base:15000, est:[20000,55000], fee:380 } ],
     theme:{ gold:'#6a8ab8', gold2:'#a8c0e0', bg1:'#0f1318', bg2:'#090b0e', btn1:'#22304a', btn2:'#16202f',
             nav1:'#1d2839', nav2:'#141c29', chiprgb:'106,138,184', bannerFilter:'grayscale(.3) brightness(.85)' }
   },
   rich: {
     name:'滞留行李箱（富豪寄存）', acc:'#d8a441', desc:'豪门私藏 · 高风险高回报', bannerKey:'auction',
-    need:500000, fee:200000, needUnbox:0, needPrev:0, prevName:'', boxMult:8,
+    need:340000, fee:130000, needUnbox:0, needPrev:0, prevName:'', boxMult:8,
     tiers:[ { name:'寄存批', base:12000, est:[16000,45000], fee:300 }, { name:'名流寄存', base:36000, est:[50000,140000], fee:900 } ],
     theme:{ gold:'#d8a441', gold2:'#f0c877', bg1:'#18100e', bg2:'#100a09', btn1:'#4a2e1e', btn2:'#332015',
             nav1:'#3a2519', nav2:'#281a11', chiprgb:'216,164,65', bannerFilter:'sepia(.2) saturate(1.2) brightness(.9)' }
   },
   old: {
     name:'旧货仓库', acc:'#b89a5a', desc:'旧货箱 · 画类/古物概率更高', bannerKey:'auction',
-    need:300000, fee:100000, needUnbox:0, needPrev:10, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1,
+    need:170000, fee:65000, needUnbox:0, needPrev:6, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1,
     tiers:[ { name:'旧货垛', base:9000, est:[12000,32000], fee:230 }, { name:'阁楼旧藏', base:26000, est:[35000,95000], fee:650 } ],
     theme:{ gold:'#b89a5a', gold2:'#e0cc96', bg1:'#14120c', bg2:'#0d0b08', btn1:'#3c321c', btn2:'#292213',
             nav1:'#2f2817', nav2:'#211c10', chiprgb:'184,154,90', bannerFilter:'sepia(.25) brightness(.92)' }
   },
   sea: {
     name:'远洋货仓', acc:'#5a8a9a', desc:'远洋集装箱 · 大件/海水锈蚀', bannerKey:'auction',
-    need:800000, fee:300000, needUnbox:0, needPrev:15, prevName:'海关跨国集装箱码头', boxMult:10,
+    need:380000, fee:150000, needUnbox:0, needPrev:7, prevName:'海关跨国集装箱码头', boxMult:10,
     tiers:[ { name:'整舱', base:26000, est:[34000,95000], fee:650 }, { name:'巨轮货位', base:80000, est:[105000,280000], fee:2000 } ],
     theme:{ gold:'#5a8a9a', gold2:'#9ac8d8', bg1:'#0e1416', bg2:'#080c0d', btn1:'#1e343a', btn2:'#142327',
             nav1:'#192b30', nav2:'#101e22', chiprgb:'90,138,154', bannerFilter:'grayscale(.25) hue-rotate(15deg) brightness(.85)' }
   },
   anti: {
     name:'古董寄存柜', acc:'#e0b860', desc:'终局地图 · 高价值古董', bannerKey:'auction',
-    need:2000000, fee:800000, needUnbox:0, needPrev:15, prevName:'远洋货仓', boxMult:15,
+    need:900000, fee:350000, needUnbox:0, needPrev:8, prevName:'远洋货仓', boxMult:15,
     tiers:[ { name:'寄存柜群', base:80000, est:[105000,290000], fee:2000 }, { name:'保险库', base:240000, est:[320000,900000], fee:6000 } ],
     theme:{ gold:'#e0b860', gold2:'#f6e0a0', bg1:'#171208', bg2:'#0f0b05', btn1:'#4a3a14', btn2:'#332709',
             nav1:'#3a2d11', nav2:'#281f0b', chiprgb:'224,184,96', bannerFilter:'sepia(.3) saturate(1.25) brightness(.95)' }
@@ -967,6 +970,39 @@ genBoxLoot = function(price){
   }
   return _genBoxLoot0(price);
 };
+
+/* ================= V4.1 开局运势（Roguelike 手气） =================
+   每个新档随机一签，只在「前 25 天且净资产 < 15 万」生效：
+   前期给便利，中后期把节奏交回经营与投资，不再白送。 */
+const FORT_DAYS = 25, FORT_NW = 150000;
+const FORTUNES = [
+  { k:'lucky',  n:'顺风顺水', w:22, c:'#e8b84a', box: 0.06, auc: 0.015, cash:1.30, free:0,
+    d:'开箱真品率 +6%，起始资金 ×1.3' },
+  { k:'sharp',  n:'偏门手气', w:26, c:'#a86ad8', box:-0.04, auc: 0.05,  cash:1.00, free:0,
+    d:'开箱平平，但拍卖场嗅觉灵：鉴定倍率整体前移' },
+  { k:'steady', n:'稳扎稳打', w:30, c:'#6aa8d8', box: 0.00, auc: 0.00,  cash:1.00, free:1,
+    d:'每天多 1 个免费快递箱，房租七折' },
+  { k:'jinx',   n:'霉运当头', w:22, c:'#c8503c', box:-0.07, auc:-0.02,  cash:0.75, free:0, extreme:1.8,
+    d:'开箱吃亏、起始 -25%，但撞上大漏就是惊天大漏（神话概率 ×1.8）' }
+];
+function fortuneDef(){
+  const k = S && S.fortune && S.fortune.k;
+  return FORTUNES.find(function(f){ return f.k === k; }) || null;
+}
+function fortuneName(){ const f = fortuneDef(); return f ? f.n : '平平淡淡'; }
+function fortActive(){ return (S.day || 1) <= FORT_DAYS && netWorth() < FORT_NW; }
+function fortMul(){ return (S.fortune && S.fortune.p) || 1; }
+function fortBox(){ if(!fortActive()) return 0; const f = fortuneDef(); return f ? f.box * fortMul() : 0; }
+function fortAuc(){ if(!fortActive()) return 0; const f = fortuneDef(); return f ? f.auc * fortMul() : 0; }
+function rollFortune(){
+  const tot = FORTUNES.reduce(function(a,f){ return a + f.w; }, 0);
+  let r = Math.random() * tot;
+  for(let i = 0; i < FORTUNES.length; i++){
+    r -= FORTUNES[i].w;
+    if(r <= 0) return { k:FORTUNES[i].k, p:rnd(0.85, 1.15) };
+  }
+  return { k:'steady', p:1 };
+}
 
 /* ---- V1.8 §6.3.3 开箱倍率：基数 = 实际成交价；亏损下限锁死 ---- */
 const LOOT_V18 = [
@@ -1165,7 +1201,7 @@ const OUTFITS = [
 
 function freshState(){
   return {
-    v18:true, money:START_MONEY, day:1, lv:1, free:3,
+    v18:true, money:START_MONEY, day:1, lv:1, free:3, fortune:null, fortuneSeen:false,
     didWork:false, sound:true, talent:null,
     name:'无名仓主', av:0, outfit:0, gender:'m',
     map:'home', unlocked:{home:true}, winsByMap:{home:0,area:0,cont:0,air:0,customs:0,old:0,rich:0,sea:0,anti:0},
@@ -1193,9 +1229,12 @@ function netWorth(){
 
 function newGame(){
   S = freshState();
+  S.fortune = rollFortune();                    /* V4.1：每个新档重新求签 */
+  const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
+  if(_fd) S.money = Math.round(START_MONEY * _fd.cash);
   rollMarket(true);
   rollOffers();
-  say('继承了社区快递站，手里只剩 ' + money(START_MONEY) + '。');
+  say('继承了社区快递站，手里只剩 ' + money(S.money) + '。');
   say('先靠免费快递盲盒攒启动资金（手气差也亏得慢，余额过低有补贴托底），攒够了去解锁城市仓储地图。');
   pickTalent();
   renderAll();
@@ -1213,6 +1252,10 @@ function resumeGame(){
   /* 旧档补齐新系统字段：图鉴 / 成就 / 大奖计数 / 上门收购流水 */
   S.dex = S.dex || {}; S.ach = S.ach || {};
   S.megaCount = S.megaCount || 0; S.dayOther = S.dayOther || 0;
+  /* V4.1 旧档迁移：缺失运势就补一签（旧档不再弹窗，避免每次读档打扰） */
+  if(!S.fortune || !FORTUNES.some(function(f){ return f.k === S.fortune.k; })){
+    S.fortune = rollFortune(); S.fortuneSeen = true;
+  }
   if(typeof S.ptsBank !== 'number') S.ptsBank = 3;  /* 旧档补战术点存量 */
   /* PRD §7.4–7.7 旧档迁移：称号 / 人才双上阵 / 套装 / 委托 / 机遇 */
   S.titles = S.titles || {}; S.title = S.title || null;
@@ -1284,7 +1327,10 @@ function tickerCelebrate(t){
 
 /* 房租始终略高于免费盲盒现金期望（约 ¥61/¥81/¥102），挂机只会慢慢亏 */
 /* V3.9 爽感调优：房租大幅下调（原 70/90/110），免费箱期望已能覆盖成本并净赚 */
-function rent(){ return [0,35,55,75][S.lv]; }
+function rent(){
+  const base = [0,35,55,75][S.lv];
+  return Math.round(base * (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 0.7 : 1));
+}
 /* 日票只认一条规则：估值 ÷15（≈6.7%/天），任何存量旧值一律无效；馆长称号 +15% */
 function museumTicketOf(value){ return Math.max(2, Math.round((value||0)/15)); }
 function ticketPay(){
@@ -1805,6 +1851,35 @@ function auctionLot(){
   return { name, base, art, gtag, paint, est:base, used:false,
            tier:{ name, base:Math.max(20, Math.round(base*0.25/10)*10), est:[base, base] } };
 }
+/* V4.1 压轴大拍：估值直接按「现金 / 净资产」定价——
+   敢接就得压上大半身家，一场翻倍或一场见底，都发生在这一件上。 */
+function bigAuctionAvail(){
+  return MAP_ORDER.indexOf(S.map) >= 2 && !S.brokeLock && S.day >= 6;
+}
+function bigLot(){
+  const lot = auctionLot();
+  const cash = Math.max(2000, S.money);
+  const nw = Math.max(cash, netWorth());
+  const est = Math.max(5000, Math.round(Math.min(cash * rnd(0.75, 1.0), nw * 0.55) / 500) * 500);
+  lot.est = est;
+  lot.base = est;
+  lot.big = true;
+  /* 压轴件图录只给物名，藏起年代/真伪——落槌鉴定才见真章 */
+  const nm = lot.tier.name.split(' · ')[0];
+  lot.gtag = '<span class="tag" style="color:#e8b84a;border-color:#e8b84a">图录存疑 · 重注</span>';
+  lot.tier = { name:'压轴 · ' + nm, base: Math.max(100, Math.round(est * 0.30 / 10) * 10), est:[est, est] };
+  return lot;
+}
+/* 压轴专属倍率：期望约 1.14 倍，尾部极厚——大头留给你赌，不白送 */
+function rollBigMult(){
+  const r = Math.random();
+  if(r < 0.72)  return rnd(0.15, 1.0);
+  if(r < 0.93)  return rnd(1.3, 2.2);
+  if(r < 0.985) return rnd(2.8, 4.2);
+  if(r < 0.997) return rnd(6, 9);
+  return rnd(18, 30);
+}
+
 function rollOffers(){
   if(!isAuctionDay()){ S.offers = []; return; }
   /* 名画专场：名家真迹录套装解锁后，拍卖日 35% 概率专场，全场书画（V3.2 §12） */
@@ -1812,8 +1887,9 @@ function rollOffers(){
   const special = pshowDef && setDone(pshowDef) && Math.random() < 0.35;
   S.auctionSpecial = special;
   S.offers = [];
+  const bigIdx = bigAuctionAvail() ? 11 : -1;   /* 每场最后一件是压轴大拍 */
   for(let i = 0; i < 12; i++){
-    const lot = auctionLot();
+    const lot = (i === bigIdx) ? bigLot() : auctionLot();
     if(special){
       /* 专场只刷书画 */
       const p = genPaint();
@@ -1842,7 +1918,7 @@ function startAuction(offer){
   const capMult = (hasTalent('agent') ? [0.9,0.87,0.84][agLv-1] : 1) *
                   (eq('bargain') ? 0.93 : 1) * (hasBond('pick') ? 0.95 : 1);
   S.auction = {
-    map:S.map, tier:t, est:offer.est, price:base, leader:'none', fee:0, trap:!!offer.trap, hot:!!offer.hot,
+    map:S.map, tier:t, est:offer.est, price:base, leader:'none', fee:0, trap:!!offer.trap, hot:!!offer.hot, big:!!offer.big,
     art:offer.art, gtag:offer.gtag, paint:offer.paint,
     passed:[false,false,false], out:[false,false,false],
     usedSkills:{},
@@ -1852,12 +1928,13 @@ function startAuction(offer){
       return {
         name:a.name, style:a.style, c:a.c, est:aiEst,
         img:IMG['av' + ((ai % 6) + 1)],
-        cap:aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + m.aiBoost),
+        cap:aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + m.aiBoost) * (offer.big ? 0.78 : 1),
         step:a.step * offer.est, quit:a.quit, bluffed:false
       };
     }),
     done:false, busy:false, reveal:false, accurate:false
   };
+  if(offer.big) say('🎲 压轴大拍开拍：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '——这一件可能让你翻倍，也可能让你见底。');
   say((offer.trap ? '⚠ 传闻【' + t.name + '】是做局的局中局，便宜有诈——也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
     '（落槌才付款，战术点 ' + (S.ptsBank||0) + '/' + ptsCap() + '）');
   switchTab('auction'); renderAll();
@@ -1886,6 +1963,18 @@ function useSkill(k){
     say('舆论搅局：真假传闻满天飞，AI 心理价位大幅波动。'); sfx('bid');
   }
   renderAll();
+}
+
+/* V4.1 压轴大拍：全押当前现金（只在压轴件上开放） */
+function allIn(){
+  const A = S.auction; if(!A || A.done || A.busy) return;
+  if(!A.big){ say('只有压轴大拍才允许全押'); return; }
+  if(S.money <= A.price){ say('现金不足以全押（当前最高价 ' + money(A.price) + '）'); return; }
+  A.price = S.money; A.leader = 'player';
+  say('你把全部现金 ' + money(S.money) + ' 押了上去——要么翻倍，要么从头再来。');
+  sfx('bid'); if(navigator.vibrate) navigator.vibrate(20);
+  renderAll();
+  setTimeout(aiRound, 420);
 }
 
 function playerBid(amount){
@@ -1992,18 +2081,22 @@ function rollLotMult(forPlayer){
   let r = Math.random();
   if(forPlayer && (S.streak||0) >= 2){
     const b = 0.25 + 0.1*Math.min(S.streak,5);   /* 连败逆袭：高档鉴定结果概率前移 */
-    r = Math.max(0, r - b*0.3);
+    r = Math.min(0.9999, r + b*0.3);             /* V4.1 修正：原来写成 r - b*0.3，越连败越差，逆袭形同虚设 */
   }
+  if(forPlayer && fortActive()) r = Math.min(0.9999, Math.max(0, r + fortAuc()));
+  let t3 = 0.99;
+  const _f = fortuneDef();
+  if(forPlayer && fortActive() && _f && _f.extreme) t3 = 1 - (1 - t3) * _f.extreme;   /* 霉运签：神话档位扩大 */
   if(r < 0.75) return rnd(0.2, 2);
   if(r < 0.95) return rnd(3, 20);
-  if(r < 0.99) return rnd(40, 60);
+  if(r < t3) return rnd(40, 60);
   return rnd(70, 100);
 }
 
 /* 落槌后鉴定揭晓：拍的就是这件拍品本身，价值浮动来自「看走眼/捡漏」 */
 function revealLot(){
   const A = S.auction;
-  const mult = rollLotMult(true);
+  const mult = A.big ? rollBigMult() : rollLotMult(true);
   const value = Math.max(5, Math.round(A.est * mult));
   const profit = value - A.price;
   const prevStreak = S.streak || 0;
@@ -2077,7 +2170,7 @@ function endAuction(who){
     renderAll(); return;
   }
   const ai = A.ais[A.leader];
-  const mult = rollLotMult(false);
+  const mult = A.big ? rollBigMult() : rollLotMult(false);
   const value = Math.max(5, Math.round(A.est * mult));
   const profit = value - A.price;
   S.auction = null;
@@ -2110,6 +2203,20 @@ function chooseTalent(k){
   S.unlockedTalents[k] = true;   /* 只解锁所选 1 人，其余靠成就 */
   say('选择人才：' + TALENTS[k].name + '（其余人才靠成就解锁，详见「我的」页）');
   closeMask(); renderAll();
+  if(!S.fortuneSeen) setTimeout(showFortune, 340);   /* 选完人才再亮开运签 */
+}
+
+/* V4.1 开运签：把「这局手气」摆在明面上，重开可重掷 */
+function showFortune(){
+  const f = FORTUNES.find(function(x){ return x.k === (S.fortune && S.fortune.k); }) || FORTUNES[2];
+  S.fortuneSeen = true;
+  flash('开运签',
+    '<div class="center" style="font-size:32px;letter-spacing:4px;margin:8px 0 2px;color:' + f.c + '">「' + f.n + '」</div>' +
+    '<p class="sub center" style="line-height:1.8;margin:6px 4px">' + f.d + '</p>' +
+    '<p class="sub center" style="margin-top:10px">手气只在<b>前 ' + FORT_DAYS + ' 天</b>且<b>净资产低于 ' + money(FORT_NW) + '</b> 时生效。' +
+      '先把第一桶金赚出来，往后靠眼光、生意和钱生钱，不再有白送的运气。</p>' +
+    '<p class="sub center" style="color:#8a7a56">不满意？重新开局会重新求签——好坏全随机。</p>' +
+    '<button class="btn" onclick="closeMask();renderAll()">接下这签</button>');
 }
 
 /* ---- 名片：改名 + 形象定制 ---- */
@@ -2143,7 +2250,7 @@ const PARK_HOTS = [
   { k:'courier', x:24, y:23, n:'快递驿站',  s:()=>'拆包裹 · 今日 '+(S.boxUsed||0)+'/'+boxCap() },
   { k:'auction', x:74, y:24, n:'拍卖行',    s:()=>isAuctionDay()?'今日开市 🔨':'休市中' },
   { k:'museum',  x:14, y:50, n:'博物馆',    s:()=>'日票 '+money(ticketPay())+'/天' },
-  { k:'invest',  x:84, y:56, n:'交易所',    s:()=>investUnlocked()?'股票·基金·房产':'🔒 通关 9 图解锁', lock:()=>!investUnlocked() },
+  { k:'invest',  x:84, y:56, n:'交易所',    s:()=>investUnlocked()?'股票·基金·房产':'🔒 6 图 · 净资产 15 万解锁', lock:()=>!investUnlocked() },
   { k:'store',   x:41, y:79, n:'私人库房',  s:()=>S.store.length+'/'+S.storeCap+' 件囤货' }
 ];
 const PARK_DESC = {
@@ -2286,6 +2393,8 @@ function renderMe(){
         '<b>' + (S.name||'无名仓主') + '</b>' +
         '<div class="sub">' + (ttNow ? '<span style="color:'+TITLE_RAR[ttNow.r].c+'">「'+ttNow.n+'」</span>' : '尚无称号') + ' · 第 ' + S.day + ' 天</div>' +
         '<div class="sub">' + MAPS[S.map].name + ' · 净资产 ' + money(netWorth()) + '</div>' +
+        '<div class="sub">手气 <span style="color:' + (fortuneDef() ? fortuneDef().c : '#c8b88a') + '">「' + fortuneName() + '」</span>' +
+          (fortActive() ? ' · 剩 ' + Math.max(0, FORT_DAYS - S.day + 1) + ' 天' : ' · 已过期') + '</div>' +
         '<div class="hint">点头像换装 · 共 6 款造型可解锁</div>' +
       '</span>' +
       '<button class="btn ghost" style="flex:none;width:auto;padding:8px 16px;margin-top:0" onclick="renameAsk()">改名</button>' +
@@ -2351,8 +2460,41 @@ function renderMe(){
       : '<p class="sub center">还没有动态。去快递站拆箱开张吧。</p>') +
     '</div>';
 
-  /* 版块顺序：名片 → 经营档案 → 人才班底 → 操作记录 */
-  el.innerHTML = card + stat + tal + logCard;
+  /* V4.1 资产结构：钱到底压在哪儿，一眼看清（现金空转 / 库房囤货 / 博物馆门票 / 投资持仓） */
+  const nwv = Math.max(1, netWorth());
+  const holdV = (typeof invHoldValue === 'function') ? invHoldValue() : 0;
+  const storeV = (S.store || []).reduce(function(a,b){ return a + (b.base||0); }, 0);
+  const musV = (S.museum || []).reduce(function(a,b){ return a + (b.value||0); }, 0);
+  const cashV = Math.max(0, S.money);
+  const segs = [
+    { n:'现金',   v:cashV,  c:'#d8a441' },
+    { n:'库房',   v:storeV, c:'#8fb8d8' },
+    { n:'博物馆', v:musV,   c:'#a86ad8' },
+    { n:'投资',   v:holdV,  c:'#5a9a6a' }
+  ];
+  const asset = '<div class="card sec"><div class="sec-h"><span class="ico">💰</span><b>资产结构</b></div><div class="sec-b">' +
+    '<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:#1a1612;margin:2px 0 10px">' +
+      segs.map(function(x){ return '<i style="display:block;width:' + (x.v/nwv*100).toFixed(1) + '%;background:' + x.c + '"></i>'; }).join('') +
+    '</div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:6px 14px">' +
+      segs.map(function(x){ return '<span class="sub"><b style="color:' + x.c + '">■</b> ' + x.n + ' ' + money(x.v) + ' · ' + Math.round(x.v/nwv*100) + '%</span>'; }).join('') +
+    '</div>' +
+    '<p class="sub" style="margin:10px 0 0">' + (investUnlocked()
+      ? '后期靠配置：房产吃租金、股票基金吃波动，拍卖压轴只用来做超额收益。'
+      : '现金占比过高就是钱在空转：解锁「交易所」（6 图 + 净资产 15 万）后，钱才能自己生钱。') + '</p>' +
+  '</div></div>';
+
+  const _fd = fortuneDef();
+  const fortuneCard = '<div class="card"><h3>🎋 手气 <span class="tag" style="color:' + (_fd ? _fd.c : '#c8b88a') + ';border-color:' + (_fd ? _fd.c : '#5a5142') + '">' +
+      (fortuneName()) + '</span></h3>' +
+    '<p class="sub">' + (_fd ? _fd.d : '没有特殊手气，全凭本事。') + '</p>' +
+    '<p class="sub">' + (fortActive()
+      ? '生效中 · 还剩 <b style="color:var(--gold2)">' + Math.max(0, FORT_DAYS - S.day + 1) + '</b> 天（净资产满 ' + money(FORT_NW) + ' 后提前失效）'
+      : '已失效 · 只在前 ' + FORT_DAYS + ' 天且净资产低于 ' + money(FORT_NW) + ' 时生效') + '</p>' +
+    '<p class="sub" style="color:#8a7a56">重开新档会重新求签，好坏随机——这也是开局的一部分。</p></div>';
+
+  /* 版块顺序：名片 → 手气 → 资产结构 → 经营档案 → 人才班底 → 操作记录 */
+  el.innerHTML = card + fortuneCard + asset + stat + tal + logCard;
 }
 function openTitles(){
   const rows = TITLES.map(function(t){
@@ -2499,8 +2641,9 @@ const BLACK_SWANS = [
   { n:'和平红利释放', m:0.07 }, { n:'消费信心指数爆表', m:0.06 }
 ];
 function investUnlocked(){
-  const allMaps = Object.keys(MAPS).every(k => S.unlocked && S.unlocked[k]);
-  return allMaps && netWorth() >= 1000000 && !S.brokeLock;
+  /* V4.1：交易所提前到「6 图 + 15 万净资产」，让中后期有真正的资金池，而不是攒到最后才开 */
+  const n = Object.keys(S.unlocked || {}).filter(function(k){ return MAPS[k]; }).length;
+  return n >= 6 && netWorth() >= 150000 && !S.brokeLock;
 }
 function secBias(sec){
   const ph = S.mktPhase || { type:'side' };
@@ -2534,12 +2677,13 @@ function rollMarketDay(){
     ALL_SEC.forEach(x => { x.price *= (1 + sw.m * rnd(0.6,1.2)); });
     say('🦢 黑天鹅事件【' + sw.n + '】：全市场 ' + (sw.m>0?'+':'') + Math.round(sw.m*100) + '% 级别冲击');
   }
-  /* 行情波动 */
+  /* 行情波动（V4.1：加 2%/天均值回归，防止长牛复利滚成天文数字——波动留给你，爆炸不白送） */
   ALL_SEC.forEach(function(x){
     const sec = SECTORS.find(s => s.k === x.sec);
     let chg = rnd(-x.vol, x.vol) + secBias(sec) * rnd(0.5,1.5);
     if(S.news && S.news.sec === x.sec) chg += S.news.mag * (x.kind==='fund' ? 0.6 : 1);
-    x.price = Math.max(0.3, x.price * (1 + chg));
+    if(x.base0 == null) x.base0 = x.price;
+    x.price = Math.max(0.3, x.price * (1 + chg) + (x.base0 - x.price) * 0.02);
     x.hist = x.hist || [];
     x.hist.push(x.price);
     if(x.hist.length > 40) x.hist.shift();
@@ -2937,6 +3081,8 @@ function settleDay(){
   S.money += payV - rentV;
   if(S.money < 100){ S.money += 80; say('老主顾照顾生意，补贴 +' + money(80) + '（余额偏低时的保底扶持）'); }
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
+  if(S.day === FORT_DAYS + 1 && S.fortune && S.fortune.k !== 'steady')
+    say('🎋 开局手气到期：往后全靠眼光、生意和钱生钱，不再有白送的加成。');
   S.pools = {};   /* 次日凌晨刷新全部地图包裹池（V3.2 §6） */
   S.ptsBank = Math.min(ptsCap(), (S.ptsBank||0) + (hasTalent('agent') ? 2 : 1));
   S.invYest = invHoldValue();   /* 昨日持仓市值，供投资页算今日涨跌 */
@@ -3300,6 +3446,7 @@ function renderAuction(){
         '<div class="auc-fg">' +
         '<div class="auc-title">' + A.tier.name + '</div>' +
         '<div class="center sub">图录估值 ' + money(A.est) + ' · 落槌才付款，鉴定才见真章</div>' +
+        (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">🎲 压轴大拍 · 单件可翻倍或见底</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
         (A.art || '') +
         '<div class="price" style="font-size:30px">'+money(A.price)+'<small>当前最高价 · 领先：'+lead+'</small></div>' +
@@ -3309,6 +3456,7 @@ function renderAuction(){
           '<span style="opacity:.7">（跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'）</span></div>' +
         '<div class="skillbar skill2">' + sk + '</div>' +
         (A.trap ? '<p class="sub center" style="color:#d98a76">⚠ 传闻这件是做局的局：便宜背后有诈——也可能真是漏儿</p>' : '') +
+        (A.big ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>🎲 全押 '+money(S.money)+'</button>' : '') +
         '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>'+(A.busy?'⏳ 对手正在出价…':'🔨 加价到 '+money(A.price+minInc(A.est)))+'</button>' +
         '<button class="btn ghost" onclick="playerPass()" '+lock+'>'+((A.leader==='player'||A.leader==='none')?'收槌':'放弃')+'</button>' +
         '<p class="sub" style="margin-top:4px">技能只在轮次间隙释放；干扰技能会被 AI 抵抗，没有稳赢战术。</p>' +
@@ -3341,6 +3489,7 @@ function renderAuction(){
     mapToggleBar() +
     '<div class="card"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
       '<p class="sub">以拍品图录估值为基准：75% 的拍品真实价值在 0.2–2 倍（估值大体靠谱）｜20% 值 3–20 倍（捡漏）｜4% 约 50 倍｜1% 以内极限 100 倍。也可能看走眼拍到不值钱的行货。举牌需谨慎，落槌不后悔。</p>' +
+      '<p class="sub" style="margin-top:6px;color:#c8a35a">🎲 从第 3 张地图起，每场最后一件是<b>压轴大拍</b>：估值按你的现金与净资产定价，成交往往要压上大半身家——一场翻倍或一场见底，就发生在这一件上。压轴件额外开放「全押」。</p>' +
     '</div>' +
     ((S.streak||0) >= 2 ? '<div class="card"><h3>🔥 触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
       '<p class="sub">连败逆袭生效：鉴定捡漏/真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'%（相对）。胆子大就上，输了明天更猛。</p></div>' : '') +
@@ -3354,13 +3503,13 @@ function renderAuction(){
         const poor = S.money < baseV;
         const risky = baseV > netWorth()*0.5;
         const lock = o.used || poor;
-        return '<div class="lotcell" style="opacity:'+(o.used?0.4:1)+'" onclick="'+(lock ? '' : 'startAuction(S.offers['+i+'])')+'">' +
+        return '<div class="lotcell'+(o.big?' big-lot':'')+'" style="opacity:'+(o.used?0.4:1)+'" onclick="'+(lock ? '' : 'startAuction(S.offers['+i+'])')+'">' +
           '<div class="lot-ico">' + (o.art || itemArt({a:'goods'})) + '</div>' +
           '<div class="lot-nm">' + o.tier.name + '</div>' +
           '<div class="lot-tag">' + (o.gtag || '') + '</div>' +
           '<div class="lot-est">图录估值 ' + money(o.est) + '</div>' +
           '<div class="lot-price">' + (o.used ? '已落槌' : (poor ? '资金不足' : '起拍 ' + money(baseV))) + '</div>' +
-          (risky && !o.used ? '<div class="risk" style="margin:2px 0 0">⚠ 50%+</div>' : '') +
+          (o.big ? '<div class="risk" style="margin:2px 0 0;color:#e8b84a">🎲 压轴 · 重注</div>' : (risky && !o.used ? '<div class="risk" style="margin:2px 0 0">⚠ 50%+</div>' : '')) +
         '</div>';
       }).join('') +
       '</div>' +
