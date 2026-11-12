@@ -603,7 +603,9 @@ function itemArt(item, sm){
 }
 /* ================= V3.2：包裹池 · 侦查技能 · 藏品生成 ================= */
 
-/* ---- 8 档品级 ---- */
+/* ---- 8 档品级 ----
+   V4.18 对齐 PRD 第 18 章：白—红为常规开箱/拍卖产出；
+   金色 = 随机事件 + 高难度成就奖励；彩色 = 终极成就产出（开箱和拍卖不再直接掉）。 */
 const GRADES = [
   { n:'白色', c:'#cfc7b9', v:[40,90]   },
   { n:'绿色', c:'#7fbf95', v:[90,220]  },
@@ -614,7 +616,7 @@ const GRADES = [
   { n:'金色', c:'#f0c877', v:[7000,18000]},
   { n:'彩色传说', c:'#9fe8d8', v:[18000,45000]}
 ];
-const GRADE_P = [0.26,0.28,0.18,0.14,0.08,0.045,0.012,0.003];
+const GRADE_P = [0.26,0.28,0.18,0.14,0.08,0.06];   /* 只到红色；金彩份额并入红 */
 function rollGrade(){
   let r = Math.random(), acc = 0;
   for(let i=0;i<GRADE_P.length;i++){ acc += GRADE_P[i]; if(r <= acc) return i; }
@@ -677,18 +679,13 @@ const JUNKS = [
   { n:'铁皮盒', a:'brick' }, { n:'旧相框', a:'chair' }
 ];
 
-/* ---- 开箱结果生成：低价箱概率与价格脱钩；豪赌箱（≥2500）空箱率翻倍但高品级概率大增 ---- */
-const GRADE_BIG_P = [0.10,0.18,0.24,0.22,0.14,0.08,0.03,0.01];
-function rollGradeBig(){
-  let r = Math.random(), acc = 0;
-  for(let i=0;i<GRADE_BIG_P.length;i++){ acc += GRADE_BIG_P[i]; if(r <= acc) return i; }
-  return 0;
-}
-/* 箱子真品基准缩放（V4.12 重做）：按「期望回本率」分两段设曲线——
-   普通箱（≤2000）目标回本约 60%，豪赌箱（≥2500）目标约 40% 但方差更大；
-   开箱不再是印钞机，想稳定赚钱得靠拍卖差价、委托与投资。 */
+/* ---- 开箱结果生成（V4.18 对齐 PRD 第 7 章）：
+   产出极品概率、假货/残次翻车概率与包裹售价完全脱钩——豪赌箱不再单独一套概率，
+   高价箱的「盈亏波动更大」只体现在价值缩放（ps 曲线）与绝对金额上。 ---- */
+/* 箱子真品基准缩放：普通箱（≤2000）目标回本约 60%；
+   豪赌箱（≥2500）曲线已按统一品级概率重新校准（×1.92），期望回本不变、绝对波动更大。 */
 const BOX_PS_PTS = [[88,0.036],[200,0.196],[600,0.82],[1300,2.56],[1900,4.13]];
-const BOX_PS_PTS_BIG = [[2500,1.50],[6000,4.20],[13000,12.1],[50000,36.7],[200000,177]];
+const BOX_PS_PTS_BIG = [[2500,2.90],[6000,8.10],[13000,23.3],[50000,70.5],[200000,340]];
 function boxPsOf(price){
   const p = Math.max(40, price || 0);
   const pts = (p >= 2500) ? BOX_PS_PTS_BIG : BOX_PS_PTS;
@@ -709,16 +706,15 @@ function genBoxLoot(price, mk, force){
   const boost = M.lootBoost || 0;      /* 前三张图好货概率提升 */
   const gBoost = M.gradeBoost || 0;    /* 前三张图品级上偏概率 */
   const floorR = M.itemFloor || 0.42;  /* 本图常见真品保底（占标价比例，卖出×1.6 后即回本率） */
-  const big = (price||0) >= 2500;      /* 豪赌箱：一念天堂，一念地狱 */
-  const bb = big ? (M.bigBad == null ? 1 : M.bigBad) : 1;   /* 大箱垃圾档系数：前三图 0.55，越往后越狠 */
-  const soft = big && bb < 0.75;       /* 早期图的大箱：好货多一点，不往死里坑 */
+  const big = (price||0) >= 2500;      /* 豪赌箱：概率与普通箱一致，波动随金额放大 */
+  const bb = big ? (M.bigBad == null ? 1 : M.bigBad) : 1;   /* 大箱垃圾档系数：地图维度差异 */
   const ps = boxPsOf(price);
   /* 开局手气：正数把随机数整体推离垃圾档（成色更好），负数相反；25 天后自动归零 */
   let r = Math.min(0.999, Math.max(0, Math.random() + fortBox() + boost));
-  /* 固定翻车率：再好的图也有 5~10% 开空/残次，保留「偶尔坑你一下」，但不允许连续坑 */
-  if(!force && Math.random() < (big ? 0.08 : 0.055)) r = Math.random() * 0.2;
+  /* 固定翻车率：所有包裹一视同仁（约 5.5%），保留「偶尔坑你一下」，但不允许连续坑 */
+  if(!force && Math.random() < 0.055) r = Math.random() * 0.2;
   if(force) r = 0.52 + Math.random() * 0.28;   /* 保底箱：直接进真品高档 */
-  /* 分档：普通箱六成以上真品；豪赌箱空箱/残次偏高，但前三图被压下来 */
+  /* 分档：普通箱六成以上真品；后期地图的大箱垃圾档被地图系数压高（地图维度差异） */
   const T = big ? [0.12*bb, 0.24*bb, 0.32*bb, 0.38*bb, 0.48*bb] : [0.02, 0.09, 0.15, 0.20, 0.35];
   if(r < T[0]) return { type:'empty' };
   if(r < T[1]) return { type:'broken', cat:pick(ITEM_CATS) };
@@ -731,13 +727,13 @@ function genBoxLoot(price, mk, force){
   const cat = pick(ITEM_CATS);
   if(cat.paint) return { type:'paint', paint:genPaint(), ps, cap };
   const era = weightedPick(ERAS);
-  let g = big ? rollGradeBig() : rollGrade();
-  if(gBoost && Math.random() < gBoost) g = Math.min(7, g + 1);   /* 前三图：偶尔升一级成色 */
+  let g = rollGrade();               /* V4.18：所有箱子同一套品级概率 */
+  if(gBoost && Math.random() < gBoost) g = Math.min(5, g + 1);   /* 前三图：偶尔升一级成色 */
   const it = pick(cat.items);
   let base = Math.max(15, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult * ps / 10) * 10);
   /* 保底：常见真品至少值标价的 floorR（卖出×1.6 → 回本率约 floorR×1.6），
-     把「中位数」从 0.4 抬到接近 1 倍；后期豪赌箱保底打折，靠赌 */
-  const floor = Math.round((price || 0) * floorR * (soft ? 1 : (big ? 0.72 : 1)) / 10) * 10;
+     把「中位数」从 0.4 抬到接近 1 倍；V4.18 起豪赌箱不再打折，概率与保底一视同仁 */
+  const floor = Math.round((price || 0) * floorR / 10) * 10;
   if(floor && base < floor) base = floor;
   if(cap && base > cap) base = Math.round(cap * rnd(0.35, 0.85) / 10) * 10;   /* 封顶后再打折，避免件件顶格 */
   return { type:'treasure', name:it, cat:cat.cat, era:era.n, g, base, a:cat.a, photo:cat.photo,
@@ -1661,6 +1657,14 @@ function rollMarket(first){
 }
 function marketWord(){ return S.market >= 1.3 ? '牛市' : (S.market <= 0.9 ? '熊市' : '平盘'); }
 function sellPrice(base){ return Math.round(base * S.market * 1.6); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感 */
+/* V4.18 PRD 第 15 章：名画直接出售会折价（5.5 折），更适合送拍卖；门票与馆藏价值不受影响 */
+const PAINT_DIRECT = 0.55;
+function isPaintObj(o){
+  return !!(o && (o.paint || (typeof o.name === 'string' && o.name.indexOf('《') >= 0)));
+}
+function sellVal(o, bonus){
+  return Math.round(sellPrice(o.base) * (bonus == null ? 1 : bonus) * (isPaintObj(o) ? PAINT_DIRECT : 1));
+}
 
 /* ================= 旧物集图鉴（全物品收集） ================= */
 const DEX_LIST = (function(){
@@ -1807,23 +1811,49 @@ function openDexItem(n){
 }
 
 /* ================= 成就（收集 + 经营 + 收藏全品类） ================= */
+/* V4.18 金彩产出途径（PRD 第 18 章：金色=随机事件+高难度成就，彩色=终极成就） */
+function giftScale(){
+  return BOX_TIERS[poolTier()][8] / 1888;   /* 跟随包裹物价档：身家越高，奖励越值钱 */
+}
+function genGiftLoot(g){
+  const cats = ITEM_CATS.filter(function(c){ return !c.paint; });
+  const cat = pick(cats);
+  const era = weightedPick([{n:'民国',mult:1.1,p:0.3},{n:'清代',mult:2.0,p:0.45},{n:'明以前',mult:3.2,p:0.25}]);
+  let base = Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult * giftScale() / 10) * 10;
+  base = Math.max(50, base);
+  return { name:pick(cat.items) + ' · ' + era.n, base:base, art:itemArt({a:cat.a, photo:cat.photo}), g:g };
+}
+function grantGift(g, why){
+  const it = genGiftLoot(g);
+  dexDiscover(it.name);
+  if(S.store.length >= S.storeCap){
+    const cash = Math.max(100, sellPrice(it.base));
+    S.money += cash;
+    say('🎁 ' + why + '：【' + it.name + '】（' + GRADES[g].n + '）库房已满，折现 ' + money(cash));
+  } else {
+    S.store.push({ name:it.name, base:it.base, art:it.art, map:MAPS[S.map].name, gift:1 });
+    say('🎁 ' + why + '：获得' + GRADES[g].n + '藏品【' + it.name + '】，已入库房');
+  }
+  sfx('rare');
+}
 const ACH_DEFS = [
   { k:'first10k', n:'第一桶金',   d:'现金满 ¥1 万',          rw:2000 },
   { k:'unbox25',  n:'拆箱熟手',   d:'累计拆 25 个盲盒',      rw:300 },
   { k:'unbox100', n:'手气测试员', d:'累计拆 100 个盲盒',     rw:1500 },
   { k:'net100k',  n:'十万身家',   d:'净资产满 ¥10 万',       rw:10000 },
-  { k:'net1m',    n:'百万预备军', d:'净资产满 ¥100 万',      rw:20000 },
+  { k:'net1m',    n:'百万预备军', d:'净资产满 ¥100 万',      rw:20000, gift:6 },
+  { k:'net100m',  n:'亿级身家',   d:'净资产满 ¥1 亿',        rw:500000, gift:7 },
   { k:'dex12',    n:'收集新手',   d:'旧物集收录 12 种',      rw:400 },
   { k:'dex25',    n:'见多识广',   d:'旧物集收录 25 种',      rw:1200 },
-  { k:'dexAll',   n:'行走的图鉴', d:'旧物集全收录',          rw:8888 },
+  { k:'dexAll',   n:'行走的图鉴', d:'旧物集全收录',          rw:8888, gift:6 },
   { k:'mus3',     n:'小有馆藏',   d:'博物馆收藏 3 件',       rw:300 },
   { k:'mus8',     n:'名誉馆长',   d:'博物馆收藏 8 件',       rw:2000 },
   { k:'auc1',     n:'落槌新手',   d:'赢下第一场拍卖',        rw:200 },
-  { k:'auc10',    n:'拍卖行常客', d:'累计赢 10 场拍卖',      rw:2500 },
+  { k:'auc10',    n:'拍卖行常客', d:'累计赢 10 场拍卖',      rw:2500, gift:6 },
   { k:'mega1',    n:'见证奇迹',   d:'开出爆发/神话级',       rw:1000 },
-  { k:'mega5',    n:'欧皇附体',   d:'开出 5 次爆发/神话',    rw:6000 },
+  { k:'mega5',    n:'欧皇附体',   d:'开出 5 次爆发/神话',    rw:6000, gift:6 },
   { k:'tk300',    n:'门庭若市',   d:'日票收益 ≥ ¥300',      rw:800 },
-  { k:'tk1000',   n:'文化输出',   d:'日票收益 ≥ ¥1,000',    rw:5000 },
+  { k:'tk1000',   n:'文化输出',   d:'日票收益 ≥ ¥1,000',    rw:5000, gift:6 },
   { k:'store5',   n:'囤货商人',   d:'库房同时囤 5 件',       rw:200 }
 ];
 function auctionWins(){ return Object.keys(S.winsByMap||{}).reduce(function(a,k){ return a + S.winsByMap[k]; }, 0); }
@@ -1835,6 +1865,7 @@ function achCheck(){
     unbox100: S.unboxCount >= 100,
     net100k:  netWorth() >= 100000,
     net1m:    netWorth() >= 1000000,
+    net100m:  netWorth() >= 100000000,
     dex12:    dexCount() >= 12,
     dex25:    dexCount() >= 25,
     dexAll:   dexCount() >= DEX_LIST.length,
@@ -1853,6 +1884,7 @@ function achCheck(){
       A[d.k] = true;
       const rw = d.rw || 0;   /* 成就产出游戏资金 */
       if(rw) S.money += rw;
+      if(d.gift) grantGift(d.gift, '成就【' + d.n + '】达成');   /* V4.18：高难度成就奖励金彩藏品 */
       say('🏆 成就达成【' + d.n + '】' + (rw ? '，奖励 ' + money(rw) : ''));
       sfx('rare');
     }
@@ -1897,11 +1929,11 @@ function auctionCleanup(){
 function collectSell(){
   if(!S._pending){ closeMask(); return; }
   const o = S._pending;
-  const v = Math.round(sellPrice(o.base) * setBonusOf(o.name) * (o.src === 'courier' && eq('station') ? 1.15 : 1));
+  const v = sellVal(o, setBonusOf(o.name) * (o.src === 'courier' && eq('station') ? 1.15 : 1));
   S.money += v;
   if(o.src === 'courier') S.dayCourier = (S.dayCourier || 0) + v;
   if(o.src === 'auction') S.dayAuction = (S.dayAuction || 0) + v;
-  say('出售【' + o.name + '】，到手 ' + money(v) + (setBonusOf(o.name) > 1 ? '（套装加成 ×' + setBonusOf(o.name).toFixed(2) + '）' : ''));
+  say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? '（名画直售折价，下次试试拍卖）' : '') + (setBonusOf(o.name) > 1 ? '（套装加成 ×' + setBonusOf(o.name).toFixed(2) + '）' : ''));
   auctionCleanup();
   S._pending = null; closeMask(); renderAll();
 }
@@ -1932,7 +1964,7 @@ function collectDonate(){
   }
   if(ck.st === 'low' || ck.st === 'used'){
     /* 收不了：给变现出口，别让玩家白丢一件东西 */
-    const v = Math.round(sellPrice(o.base) * setBonusOf(o.name));
+    const v = sellVal(o, setBonusOf(o.name));
     say('博物馆已有同款【' + o.name + '】（' + (ck.st==='used' ? '且已用过替换机会' : '估值更高 ' + money(ck.m.value)) + '），这件不再收藏');
     flash('馆里已有同款',
       '<div class="center" style="margin:4px 0"><b>' + o.name + '</b></div>' +
@@ -2108,7 +2140,7 @@ function auctionLot(){
     const cat = pick(ITEM_CATS);
     const era = weightedPick(ERAS);
     let g = rollGrade();
-    if(_q && Math.random() < _q * 0.55) g = Math.min(7, g + 1);   /* 好场子偶尔高一级成色 */
+    if(_q && Math.random() < _q * 0.55) g = Math.min(5, g + 1);   /* 好场子偶尔高一级成色（V4.18：封顶红色，金彩只走事件/成就） */
     name = pick(cat.items) + ' · ' + era.n;
     base = Math.max(30, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult / 10) * 10);
     art = itemArt({a:cat.a, photo:cat.photo});
@@ -2885,9 +2917,9 @@ function expandStore(){
 }
 function sellStore(i){
   const it = S.store[i]; if(!it) return;
-  const v = Math.round(sellPrice(it.base) * setBonusOf(it.name));
+  const v = sellVal(it, setBonusOf(it.name));
   S.money += v; S.store.splice(i,1);
-  say('出售库房藏品【' + it.name + '】，到手 ' + money(v) + (setBonusOf(it.name) > 1 ? '（套装加成 ×' + setBonusOf(it.name).toFixed(2) + '）' : ''));
+  say('出售库房藏品【' + it.name + '】，到手 ' + money(v) + (isPaintObj(it) ? '（名画直售折价 5.5 折）' : '') + (setBonusOf(it.name) > 1 ? '（套装加成 ×' + setBonusOf(it.name).toFixed(2) + '）' : ''));
   renderAll();
 }
 function donateStore(i){
@@ -2935,7 +2967,7 @@ function sellToVisitor(){
   const v = S._visitor;
   if(!v || !S.store[v.i] || S.store[v.i].name !== v.name){ S._visitor = null; closeMask(); return; }
   const it = S.store[v.i];
-  const offer = Math.max(v.offer, sellPrice(it.base));  /* 行情暴涨时按更高价成交，玩家不吃亏 */
+  const offer = Math.max(v.offer, sellVal(it));  /* 行情暴涨时按更高价成交，玩家不吃亏（名画仍折价） */
   S.money += offer;
   S.dayOther = (S.dayOther || 0) + offer;
   S.store.splice(v.i, 1);
@@ -3602,6 +3634,7 @@ function rollDailyEvent(){
   if(S.brokeLock) return;
   const pool = [];
   pool.push({ w:2, f(){ S.discount = 0.7; say('🏷 机遇：拍卖行限时折扣！今日货源起拍价 7 折'); } });
+  pool.push({ w:1, f(){ grantGift(6, '机遇：神秘藏家登门'); } });   /* V4.18：金色藏品的常规事件入口 */
   /* 超级盲盒雨只做前期福利：手头现金 15 万以内才可能出现，过了这个线就不再凑热闹 */
   if(S.money < RAIN_CASH_MAX) pool.push({ w:2, f(){ startBoxRain(); } });
   if(S.store.length) pool.push({ w:2, f:rollBlack });
@@ -3749,8 +3782,8 @@ function rainOpen(){
       }
       nm = name2;
       if(S.store.length >= S.storeCap){
-        cash = sellPrice(base);
-        txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash);
+        cash = Math.round(sellPrice(base) * (name2.indexOf('《') >= 0 ? PAINT_DIRECT : 1));
+        txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash) + (name2.indexOf('《') >= 0 ? '（名画直售折价）' : '');
         if(!best || base > best.base) best = { name:name2, base:base, art:art, stored:false, cash:cash };
       } else {
         S.store.push({ name:name2, base:base, art:art, map:MAPS[S.map].name });
@@ -3786,7 +3819,7 @@ function rainOpen(){
 function rollBlack(){
   const i = int(0, S.store.length - 1), it = S.store[i];
   const mult = (hasTalent('blacker') ? 2.6 : 2.2) * (hasBond('shade') ? 1.1 : 1);
-  const offer = Math.max(100, Math.round(sellPrice(it.base) * mult));
+  const offer = Math.max(100, sellVal(it, mult));
   S._black = { i, offer, name:it.name, base:it.base, art:it.art };
   say('🌙 黑市委托：有人出 ' + money(offer) + ' 收【' + it.name + '】（约行情 ' + mult.toFixed(1) + ' 倍，但有被查风险）');
 }
@@ -3894,7 +3927,7 @@ function settleDay(){
   if(!S.brokeLock && S.store.length && !S._black && Math.random() < 0.45){
     const i = int(0, S.store.length - 1);
     const it = S.store[i];
-    const offer = Math.max(50, Math.round(sellPrice(it.base) * rnd(1.15, 1.6) *
+    const offer = Math.max(50, sellVal(it, rnd(1.15, 1.6) *
       (hasTalent('blacker') ? 1.1 : 1) * (hasBond('shade') ? 1.1 : 1)));
     visitor = { i, offer, name: it.name, art: it.art, base: it.base };
   }
@@ -4077,7 +4110,7 @@ function renderStore(){
   const cost = 2000 * Math.pow(2, S.storeCap - 6);
   $('#scene-store').innerHTML =
     '<div class="card"><h3>私人库房 <span class="tag">'+S.store.length+'/'+S.storeCap+' 格</span></h3>' +
-      '<p>库房藏品即刻点亮图鉴与收集成就；无门票收益；卖出价每日随行情刷新，可以囤货等牛市。</p>' +
+      '<p>库房藏品即刻点亮图鉴与收集成就；无门票收益；卖出价每日随行情刷新，可以囤货等牛市。<b>名画直接出售按 5.5 折结算，想卖高价请送拍卖。</b></p>' +
       '<button class="btn ghost" onclick="expandStore()" '+(S.money<cost?'disabled':'')+'>扩容 +2 格 '+money(cost)+'</button>' +
       (S.store.length ? S.store.map((it,i) =>
         '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
@@ -4157,7 +4190,7 @@ function renderCourier(){
       '<span class="tag '+(bull?'y':(bear?'r':''))+'" style="margin-left:6px">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
       '<p class="sub">行情看底部「行情」栏 · 热门品类：<b>'+S.marketCat+'</b></p>' +
       '<p class="sub">每图每日 9 个包裹、独立标价。<b>包裹价随净资产上台阶</b>（3万/15万/60万各升一档）。' +
-      '<b style="color:#e0b060">标价 ≥2500 的豪赌箱</b>：空箱率翻倍、残次仿品更多——但紫金彩概率大增，真品价值随标价放大。<b>一念天堂，一念地狱。</b></p>' +
+      '<b style="color:#e0b060">标价 ≥2500 的豪赌箱</b>：出货概率与普通箱完全一致（V4.18 对齐 PRD），真品价值随标价放大——投入越高，盈亏的绝对波动越大。</p>' +
       grid + detail +
     '</div>' +
     '<div class="card"><h3>侦查技能 <span class="tag">只给线索 · 不改概率</span>' +
