@@ -4063,6 +4063,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   /* 只在线上网页访问时计数：本地 file:// 打开、#quick 调试都不算，免得污染真实数据 */
   if(location.protocol !== 'http:' && location.protocol !== 'https:') return;
   if(location.hash === '#quick') return;
+  try{ if(localStorage.getItem('bbt_optout') === '1') return; }catch(e){}   /* 开发者本机可排除 */
   function bump(k){
     try{ fetch(HOST + '/hit/' + NS + '/' + k, { mode:'no-cors', cache:'no-store' }).catch(function(){}); }catch(e){}
   }

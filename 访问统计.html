@@ -73,11 +73,15 @@
     <button id="reload">刷新数字</button>
     <button id="setbase" class="ghost">设为起点</button>
   </div>
+  <div class="row">
+    <button id="optout" class="ghost">本机计入统计中，点此排除</button>
+  </div>
 
   <div class="stamp" id="stamp"></div>
 
   <p class="note">
     · 玩家真正动手玩（第一次点按屏幕）才会 +1，光打开页面不点不算<br>
+    · 你自己玩之前，先在上面点一次「本机排除」，之后这台设备就不计数了<br>
     · 同一浏览器只算 1 个访客，清缓存或换设备会重复计算<br>
     · 数字来自云端计数，自动每 30 秒刷新一次
   </p>
@@ -88,7 +92,7 @@
   var NS = 'bbt-87403c87c4ed6421e3d5';
   var API = 'https://abacus.jasoncameron.dev';
   var BK = 'bbt_stats_base';           /* 基线存在本机，只有这台设备看得到 */
-  var base = { pv:10, uv:8 };          /* 默认扣掉搭建阶段自测产生的 10 次 / 8 人 */
+  var base = { pv:13, uv:9 };          /* 默认扣掉搭建阶段自测产生的 13 次 / 9 人 */
 
   function $(id){ return document.getElementById(id); }
   function readBase(){
@@ -140,6 +144,26 @@
     $('stamp').textContent = '已把 ' + last.pv + ' / ' + last.uv + ' 设为起点，之后只看新增';
   });
 
+  /* 这台设备自己玩，不计入统计（与游戏同域，共享 localStorage 标记） */
+  var OK = 'bbt_optout';
+  function optoutOn(){ try{ return localStorage.getItem(OK) === '1'; }catch(e){ return false; } }
+  function renderOpt(){
+    var on = optoutOn(), el = $('optout');
+    el.textContent = on ? '✓ 本机已排除，不再计数' : '本机计入统计中，点此排除';
+    el.style.color = on ? '#7fbf95' : '';
+    el.style.borderColor = on ? '#33513f' : '';
+  }
+  $('optout').addEventListener('click', function(){
+    var next = optoutOn() ? '0' : '1';
+    try{ localStorage.setItem(OK, next); }catch(e){}
+    renderOpt();
+    $('stamp').className = 'stamp';
+    $('stamp').textContent = (next === '1')
+      ? '已排除这台设备：你以后自己玩不再计数（换设备需重新设置）'
+      : '已恢复：这台设备再玩会重新计数';
+  });
+
+  renderOpt();
   readBase();
   load(false);
   setInterval(function(){ load(true); }, 30000);
