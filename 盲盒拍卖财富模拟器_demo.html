@@ -4056,5 +4056,27 @@ if(location.hash === '#quick'){ bootSkip(); } else { bootStart(); }   /* #quick 
 window.addEventListener('hashchange', function(){ if(location.hash === '#quick') bootSkip(); });
 
 </script>
+<script>
+/* 静默访问统计：只在后台记一次数，页面不显示任何数字、玩家无感知 */
+(function(){
+  var NS = 'bbt-87403c87c4ed6421e3d5', HOST = 'https://abacus.jasoncameron.dev';
+  /* 只在线上网页访问时计数：本地 file:// 打开、#quick 调试都不算，免得污染真实数据 */
+  if(location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  if(location.hash === '#quick') return;
+  function bump(k){
+    try{ fetch(HOST + '/hit/' + NS + '/' + k, { mode:'no-cors', cache:'no-store' }).catch(function(){}); }catch(e){}
+  }
+  try{
+    bump('pageview');                       /* 每次打开算一次访问 */
+    var K = 'bbt_seen_once';
+    var seen = null;
+    try{ seen = localStorage.getItem(K); }catch(e){}
+    if(!seen){
+      try{ localStorage.setItem(K, '1'); }catch(e){}
+      bump('uniquevisitor');                /* 本机第一次打开算一个访客 */
+    }
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
