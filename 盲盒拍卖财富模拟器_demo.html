@@ -2911,9 +2911,16 @@ function rollSecRegime(first){
   S.secRole[coldA] = 'cold'; S.secRole[coldB] = 'cold';
   S.lastCold = [coldA, coldB];
   S.regimeMain = main;
-  S.regimeLeft = int(24, 34);   /* 一轮主线 24~34 天，跟游戏内「一个月」对齐 */
+  S.regimeLeft = regimeSpan();   /* 长度故意不规则，别让玩家摸到节奏 */
   if(!first) say('🔄 资金轮动：' + SECTORS.find(s=>s.k===main).n + ' 板块放量，' +
     SECTORS.find(s=>s.k===coldA).n + ' / ' + SECTORS.find(s=>s.k===coldB).n + ' 持续失血');
+}
+/* 主线寿命：多数一个月上下，偶尔半个月就熄火，也有拖成两个月的慢牛主线 */
+function regimeSpan(){
+  const r = Math.random();
+  if(r < 0.18) return int(12, 20);   /* 短命主线：半个月就熄火 */
+  if(r < 0.78) return int(20, 34);   /* 常规：一个月上下 */
+  return int(40, 62);                /* 偶尔拖成两个月 */
 }
 /* 单只标的的每日趋势项：主线/升温为正，退潮为负，再叠加牛熊相位 */
 function secDrift(sec){
@@ -2953,8 +2960,10 @@ function rollMarketDay(){
   let ph = S.mktPhase, fresh = false;
   if(!ph || ph.left <= 0){
     const r = Math.random();
-    ph = r < 0.32 ? { type:'bull', left:int(20,40) }
-       : (r < 0.76 ? { type:'side', left:int(14,26) } : { type:'bear', left:int(14,30) });
+    /* 相位长度同样不规则：牛市能拖两个月，熊市可能阴跌很久，震荡有时两周就结束 */
+    const span = function(a,b,c,d){ return Math.random() < 0.25 ? int(c,d) : int(a,b); };
+    ph = r < 0.32 ? { type:'bull', left:span(18,32,36,58) }
+       : (r < 0.76 ? { type:'side', left:span(12,24,28,42) } : { type:'bear', left:span(14,28,32,52) });
     fresh = true;
   }
   ph.left--;
@@ -2962,7 +2971,14 @@ function rollMarketDay(){
   if(fresh) say('📊 市场切换：' + (ph.type==='bull' ? '牛市开启，资金开始做多' : ph.type==='bear' ? '熊市来临，注意控制仓位' : '进入震荡市，方向不明'));
   /* 板块轮动周期 */
   if(!S.secRole) rollSecRegime(true);
-  else { S.regimeLeft = (S.regimeLeft || 0) - 1; if(S.regimeLeft <= 0) rollSecRegime(false); }
+  else {
+    S.regimeLeft = (S.regimeLeft || 0) - 1;
+    if(S.regimeLeft <= 0){
+      /* 到点也不一定准时换：28% 概率再拖 3~10 天，让节奏不可预测 */
+      if(Math.random() < 0.28) S.regimeLeft = int(3, 10);
+      else rollSecRegime(false);
+    }
+  }
   /* 板块事件：45% 概率一条新闻，主线板块更容易出利好 */
   S.news = null;
   if(Math.random() < 0.45){
