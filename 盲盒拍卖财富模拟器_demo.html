@@ -211,24 +211,33 @@
   @keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
   /* ---- 超级盲盒雨 ---- */
   .rain-mask{position:fixed;inset:0;background:rgba(8,7,6,.9);z-index:95;display:flex;flex-direction:column;
-    overflow:hidden;backdrop-filter:blur(3px)}
+    overflow:hidden;backdrop-filter:blur(3px);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+  .rain-announce{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(320px,86vw);
+    background:var(--panel2);border:1px solid var(--gold);border-radius:14px;padding:20px 18px;text-align:center;
+    box-shadow:0 8px 30px rgba(0,0,0,.6)}
+  .rain-announce .btn{width:100%;margin-top:10px;font-size:16px;padding:12px}
   .rain-hud{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
   .rain-title{color:#f0c877;font-size:16px;letter-spacing:2px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.8)}
   .rain-cnt{color:#f0c877;background:rgba(216,164,65,.12);border:1px solid #5a4a2c;border-radius:20px;
     padding:6px 12px;font-size:14px;font-weight:700}
-  .rain-x{width:28px;height:28px;border-radius:50%;border:1px solid #5a4a2c;background:rgba(20,16,12,.9);
+  .rain-x{width:30px;height:30px;border-radius:50%;border:1px solid #5a4a2c;background:rgba(20,16,12,.9);
     color:#d8c8a8;font-size:15px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
   .rain-x:active{transform:scale(.92);color:#f0c877}
   .rain-note{color:#9d9384;font-size:12px;padding:0 16px 4px}
   #rainStage{position:relative;flex:1;overflow:hidden}
-  .rain-box{position:absolute;top:-58px;width:52px;height:52px;font-size:29px;line-height:52px;text-align:center;
-    background:rgba(28,22,15,.92);border:1px solid #6a5428;border-radius:12px;cursor:pointer;padding:0;
-    box-shadow:0 4px 12px rgba(0,0,0,.5);animation:rainFall linear forwards}
+  .rain-box{position:absolute;top:-70px;width:76px;height:76px;font-size:42px;line-height:76px;text-align:center;
+    background:rgba(32,25,16,.95);border:2px solid #d8a441;border-radius:16px;cursor:pointer;padding:0;
+    box-shadow:0 0 0 3px rgba(216,164,65,.18),0 6px 16px rgba(0,0,0,.55);animation:rainFall linear forwards}
   .rain-box.got{animation:rainGot .18s ease-out forwards;pointer-events:none}
-  @keyframes rainFall{from{transform:translateY(-10px) rotate(-6deg)}to{transform:translateY(calc(100vh + 90px)) rotate(8deg)}}
-  @keyframes rainGot{to{transform:scale(1.6);opacity:0}}
-  .rain-foot{padding:12px 16px 18px;border-top:1px solid #2c251e;background:rgba(16,13,9,.94);max-height:52dvh;overflow-y:auto}
-  .rain-res{font-size:13px;color:#d8cdb8}
+  @keyframes rainFall{from{transform:translateY(-10px) rotate(-6deg)}to{transform:translateY(calc(100vh + 100px)) rotate(8deg)}}
+  @keyframes rainGot{to{transform:scale(1.7);opacity:0}}
+  .rain-float{position:fixed;z-index:96;color:#f0c877;font-size:18px;font-weight:700;pointer-events:none;
+    transform:translate(-50%,-100%);animation:rainUp .6s ease-out forwards;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+  @keyframes rainUp{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-42px}}
+  .rain-foot{padding:12px 16px 18px;border-top:1px solid #2c251e;background:rgba(16,13,9,.94);
+    max-height:56dvh;display:flex;flex-direction:column;gap:8px}
+  .rain-res{font-size:13px;color:#d8cdb8;flex:1;overflow-y:auto;min-height:0;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
   .rain-res .rrow{padding:7px 0;border-bottom:1px dashed #2c251e}
   .rain-res .rrow:last-child{border:none}
   .illo{display:block;margin:4px auto;width:min(86px,20vw);height:min(86px,20vw)}
@@ -3148,44 +3157,56 @@ let RAIN = null;
 function startBoxRain(){
   if(RAIN) return;
   RAIN = { caught:0, phase:'wait' };
-  $('#rainStage').innerHTML = '';
+  $('#rainStage').innerHTML =
+    '<div class="rain-announce">' +
+      '<div style="font-size:40px;margin-bottom:6px">📦🌧️</div>' +
+      '<div style="color:#f0c877;font-size:18px;font-weight:700;letter-spacing:2px">超级盲盒雨</div>' +
+      '<p class="sub" style="margin:10px 0 2px">商家塞来一车福袋，从天上往下撒！<br>点按落下的盲盒把它接住——全部免费，<br>接住多少拆多少，拿了必须当场拆。</p>' +
+      '<button class="btn" onclick="rainGo()">🌧 点击开始接盒！</button>' +
+    '</div>';
   $('#rainCnt').textContent = '接住 ×0';
   $('#rainNote').textContent = '免费盲盒从天而降 · 点按接住 · 接住多少拆多少';
-  $('#rainFoot').innerHTML =
-    '<p class="sub center">商家塞来一车福袋，从天上往下撒！<br>点按落下的盲盒把它接住——全部免费，' +
-    '接住多少拆多少，拿了必须当场拆。</p>' +
-    '<button class="btn" onclick="rainGo()">🌧 开门收货！</button>';
+  $('#rainFoot').innerHTML = '';
   $('#rainMask').classList.remove('hide');
   sfx('rare');
 }
 function rainGo(){
   if(!RAIN || RAIN.phase !== 'wait') return;
   RAIN.phase = 'rain';
+  $('#rainStage').innerHTML = '';
   $('#rainFoot').innerHTML = '';
-  const total = int(10, 14);
+  const total = int(8, 12);
   let spawned = 0;
   const iv = setInterval(function(){
     if(!RAIN){ clearInterval(iv); return; }
     if(spawned >= total){ clearInterval(iv); return; }
     spawnRainBox(); spawned++;
-  }, 560);
-  setTimeout(rainEnd, total * 560 + 4200);
+  }, 760);
+  setTimeout(rainEnd, total * 760 + 5200);
 }
 function spawnRainBox(){
   const b = document.createElement('button');
   b.className = 'rain-box';
   b.textContent = '📦';
-  b.style.left = rnd(6, 76) + '%';
-  b.style.animationDuration = rnd(2.3, 3.5).toFixed(2) + 's';
+  b.style.left = rnd(4, 74) + '%';
+  b.style.animationDuration = rnd(3.2, 4.6).toFixed(2) + 's';
   b.addEventListener('animationend', function(){ if(b.parentNode) b.parentNode.removeChild(b); });
-  b.addEventListener('click', function(ev){
-    ev.stopPropagation();
-    if(b.dataset.caught || !RAIN) return;
+  b.addEventListener('pointerdown', function(ev){
+    ev.preventDefault();
+    if(b.dataset.caught || !RAIN || RAIN.phase !== 'rain') return;
     b.dataset.caught = '1';
     RAIN.caught++;
     $('#rainCnt').textContent = '接住 ×' + RAIN.caught;
     sfx('click');
     b.classList.add('got');
+    const r = b.getBoundingClientRect();
+    const f = document.createElement('div');
+    f.className = 'rain-float';
+    f.textContent = '+1';
+    f.style.left = (r.left + r.width / 2) + 'px';
+    f.style.top = r.top + 'px';
+    document.body.appendChild(f);
+    setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); }, 620);
     setTimeout(function(){ if(b.parentNode) b.parentNode.removeChild(b); }, 200);
   });
   $('#rainStage').appendChild(b);
@@ -3209,7 +3230,7 @@ function rainOpen(){
   if(!RAIN || !RAIN.caught){ rainClose(); return; }
   const n = RAIN.caught;
   const price = BOX_TIERS[poolTier()][0];   /* 免费福袋：按当前进度最便宜一档出货 */
-  const rows = []; let cashAll = 0, stored = 0;
+  const rows = []; let cashAll = 0, stored = 0, best = null;
   for(let i = 0; i < n; i++){
     const L = genBoxLoot(price);
     S.unboxCount = (S.unboxCount || 0) + 1;
@@ -3246,10 +3267,12 @@ function rainOpen(){
       if(S.store.length >= S.storeCap){
         cash = sellPrice(base);
         txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash);
+        if(!best || base > best.base) best = { name:name2, base:base, art:art, stored:false, cash:cash };
       } else {
         S.store.push({ name:name2, base:base, art:art, map:MAPS[S.map].name });
         stored++;
         txt = '真品【' + name2 + '】存入库房（基准 ' + money(base) + '）';
+        if(!best || base > best.base) best = { name:name2, base:base, art:art, stored:true, cash:0 };
       }
     }
     if(nm) dexDiscover(nm);
@@ -3263,6 +3286,13 @@ function rainOpen(){
   sfx('rare');
   $('#rainFoot').innerHTML =
     '<div style="color:#f0c877;font-size:15px;font-weight:700;margin-bottom:6px">拆箱战报 · ' + n + ' 连开</div>' +
+    (best ?
+      '<div class="center" style="border:1px solid var(--gold);border-radius:12px;padding:10px 8px;margin-bottom:8px;background:rgba(216,164,65,.08)">' +
+        '<div class="center sub" style="margin-bottom:4px">🎉 本场最佳收获</div>' +
+        best.art +
+        '<div class="big" style="margin:4px 0">' + best.name + '</div>' +
+        '<div class="center sub">基准 ' + money(best.base) + (best.stored ? ' · 已存入库房' : ' · 库房满，已折价出手 +' + money(best.cash)) + '</div>' +
+      '</div>' : '') +
     '<div class="rain-res">' + rows.join('') + '</div>' +
     '<div class="center" style="margin:8px 0 6px">现金合计 <b style="color:#f0c877">+' + money(cashAll) + '</b>' +
       (stored ? ' · 真品入库 ' + stored + ' 件' : '') + '</div>' +
