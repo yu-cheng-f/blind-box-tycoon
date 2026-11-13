@@ -24,13 +24,13 @@
      4. 文案：说明性长段落一律拆成 .rk 条目（朱点 + 粗体短标题 + 灰说明），控制每屏阅读量。
      5. 层级：卡片只留下边线细分隔，不用整圈描边；稀有度色恒定，不参与主题换色。 */
   :root{
-    --bg:#171410; --panel:#201c16; --panel2:#26211a; --line:#373026;
+    --bg:#241e16; --panel:#2e2820; --panel2:#352d23; --line:#4a3f2e;
     --gold:#c8452c; --gold2:#e6e1d6; --text:#e2ddd2; --dim:#8f8a80;
     --cash:#d8b45c; --jade:#8aa896;
     --red:#c8452c; --green:#6a9a7a;
     /*  地图主题跟随：默认=老旧社区，切图由 setTheme 覆写（V4.18：墨底统一，每图仅留低饱和身份色） */
-    --bg1:#1b1713; --bg2:#14110d; --btn1:#302921; --btn2:#221d16;
-    --nav1:#262118; --nav2:#1b1712; --chiprgb:184,134,60;
+    --bg1:#282118; --bg2:#1d1811; --btn1:#3a3226; --btn2:#2a241b;
+    --nav1:#352d22; --nav2:#282118; --chiprgb:184,134,60;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:var(--bg1);color:var(--text);
@@ -171,7 +171,7 @@
   .btn.danger{background:#8a2a18;color:#f0d8ce}
   .row{display:flex;gap:8px}
   .row .btn{margin-top:8px}
-  .clue{font-size:12.5px;color:#b6ab99;padding:7px 9px;background:#14110e;border-left:2px solid var(--line);
+  .clue{font-size:12.5px;color:#b6ab99;padding:7px 9px;background:#241e16;border-left:2px solid var(--line);
     border-radius:4px;margin:6px 0;line-height:1.6}
   .price{font-size:34px;font-weight:700;text-align:center;color:var(--cash);margin:10px 0 2px;
     font-variant-numeric:tabular-nums}
@@ -287,7 +287,7 @@
     box-shadow:0 0 8px rgba(var(--chiprgb),.35);display:inline-block;vertical-align:middle}
   .avatar svg{width:100%;height:100%;display:block}
   #h-ava{width:34px;height:34px;object-fit:cover;flex:none;border-radius:50%;
-    background:#1d1915;border:1px solid rgba(230,225,214,.28);
+    background:#2e2820;border:1px solid rgba(230,225,214,.28);
     box-shadow:0 0 6px rgba(var(--chiprgb),.25);
     filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
   .me-name{font-size:13px;font-weight:700;color:#e6e1d6;line-height:1.15}
@@ -336,7 +336,7 @@
   .me-card .mc-av{height:86px;flex:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));transition:transform .12s}
   .me-card .mc-av:active{transform:scale(.94)}
   .me-card .mc-av{width:86px;height:86px;object-fit:cover;border-radius:50%;
-    border:1px solid rgba(230,225,214,.28);background:#1d1915}
+    border:1px solid rgba(230,225,214,.28);background:#2e2820}
   .av-edit{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font-style:normal;
     font-size:10px;line-height:1.5;padding:0 7px;border-radius:8px;background:#241d12;
     border:1px solid var(--line);color:#c9c2b2;cursor:pointer;white-space:nowrap}
@@ -425,7 +425,7 @@
   .card.gold-hd h3{border-left:none;padding-left:0;text-align:center;letter-spacing:1px}
 
   /* ---- V4.2 开局立契 / 存档槽位 ---- */
-  .boot{position:fixed;inset:0;z-index:300;background:radial-gradient(130% 90% at 50% 0%,#211a12 0%,#0d0b09 72%);
+  .boot{position:fixed;inset:0;z-index:300;background:radial-gradient(130% 90% at 50% 0%,#2a2218 0%,#1d1811 72%);
         overflow-y:auto;padding:26px 16px 34px;-webkit-overflow-scrolling:touch}
   .boot.hide{display:none}
   .boot-in{max-width:520px;margin:0 auto}
@@ -460,7 +460,7 @@
   .lmap-bg{display:block;width:100%;border-radius:8px;user-select:none;-webkit-user-drag:none}
   .stn{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center;cursor:pointer;z-index:2}
   .stn-pic{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid rgba(230,225,214,.45);
-    box-shadow:0 2px 10px rgba(0,0,0,.7);transition:.15s;background:#1d1915;user-select:none;-webkit-user-drag:none}
+    box-shadow:0 2px 10px rgba(0,0,0,.5);transition:.15s;background:#2e2820;user-select:none;-webkit-user-drag:none}
   .stn:active .stn-pic{transform:scale(.94)}
   .stn.here .stn-pic{border-color:#e6e1d6;box-shadow:0 0 0 3px rgba(230,225,214,.18),0 2px 10px rgba(0,0,0,.7)}
   .stn.can .stn-pic{border-color:#d8b45c;animation:stnp 1.6s infinite}
@@ -1085,8 +1085,8 @@ const COURIER_POOL = [
 const MAPS = {
   home: {
     name:'老旧社区快递站', acc:'#b8863c', desc:'市井老物件 · 风险极低', bannerKey:'courier',
-    theme:{ gold:'#b8863c', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d',
-            btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'184,134,60' },
+    theme:{ gold:'#b8863c', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811',
+            btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'184,134,60' },
     need:null, fee:0, needUnbox:0, itemCap:8000, lootBoost:0.075, itemFloor:0.60, gradeBoost:0.10, bigBad:0.55, needPrev:0, prevName:'', aucScale:0.45, aucMin:8, aucMax:800, lotK:1.00,
     tiers:[
       { name:'小额仓', base:120,  est:[180,380],    fee:10 },
@@ -1108,49 +1108,49 @@ Object.assign(MAPS, {
     name:'盲盒区', acc:'#9a7ab8', desc:'仓储包裹 · 第一个付费地图', bannerKey:'auction',
     need:6000, fee:2500, needUnbox:10, needDay:3, itemCap:40000, lootBoost:0.100, itemFloor:0.60, gradeBoost:0.10, bigBad:0.62, needPrev:0, prevName:'', boxMult:1.6, aucScale:3, aucMin:30, aucMax:5000, lotK:0.85,
     tiers:[ { name:'货架仓', base:300, est:[400,900], fee:15 }, { name:'整托盘', base:900, est:[1200,2600], fee:35 } ],
-    theme:{ gold:'#b8863c', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'184,134,60', bannerFilter:'grayscale(.2) hue-rotate(40deg) brightness(.9)' }
+    theme:{ gold:'#b8863c', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'184,134,60', bannerFilter:'grayscale(.2) hue-rotate(40deg) brightness(.9)' }
   },
   cont: {
     name:'盲盒集装箱', acc:'#c06a3a', desc:'内陆集装箱 · 锈蚀 / 赃物风险', bannerKey:'auction',
     need:24000, fee:9000, needUnbox:28, needDay:7, itemCap:70000, lootBoost:0.085, itemFloor:0.58, gradeBoost:0.08, bigBad:0.68, needPrev:3, prevName:'盲盒区', boxMult:2.5, aucScale:15, aucMin:200, aucMax:30000, lotK:0.70,
     tiers:[ { name:'整柜', base:800, est:[1000,2600], fee:30 }, { name:'货柜车', base:2200, est:[3000,7000], fee:70 } ],
-    theme:{ gold:'#8a7aa8', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'138,122,168', bannerFilter:'grayscale(.15) sepia(.15) hue-rotate(-10deg) saturate(1.15) brightness(.85)' }
+    theme:{ gold:'#8a7aa8', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'138,122,168', bannerFilter:'grayscale(.15) sepia(.15) hue-rotate(-10deg) saturate(1.15) brightness(.85)' }
   },
   air: {
     name:'机场滞留行李拍卖场', acc:'#8fb8d8', desc:'高价值小件 · 空箱概率', bannerKey:'auction',
     need:60000, fee:22000, needUnbox:48, needDay:11, itemCap:150000, lootBoost:0.030, itemFloor:0.48, bigBad:0.80, needPrev:3, prevName:'盲盒集装箱', boxMult:4, aucScale:60, aucMin:800, aucMax:120000, lotK:0.55,
     tiers:[ { name:'行李批', base:2000, est:[2600,7000], fee:60 }, { name:'头等舱行李', base:6000, est:[8000,20000], fee:160 } ],
-    theme:{ gold:'#b06a42', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'176,106,66', bannerFilter:'grayscale(.35) brightness(.9) contrast(1.05)' }
+    theme:{ gold:'#b06a42', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'176,106,66', bannerFilter:'grayscale(.35) brightness(.9) contrast(1.05)' }
   },
   customs: {
     name:'海关跨国集装箱码头', acc:'#6a8ab8', desc:'海运集装箱 · 环球古董', bannerKey:'auction',
     need:140000, fee:55000, needUnbox:80, needDay:18, itemCap:300000, lootBoost:0.020, itemFloor:0.48, bigBad:0.85, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:6, aucScale:230, aucMin:3000, aucMax:400000, lotK:0.45,
     tiers:[ { name:'扣留柜', base:5000, est:[6500,18000], fee:130 }, { name:'整船舱位', base:15000, est:[20000,55000], fee:380 } ],
-    theme:{ gold:'#7fa0bc', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'127,160,188', bannerFilter:'grayscale(.3) brightness(.85)' }
+    theme:{ gold:'#7fa0bc', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'127,160,188', bannerFilter:'grayscale(.3) brightness(.85)' }
   },
   rich: {
     name:'滞留行李箱（富豪寄存）', acc:'#d8a441', desc:'豪门私藏 · 高风险高回报', bannerKey:'auction',
     need:340000, fee:130000, needUnbox:100, needDay:22, itemCap:400000, lootBoost:0.020, itemFloor:0.46, needPrev:0, prevName:'', boxMult:8, aucScale:600, aucMin:8000, aucMax:600000, lotK:0.32,
     tiers:[ { name:'寄存批', base:12000, est:[16000,45000], fee:300 }, { name:'名流寄存', base:36000, est:[50000,140000], fee:900 } ],
-    theme:{ gold:'#6a86aa', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'106,134,170', bannerFilter:'sepia(.2) saturate(1.2) brightness(.9)' }
+    theme:{ gold:'#6a86aa', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'106,134,170', bannerFilter:'sepia(.2) saturate(1.2) brightness(.9)' }
   },
   old: {
     name:'旧货仓库', acc:'#b89a5a', desc:'旧货箱 · 画类/古物概率更高', bannerKey:'auction',
     need:170000, fee:65000, needUnbox:60, needDay:14, itemCap:150000, lootBoost:0.030, itemFloor:0.46, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1, aucScale:115, aucMin:1500, aucMax:200000, lotK:0.50,
     tiers:[ { name:'旧货垛', base:9000, est:[12000,32000], fee:230 }, { name:'阁楼旧藏', base:26000, est:[35000,95000], fee:650 } ],
-    theme:{ gold:'#c09a52', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'192,154,82', bannerFilter:'sepia(.25) brightness(.92)' }
+    theme:{ gold:'#c09a52', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'192,154,82', bannerFilter:'sepia(.25) brightness(.92)' }
   },
   sea: {
     name:'远洋货仓', acc:'#5a8a9a', desc:'远洋集装箱 · 大件/海水锈蚀', bannerKey:'auction',
     need:580000, fee:150000, needUnbox:130, needDay:28, itemCap:600000, lootBoost:0.020, itemFloor:0.46, bigBad:0.90, needPrev:4, prevName:'海关跨国集装箱码头', boxMult:10, aucScale:1500, aucMin:20000, aucMax:1200000, lotK:0.24,
     tiers:[ { name:'整舱', base:26000, est:[34000,95000], fee:650 }, { name:'巨轮货位', base:80000, est:[105000,280000], fee:2000 } ],
-    theme:{ gold:'#a08a54', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'160,138,84', bannerFilter:'grayscale(.25) hue-rotate(15deg) brightness(.85)' }
+    theme:{ gold:'#a08a54', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'160,138,84', bannerFilter:'grayscale(.25) hue-rotate(15deg) brightness(.85)' }
   },
   anti: {
     name:'古董寄存柜', acc:'#e0b860', desc:'终局地图 · 高价值古董', bannerKey:'auction',
     need:900000, fee:350000, needUnbox:170, needDay:34, itemCap:1000000, lootBoost:0.015, itemFloor:0.44, bigBad:0.92, needPrev:4, prevName:'远洋货仓', boxMult:15, aucScale:3000, aucMin:50000, aucMax:3000000, lotK:0.18,
     tiers:[ { name:'寄存柜群', base:80000, est:[105000,290000], fee:2000 }, { name:'保险库', base:240000, est:[320000,900000], fee:6000 } ],
-    theme:{ gold:'#5a8494', gold2:'#e6e1d6', bg1:'#1b1713', bg2:'#14110d', btn1:'#302921', btn2:'#1d1a17', nav1:'#262118', nav2:'#161513', chiprgb:'90,132,148', bannerFilter:'sepia(.3) saturate(1.25) brightness(.95)' }
+    theme:{ gold:'#5a8494', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'90,132,148', bannerFilter:'sepia(.3) saturate(1.25) brightness(.95)' }
   }
 });
 /* 9 张地图的解锁阶梯顺序（按净资产门槛递进） */
