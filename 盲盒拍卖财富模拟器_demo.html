@@ -47,9 +47,11 @@
   nav.navhide{transform:translateX(-50%) translateY(110%);opacity:0;pointer-events:none}
   nav button{flex:1;padding:5px 0 4px;background:none;color:var(--dim);border:none;
     border-radius:10px;font-size:10.5px;cursor:pointer;transition:.15s;letter-spacing:1px}
-  nav button svg{width:23px;height:23px;display:block;margin:0 auto 2px;opacity:.75}
+  nav button img{width:36px;height:36px;display:block;margin:0 auto 2px;padding:4px;
+    border-radius:8px;background:rgba(232,221,194,.13);border:1px solid rgba(150,125,80,.42);
+    box-sizing:border-box;opacity:.92;transition:.15s}
   nav button.on{color:var(--acc,#e6e1d6);background:linear-gradient(180deg,rgba(var(--chiprgb),.16),rgba(var(--chiprgb),.04))}
-  nav button.on svg{opacity:1}
+  nav button.on img{opacity:1;background:rgba(232,221,194,.17);border-color:rgba(170,140,90,.55)}
   /* ---- 二级场景返回条：从园区热区进入时出现 ---- */
   .backbar{position:sticky;top:0;z-index:70;display:flex;align-items:center;gap:8px;
     margin:-14px -14px 10px;padding:11px 14px;cursor:pointer;
@@ -173,6 +175,22 @@
   .row .btn{margin-top:8px}
   .clue{font-size:12.5px;color:#b6ab99;padding:7px 9px;background:#241e16;border-left:2px solid var(--line);
     border-radius:4px;margin:6px 0;line-height:1.6}
+  /* ---- 公告栏：贴出来的米纸告示（顶部木夹压纸） ---- */
+  .notice{position:relative;background:linear-gradient(176deg,#e9dfc6,#e0d3b2);
+    color:#3d3428;border:1px solid rgba(125,100,60,.45);border-radius:4px;
+    box-shadow:0 2px 8px rgba(0,0,0,.38)}
+  .notice::before{content:'';position:absolute;top:-6px;left:50%;transform:translateX(-50%) rotate(-1deg);
+    width:40px;height:11px;border-radius:2px;background:linear-gradient(180deg,#5c4832,#42331f);
+    box-shadow:0 1px 2px rgba(0,0,0,.5)}
+  .notice h3{color:#4a3820;border-bottom:1px solid rgba(125,100,60,.35)}
+  .notice .sub,.notice p{color:#5f5140}
+  .notice b{color:#42341f}
+  .notice .rk b{color:#4a3820}
+  .notice .rk span{color:#6a5a42}
+  .notice .tag{color:#6a5a42;border-color:rgba(125,100,60,.5)}
+  .notice .tag.y{color:#8a5a20;border-color:rgba(160,110,40,.6)}
+  .notice .tag.r{color:#9a4030;border-color:rgba(160,70,45,.6)}
+  .notice .btn{box-shadow:0 1px 3px rgba(90,60,30,.35)}
   .price{font-size:34px;font-weight:700;text-align:center;color:var(--cash);margin:10px 0 2px;
     font-variant-numeric:tabular-nums}
   .price small{font-size:12px;color:var(--dim);font-weight:400;display:block;margin-top:4px}
@@ -349,8 +367,8 @@
     border:1px solid #3d3222;border-radius:10px;padding:9px 4px 8px;text-align:center}
   .statgrid .sg b{display:block;font-size:15px;color:#e6e1d6;font-weight:800;}
   .statgrid .sg span{display:block;font-size:9px;color:#9d9384;margin-top:2px;letter-spacing:1px}
-  .disclaim{border:1px dashed #6b3226;background:rgba(107,50,38,.15);border-radius:9px;
-    padding:8px 10px;font-size:11px;color:#c9705a;line-height:1.6}
+  .disclaim{border:1px dashed rgba(160,70,45,.55);background:linear-gradient(176deg,#e9dfc6,#e0d3b2);
+    border-radius:4px;padding:8px 10px;font-size:11px;color:#8a4a32;line-height:1.6}
   /* ---- 包裹池 9 宫格（对标参考图3） ---- */
   .boxgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0}
   .boxcell{position:relative;background:radial-gradient(120% 100% at 50% 0%,#332a1c 0%,#1d1811 70%);
@@ -515,16 +533,16 @@
 
   <nav id="bnav">
     <button data-tab="hall" class="on">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 21V10l5-4 4 3 4-3 5 4v11"/><path d="M3 21h18"/><path d="M9 21v-5h6v5"/></svg>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAABYCAYAAABxlTA0AAAPyklEQVR4nO2cf7BdVXXHP+893nshafARiJyUGNEcoZAtgmBTMEpLjQwWFUlRBqZYsBN16JAGkBk6scgUpq2CKLUlldGiFhR/DYJ1pIn8MrWmU4zJbGSCB4MZMjmI+TFJHvlxuY/+sda6d999z7nvvrzzEkbud+bOvmfvffbZZ521116/zoEeeuihhx566KGHHnrooYceeughQN9kTnZpMgj062HNZ/nY5Kc0ebg06QcGgTEAn+W1wzWXSRE4hkuT6UAdubH6oSC4EnMAedADet39U33dbnFQBHZpMuizvObS5G+A27X6GJ/l26N+xkkDWlXXMiR8nWIMBP/7C+rqlKwalyazgYcBhxD8CJtz5zurHkcc5HmDQI0mcQG2uTQB2AN8BrjfZ/kG4GC5qSvud2lyAnAhcAPw2oIu9lD6C9qmHAfNwfr358ApEzh1LbBOy35gFFgTtA8gnHkykAAvAtOAs4A3A+dMcKo/9Fl+vkuT/sO1P0xaBrs0ORVYX8FcqsBG4JM+y78VVh5OAk9YRKhcBTgV4cZlPsv7tO1U4Frg8spm2BnfAU5DVsQ/AU+ZnHVp8lFgJfBFn+UfPVwyeMIc7NJkus/yF12avBxUzwAGfJbvLui/CFnapwB/AsyZwOVWArcCXwK+6rP8yzrmbACf5S90mN8twN9q9bmoKDrURJ4QgVX21pHduSEWfJb3qYq2j6bWULm6ZKvHlnukotWCeptnQ0PROc4sYoKpxEQJXMS9Q+iNlKhMsZ4aI1TTYjVsTEvb/PBZPhYTust5bvRZ/gfWNs6tVoauCezSZMRn+c5o0tt8lh97qCc9HoKHOgL8Jmi6xGf5fYdyvm0ELlmGM3yW73Zp8iStatk0DqHVNhG4NBn2Wb7fpclXaN10T/FZ/pSJtG5WRJWTGgz/6yTs+CWXJi8Hvyvjc15pcGkyrOXL0e/vgz7hPVZ+L0Uc3LIRuDQ5Dsijbjt8ls8yLql6UlWiRB4bEp/lz+s9Huuz/Mmqr2/6a78ulUuBe7RtKfDFopNMa3glyd0ymD9ExUURkVug91aZztwXEHce8Otx+u/xWT5T9dBdNP0FrwgZHBhBRVpLvRsiK4ErW5nGwYPIhrWrQ9+P+Sz/t06DBd4zaPegDSAOIqL6MsTetHC8WJ2DLvzRLk1GgAPAXcClBV1+ArwDMZqq4WC9sHHxCcCmLs9di5iqW4G1Pst/WcWEJgPd1BYC5wHnA6dHXbYhBL7XZ/l10ao9x2f541X7LQr1YJcmpwFP6+awCPjxJK6xDdgMHA/crXVrgS3635aicfiRenwWMBfYoeWHtH03MH+Cc6gh7sxv+CzfUtZpKvwVLQQ2BT1wmHwCmOuzfJkez0J8r9cyMTflocQ6RNRdBlzss/xzYaPe4zTEVboUMM/brqnYR8oMjdnATsS3YIJ/VkHE4lcIVz4HLEH8uG+oepIl2IqIqH8FMo2wzPNZvlnnNh0h4nLgX2iV4zWaouKyqfRRdDSVgx33ep/lnwkmDvB64BcgD0DbZsceLpcmCxGT9SjgKsRnexJyg4uDY8NGRIS8HXHob0DCP3t9lj9RtoxdmrwTeAy4BPgu4sFbBazwWX5LqFZGYu8On+XLpspn3CBwX18fC+YfZ7G2l4Fv6GRDnAms0w3xPOCHWj8E3Al8BFl+RyIEqdybptce1qoxRGvZp9dfCtzus/walyYXIRx+r8/yy/T8fwb+GrgNEXMhBmh6ASsjdMPhvmD+cWa7G9deoqLhXTrxi4H/QzhxN+IDBsTH6tLE4mEzEPGC3lS4NOO4mHnJitQug3nUGp608MEpR4+5NFmqVRcC1wAX6PF07XclQlyAVT7Lr9P6byPirW46MAcfR2zDEXoRI+5nrSFQuFcDq12avA/4HrKB9CGcGmJUy4ECB0plHNEFdx2weUT1X9Jyqc/yh0wn9ln+58ZULk0u9Vl+b5XaRBwOX67lB62DS5N+3QQeiM6NJ2AcfSSHFzaPC7XcFjb6LL9L5fFOoK57yk3afKuWlUWgTUTExFqrS6UTt8RL2TjnXS5N7gGGXJqMZ63ZOEWO+KJ+oQPeiDCERJ8NFpI6SstR2jHNpUkNccNud2myWOu7NbK6hhHY8hwMD/gsPy043q1ECzE3Oh7R8mcqI6fSyxY++Pg6G6PjBeGBS5MLfJZ/Xw+3uzSZD5ytx0tVtFVmbMQcfAPwD8BbVMe9DLmZ/6LJEWZ+vikay8Z42KXJU4ioiE3VyWINohmMAZ/XuhWIBrEDOBr4XHTOn2q5ClELH3SSIPMFmpseiHb0ZNXWnG1ENR34H2k6fN6AOD9+SpO4N/os/7n+3xyNtVrLoxGOqJq4AIuQdIFbgrpNyMNcqMcPFZ3os/zdUVVI3Ht9lr91KkzlhpqmRB72Wf4alyZ/R1Pwg3DHGzUmZ1bP26xRvXFfAGYi6lw3ZvRXaQ3lPIgQ8GlkYzoJeEnnuAp4FFH/foWkZl2AhPKfD8YwNasNGlPsU/39VkRW/9hn+QfsHqYipF9kKrdcKLKABoF+VenuQV1+ZskdDgQeQFMbhzR+2PD7BmkFjVQCbT9GN7kpCx60ZfYoJ48gWsGoTmYaot++GHDIWXaO6shLgGNp5iMM0cw9+0/Ed3A7wuFzCULxinpUF2oWNdq1lhk6/kdsGmpKd1ITx5RJ/lKPV7o0uaRg7MpQljq1S40FO67R3MTsxkOnzvc6XONi4Ayf5R82a0sf1KSWpEuTus7RxMzlwBN01mEH9dp36vHJOkY3auJBoZDABdaSxbS6VcB3Ac8ATwGfBXzBNaqSd/O0HClpX6VlqG9beXxFcyjFweYHt0Bl3AiyGeKz/DVhexgan0J8EPgw7UbLMx3O2Wl/onBXjWYKWG0yzFBI4ALXnalxtUBshP2nA3GugTm12+SnS5PjfZZvqdhFGPtGDLOD/zYP02AuV5k8oPMIjZbQoRS+njCh+ZZx8GB4AZVTpUkZKtdq0THBjh1P6hiaIaOpwja9jlltYwEn/hVwt89yS/6uaXzufkR/3wP8nrb9hc/y/0Ctx4AOXRG7TAbv17IvruuAiWTFTMWu/aNo7BEt/9s6KHEGVSV7ROvCXBDDlcA39f/XXJp8DdGGrvLyWoSNN8w40eyOMtieVpcy6Lgu+hiqEA82pxXAzTTvZZ+WCxH/9RZTLZVJai5NzkA2v6OD8eK0BIvS2ANYBKxXEfkYsDhYoaV06kjgCQr35zq0zXBpciA47gcGVT0K3zxqW3Yllll4nqmLpnrVdO5PECTW6FifAm4smeNKVfkWB4bVMM33QvYAzyK50ecAB5TY5/osf6TsxivRIhQfL2tQ3yu2QcbB007oQjS9R8sNuhnV9Vr9PsvHdP94AHhvcM7yMNrs0uTzwNWID2W0YCN/Bjjfa+6Hk7SGddr2sPa/CXGUtYiMKgm8EXhLXOma0d2wbtwcsS7gvCTrLUPk5Si0JmhHccPNwB+a78IFable0hKWuTRZTdP7RnDemQGT9KvDqxHoRXKQb0ScYS15e1W+O7YzOh7SchtTgwMq+x5FuHNHyDn6/+Sg/4kRcQfVZ7HQaVorTeI64Hr9Pw/YoX2+TWDQqB8kTPBeoQ/J9oFKOXhRdGxahemnA5Pc1MrwgkuTDQSrRLn4eGTJr0NUr326lNcgcnO/S5MvA1foaYs1/mh4EvHa4dLkQ0iUfQmwxKXJg7SKnJ/4LH+7S5PzkQ33KGCnS5P+Kgk8qgPb5hOWA8D96jQyJ00NOAF4AXH+vAS8kVZ1bz2y029FOOc5JGdiM6IhgDjKG77pwMexBMnssaVs4mIRzQ1qa6iKqjgbQkz9QTSk5LP8PuA+lyY/RbQTI25DluuqMB9zQw2tksBXINGGh/V4VC96DRJ9eG/ZiR1gMt38DSfRXMY3IInhNZcm62muEBN75wG4NHkT8KzP8ocQreJnOt4xwJxgPzAONrflfmC/K07rPRvxKX9dxdRMdXvahtsQEVXKYLPMLD/CPiVwBxKquS3ou1UnsQnJDlqHvBMH8APg3xEH0XrgOmR5XgH8EXAi4tBf6bP8bprR41Oj+fxWyzeriT9dOfR04Erl3E/TNFBWqZxd7dJklkuTi5T4RtxnEE3h/T7L/wch8sd1tcSib6b9qZKDTV9t+AR8M1HEciuu1frfLxmjVNWLEejHV2s5B0m1GkK474+13mRz6BN5p0uTx5GUMBMhJ+hYy4G3IqsRJI/iLu1j3G5ipSwPr2E/VElgC5d/P6z0zVSnxlOOvGvxe3JFmT39BBk+QV+QpV4E6zsnOLZzHtDwFy5NLkAyfZ5FxNk1Lk3+l8CAUE/h3mD+lqBT5qmbEi3iQS1PLGgbCz1xVYRnomDAIO1B2BEtjYMbX0ABHgvOH1GNYlD71JF443dcmsxBVsQB7fMLRDwtRzbcm3WM0EptQZUyuIbksK3Q4ykLw0TjP6rl01G9+RlCZ3+d9k8iPB607Qssx6P1fz1giHcDt/ks7/NZ/roytdM3o/RjVXBwyDkb0LB/tzrvJJw+JueWAV+hnFlMhIzpdR6nJG1XxdnMojZt3wJcFxgq4ybXTIjAuoyGdHk9h+iv90f6494CB82RLk32RmO1ufpc60eWDCaXrZ/JYxMT24FPIupaEZFHoutahnvZy+qlblfX+gZAN+7b2oQIrAPv1MPXuTQ5S1UWEP1xZ9F5wWTa/MshBx9kaOZ5gmQT154PZyIifGG90x5QOgffIVO0ICBRhy452DUTn68GzkD02jna1s0Q440/0VPqyAc4NiDetB8gPo+tiG/gBSQr6WzgNyWcXYay0FMhdCXWVe5eRTMlYAy6IHDgmXofzXyww40B4M+QRPBNyK7/KLKxmYHxNhCNpa8PFsxPhvVBjvc+3bjpt6EMDlbincDHgHNDt+m4BA6c1asR8/RMxM43bEW4OYxjleFHiMUXf3LG4mfrEQ46iWJcjyz57YhP4Zfo6wrAGnMpKt6DWGe/BlLfmhU/TGuMLsSesslHm5sRdi9Nrt/ks/yRUOwdtpSnqUQg0j6BmMOGHcCcKNTT+FqKa4buw7erLPt/ODhvJu1vxb7eZ/lmFyXUHMwnZdreAY66dcqSKUqLsvqytKkQtahP+MmYONQUhoq20xp/A/mY0x1B/waxo2scFTjbZyErKPzu0FxV33AF7zj/TnKwIdaxVZ38Fs0wEwhBFwThoEHEMlvjs/wdwbm/pdUsf63XV9aKVE7D7zSBDa41qmx1YTjJcDMSVxsFbvJZ/qmC8FZXhDW8KghscM0MnfhVsIuQ9+bsVYL3057QOC2QwY3P0Yx3zVcVgUMEG1psTc5DrD/7bNnpGuTsimN7KICTV9UGA52/P2ofnqCx0sCrloPHQxmH99BDDz300EMPPfTQQw899NBDD5PC/wMR9oKpTOkIGwAAAABJRU5ErkJggg==" alt="">
       <span>园区</span></button>
     <button data-tab="market">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l5-6 4 3 5-8 4 5"/><path d="M3 21h18"/></svg>
+      <img src="data:image/png;base64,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" alt="">
       <span>行情</span></button>
     <button data-tab="ach">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M6 4h12v5a6 6 0 0 1-12 0z"/><path d="M6 6H3a3 3 0 0 0 3 4M18 6h3a3 3 0 0 1-3 4"/></svg>
+      <img src="data:image/png;base64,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" alt="">
       <span>成就</span></button>
     <button data-tab="me">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+      <img src="data:image/png;base64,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" alt="">
       <span>我的</span></button>
   </nav>
 
@@ -882,7 +900,7 @@ function probeClue(sk, b){
       if(L.type === 'empty') return '无任何金属反应。';
       if(L.type === 'junk')  return Math.random() < .5 ? '微弱金属反应。' : '无金属反应。';
       if(L.type === 'paint') return (fine ? '画框' : '边框处') + '检测到金属或含金属颜料。';
-      if(L.type === 'broken')return C.metal ? '检测到金属，但信号杂乱（可能损坏）。' : '无金属反应。';
+      if(L.type === 'broken')return C.metal ? '检测到金属，但信号杂乱，八成已经损坏。' : '无金属反应。';
       if(L.type === 'fake')  return C.metal ? '检测到金属，材质信号' + (fine ? '偏贱金属' : '一般') + '。' : '无金属反应。';
       return C.metal ? '检测到金属材质' + (fine ? '，信号饱满' : '') + '。' : '无金属反应。';
     case 'shake':
@@ -938,7 +956,7 @@ function upgradeProbe(k){
   if(S.money < cost){ say('升级需要 ' + money(cost)); return; }
   S.money -= cost;
   S.probeLv = S.probeLv || {}; S.probeLv[k] = lv + 1;
-  say(sk.n + ' 升到 Lv.' + (lv+1) + '：消耗降低，线索更细' + (earlyStage() ? '（创业期半价）' : ''));
+  say(sk.n + ' 升到 Lv.' + (lv+1) + '：消耗降低，线索更细' + (earlyStage() ? ' · 创业期半价' : ''));
   closeMask(); renderAll();
 }
 /* V3.3 节奏：前期（前 15 天且净资产<5万）升级半价，先跑起来再谈钱 */
@@ -950,7 +968,7 @@ function talentUpCost(lv){ return earlyStage() ? Math.round(TALENT_LV_COST * lv 
 function openBox(bi){
   const pool = ensurePool(), b = pool[bi];
   if(!b || b.opened) return;
-  if((S.boxUsed||0) >= boxCap()){ say('今日开箱已达上限 ' + boxCap() + ' 个（完成对应成就可提升至 9 个）'); return; }
+  if((S.boxUsed||0) >= boxCap()){ say('今日开箱已达上限 ' + boxCap() + ' 个 · 完成对应成就可提升至 9 个'); return; }
   if(S.money < b.price){ say('资金不足：该包裹 ' + money(b.price)); return; }
   S.money -= b.price;
   if(b.price > 0) S.dayOther = (S.dayOther||0) - b.price;
@@ -992,16 +1010,16 @@ function openBox(bi){
     say('拆出残次品【' + L.cat.items[0] + '】，勉强卖 ' + money(gain) + ' · ' + costTxt);
     sfx('bad');
     flash('开箱 · ' + costTxt, itemArt({a:L.cat.a}) +
-      '<div class="big" style="color:#d98a76">残次品</div><div class="center" style="font-size:15px">' + L.cat.items[0] + '（损坏）</div>' +
+      '<div class="big" style="color:#d98a76">残次品</div><div class="center" style="font-size:15px">' + L.cat.items[0] + ' · 损坏</div>' +
       '<p class="sub center">运输途中磕了碰了，十有八九修不起来。</p>' +
       '<div class="center sub">残件出手 +' + money(gain) + '</div>' +
       '<button class="btn" onclick="closeMask()">认栽</button>');
-    dexDiscover(L.cat.items[0] + '（残次）'); commCheck(); achCheck(); renderAll(); return;
+    dexDiscover(L.cat.items[0] + ' · 残次'); commCheck(); achCheck(); renderAll(); return;
   }
   if(L.type === 'fake' || L.type === 'print'){
     const isPrint = L.type === 'print';
     const p = isPrint ? L.paint : null;
-    const nm = isPrint ? p.name : (L.cat.items[0] + '（仿品）');
+    const nm = isPrint ? p.name : (L.cat.items[0] + ' · 仿品');
     const base = isPrint ? p.v[0] : fakeBaseOf(L.cat, rollGrade(), 0.35);
     const gain = Math.round(base * sellMultJunk());
     S.money += gain; S.dayCourier = (S.dayCourier||0) + gain;
@@ -1022,7 +1040,7 @@ function openBox(bi){
   if(L.type === 'paint'){
     const p = L.paint;
     gradeIdx = p.g[1];
-    name = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : '（' + p.status + '）');
+    name = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : ' · ' + p.status);
     base = Math.round(int(p.v[0], p.v[1]) * (L.ps || 1));
     if(L.cap && base > L.cap) base = Math.round(L.cap * rnd(0.55, 1) / 10) * 10;   /* 画类同样受本图封顶 */
     art = itemArt({a:'fan', photo:'scroll'});
@@ -1129,7 +1147,7 @@ Object.assign(MAPS, {
     theme:{ gold:'#7fa0bc', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'127,160,188', bannerFilter:'grayscale(.3) brightness(.85)' }
   },
   rich: {
-    name:'滞留行李箱（富豪寄存）', acc:'#d8a441', desc:'豪门私藏 · 高风险高回报', bannerKey:'auction',
+    name:'滞留行李箱 · 富豪寄存', acc:'#d8a441', desc:'豪门私藏 · 高风险高回报', bannerKey:'auction',
     need:340000, fee:130000, needUnbox:100, needDay:22, itemCap:400000, lootBoost:0.020, itemFloor:0.46, needPrev:0, prevName:'', boxMult:8, aucScale:600, aucMin:8000, aucMax:600000, lotK:0.32,
     tiers:[ { name:'寄存批', base:12000, est:[16000,45000], fee:300 }, { name:'名流寄存', base:36000, est:[50000,140000], fee:900 } ],
     theme:{ gold:'#6a86aa', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'106,134,170', bannerFilter:'sepia(.2) saturate(1.2) brightness(.9)' }
@@ -1182,7 +1200,7 @@ const FORTUNES = [
   { k:'steady', n:'稳扎稳打', w:30, c:'#7fa08a', box: 0.02, auc: 0.00,  cash:1.05, free:0,
     d:'房租七折，起始资金 ×1.05，开箱略赚' },
   { k:'jinx',   n:'霉运当头', w:22, c:'#c8503c', box:-0.07, auc:-0.02,  cash:0.75, free:0, extreme:1.8,
-    d:'开箱吃亏、起始 -25%，但撞上大漏就是惊天大漏（神话概率 ×1.8）' }
+    d:'开箱吃亏、起始 -25%，但撞上大漏就是惊天大漏 · 神话概率 ×1.8' }
 ];
 function fortuneDef(){
   const k = S && S.fortune && S.fortune.k;
@@ -1214,7 +1232,7 @@ const LOOT_V18 = [
 /* ----  局内战术技能 ---- */
 const SKILLS = {
   rumor:{ name:'散播小道消息', cost:2, cls:'sk-rumor', desc:'75% 压低 AI 上限 ×0.8；25% 被识破反抬 ×1.15' },
-  scout:{ name:'暗中打探情报', cost:1, cls:'sk-scout', desc:'看 AI 性格倾向与心理价（未必准）' },
+  scout:{ name:'暗中打探情报', cost:1, cls:'sk-scout', desc:'看 AI 性格倾向与心理价，未必准' },
   bluff:{ name:'虚张声势抬谣', cost:2, cls:'sk-bluff', desc:'散播珍宝传闻：AI 冲价更猛但更容易提前弃权' },
   calm: { name:'冷静周旋', cost:1, cls:'sk-calm', desc:'自身估价误差收窄到 ±10%' },
   chaos:{ name:'舆论搅局', cost:3, cls:'sk-chaos', desc:'大招：全部 AI 上限随机 ×0.7–1.3，不可预判' }
@@ -1233,10 +1251,10 @@ const AI_TYPES = [
 
 const TALENTS = {
   appraiser:{ name:'鉴宝老师傅', unlock:'达成成就【收集新手】· 旧物集收录 12 种', desc:'仓库线索更详细，等级越高探测器误差越小' },
-  hunter:   { name:'寻宝猎手',   unlock:'达成成就【拆箱熟手】· 累计拆 25 个盲盒', desc:'惊喜以上档位概率 +2%（每级 +1%）' },
-  agent:    { name:'拍卖经纪人', unlock:'达成成就【落槌新手】· 赢下第一场拍卖',   desc:'AI 上限 ×0.90（每级再 -3%），每天战术点 +2' },
+  hunter:   { name:'寻宝猎手',   unlock:'达成成就【拆箱熟手】· 累计拆 25 个盲盒', desc:'惊喜以上档位概率 +2%，每级再 +1%' },
+  agent:    { name:'拍卖经纪人', unlock:'达成成就【落槌新手】· 赢下第一场拍卖',   desc:'AI 上限 ×0.90，每级再 -3%；每天战术点 +2' },
   /* 其余人才全部靠成就解锁，无抽卡无购买 */
-  fixer:    { name:'修复大师', unlock:'达成成就【妙手回春】· 累计处理 12 件坑件/残次品', desc:'坑件残次修修补补再卖：变现 ×1.5（每级 +0.2）' },
+  fixer:    { name:'修复大师', unlock:'达成成就【妙手回春】· 累计处理 12 件坑件/残次品', desc:'坑件残次修修补补再卖：变现 ×1.5，每级再 +0.2' },
   blacker:  { name:'黑市商人', unlock:'达成成就【暗盘交易】· 完成 3 单黑市委托', desc:'黑市与上门收购出价更高，黑市委托更频繁' }
 };
 const TALENT_LV_COST = 3000;   /* 人才升级：3000 / 6000，封顶 Lv.3 */
@@ -1275,14 +1293,14 @@ const TITLES = [
   { k:'dex10',      n:'识货新手',   r:1, d:'旧物集收录 10 种',            buff:'快递坑件概率 -2%',                   cond:s=>dexCount()>=10 },
   { k:'blindhand',  n:'盲盒老手',   r:1, d:'累计拆 60 个快递盲盒',        buff:'快递坑件概率再 -3%',                 cond:s=>s.unboxCount>=60 },
   { k:'eye',        n:'慧眼识珠',   r:1, d:'累计赢下 3 场拍卖',           buff:'拍卖残次概率 -3%',                   cond:s=>auctionWins()>=3 },
-  { k:'streak3',    n:'触底反弹',   r:2, d:'连亏 2 场后翻本一场',         buff:'连败逆袭幅度更强（随连败数提升）',   cond:s=>(s.stats&&s.stats.recover||0)>=1 },
-  { k:'bargain',    n:'议价高手',   r:2, d:'3 次以估值 7 折以下捡漏成交', buff:'AI 抬价欲望降低（上限 ×0.93）',      cond:s=>(s.stats&&s.stats.bargainWins||0)>=3 },
-  { k:'goldhunter', n:'淘金客',     r:2, d:'开出 3 次爆发/神话',          buff:'爆发与神话概率 +30%（相对）',        cond:s=>(s.megaCount||0)>=3 },
+  { k:'streak3',    n:'触底反弹',   r:2, d:'连亏 2 场后翻本一场',         buff:'连败逆袭幅度更强，随连败数提升',   cond:s=>(s.stats&&s.stats.recover||0)>=1 },
+  { k:'bargain',    n:'议价高手',   r:2, d:'3 次以估值 7 折以下捡漏成交', buff:'AI 抬价欲望降低，上限 ×0.93',      cond:s=>(s.stats&&s.stats.bargainWins||0)>=3 },
+  { k:'goldhunter', n:'淘金客',     r:2, d:'开出 3 次爆发/神话',          buff:'爆发与神话概率 +30%，相对值',        cond:s=>(s.megaCount||0)>=3 },
   { k:'station',    n:'驿站大亨',   r:2, d:'快递站升到 Lv.3',             buff:'快递变现 +15%',                      cond:s=>s.lv>=3 },
   { k:'curator',    n:'博物馆馆长', r:3, d:'博物馆收藏 8 件',             buff:'门票收益 +15%',                      cond:s=>s.museum.length>=8 },
-  { k:'gambler',    n:'赌徒之王',   r:3, d:'单场开箱倍率达到 50 倍',      buff:'极品概率 +50%（相对）· 残次 +4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
+  { k:'gambler',    n:'赌徒之王',   r:3, d:'单场开箱倍率达到 50 倍',      buff:'极品概率 +50% 相对值 · 残次 +4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
   { k:'setmaster',  n:'博物大藏家', r:3, d:'集齐 2 个藏品套装',           buff:'全部套装出售加成再 +5%',             cond:s=>setDoneCount()>=2 },
-  { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级（隐藏绝版）',  buff:'战术点上限 +1 · 探测器更准',         cond:s=>(s.stats&&s.stats.myth||0)>=1 }
+  { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点上限 +1 · 探测器更准',         cond:s=>(s.stats&&s.stats.myth||0)>=1 }
 ];
 
 const COMM_POOL = [
@@ -1700,7 +1718,7 @@ function rollMarket(first){
   if(!S.marketHist) S.marketHist = [];
   S.marketHist.push(+S.market.toFixed(3));
   if(S.marketHist.length > 60) S.marketHist = S.marketHist.slice(-60);
-  if(!first) say('市场刷新：' + S.marketCat + ' ' + marketWord() + '（行情 ×' + S.market.toFixed(2) + '）');
+  if(!first) say('市场刷新：' + S.marketCat + ' ' + marketWord() + ' · 行情 ×' + S.market.toFixed(2));
 }
 function marketWord(){ return S.market >= 1.3 ? '牛市' : (S.market <= 0.9 ? '熊市' : '平盘'); }
 function sellPrice(base){ return Math.round(base * S.market * 1.6); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感 */
@@ -1959,9 +1977,9 @@ function collectModal(o){
     '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' +
       (DEX_STORY[o.name] || '来历不明，但摸着有年头。') + '」</p>' +
     '<div class="center sub" style="margin-top:4px">基准价值 ' + money(o.base) + ' · 今日行情 ×' + S.market.toFixed(2) + '</div>' +
-    '<button class="btn" onclick="collectSell()">直接出售 +' + money(tp) + '（随行情波动）</button>' +
+    '<button class="btn" onclick="collectSell()">直接出售 +' + money(tp) + ' · 随行情波动</button>' +
     '<button class="btn ghost" onclick="collectStore()" '+(full?'disabled':'')+'>' +
-      (full ? '库房已满（' + S.storeCap + ' 格）' : '存入私人库房（点亮图鉴，可囤货等牛市）') + '</button>' +
+      (full ? '库房已满 · ' + S.storeCap + ' 格' : '存入私人库房 · 点亮图鉴，可囤货等牛市') + '</button>' +
     '<button class="btn ghost" onclick="collectDonate()" '+((mck.st==='low'||mck.st==='used')?'disabled':'')+'>' +
       (mck.st === 'new'  ? '捐赠博物馆（日票 +' + money(tk) + '，永久）'
        : mck.st === 'swap' ? '升级馆藏（日票 ' + money(museumTicketOf(mck.m.value)) + ' → ' + money(tk) + '，每件限一次）'
@@ -1980,7 +1998,7 @@ function collectSell(){
   S.money += v;
   if(o.src === 'courier') S.dayCourier = (S.dayCourier || 0) + v;
   if(o.src === 'auction') S.dayAuction = (S.dayAuction || 0) + v;
-  say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? '（名画直售折价，下次试试拍卖）' : '') + (setBonusOf(o.name) > 1 ? '（套装加成 ×' + setBonusOf(o.name).toFixed(2) + '）' : ''));
+  say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? ' · 名画直售折价，下次试试拍卖' : '') + (setBonusOf(o.name) > 1 ? ' · 套装加成 ×' + setBonusOf(o.name).toFixed(2) : ''));
   auctionCleanup();
   S._pending = null; closeMask(); renderAll();
 }
@@ -2005,7 +2023,7 @@ function collectDonate(){
     /* 同款但更值钱：升级馆藏，替换不返现金（换钱那是「出售」的事） */
     const oldT = museumTicketOf(ck.m.value);
     ck.m.value = o.base; ck.m.ticket = museumTicketOf(o.base); ck.m.art = o.art || ck.m.art; ck.m.swap = 1;
-    say('馆藏升级：【' + o.name + '】换成估值 ' + money(o.base) + ' 的那件，日票 ' + money(oldT) + ' → ' + money(ck.m.ticket) + '（不返现）');
+    say('馆藏升级：【' + o.name + '】换成估值 ' + money(o.base) + ' 的那件，日票 ' + money(oldT) + ' → ' + money(ck.m.ticket) + ' · 不返现');
     auctionCleanup(); S._pending = null; closeMask(); renderAll();
     return;
   }
@@ -2245,7 +2263,7 @@ function auctionLot(){
     gtag = '<span style="color:' + GRADES[g].c + '" class="tag">' + GRADES[g].n + '</span>';
   } else {
     const j = pick(JUNKS);
-    name = j.n + '（杂件）';
+    name = j.n + ' · 杂件';
     base = int(20, 120);
     art = itemArt({a:j.a, photo:j.photo});
     gtag = '<span class="tag">杂件</span>';
@@ -2392,7 +2410,7 @@ function startAuction(offer){
   };
   if(offer.big) say('这件标的比别的大一圈：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
   say((offer.trap ? '传闻【' + t.name + '】是做局的局中局，便宜有诈，也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
-    '（落槌才付款，战术点 ' + (S.ptsBank||0) + '/' + ptsCap() + '）');
+    ' · 落槌才付款 · 战术点 ' + (S.ptsBank||0) + '/' + ptsCap());
   switchTab('auction'); renderAll();
 }
 
@@ -2638,7 +2656,7 @@ function revealLot(){
     flash('鉴定结果', (A.art || '') +
       '<div class="center" style="margin-top:4px"><b style="color:#e6e1d6">' + A.tier.name + '</b> ' + (A.gtag || '') + '</div>' +
       intro +
-      '<div class="center sub">行货直接出手：到手 ' + money(v) + '（行情 ×' + S.market.toFixed(2) + (fixerMult()>1 ? ' · 修复大师 ×' + fixerMult().toFixed(1) : '') + '）</div>' +
+      '<div class="center sub">行货直接出手：到手 ' + money(v) + ' · 行情 ×' + S.market.toFixed(2) + (fixerMult()>1 ? ' · 修复大师 ×' + fixerMult().toFixed(1) : '') + '</div>' +
       '<button class="btn" onclick="quickSell()">变现 ' + money(v) + '</button>', {noClose:true});
     S._quick = v;
   }
@@ -2699,7 +2717,7 @@ function chooseTalent(k){
   S.team = [k]; S.talent = k;
   S.unlockedTalents = S.unlockedTalents || {};
   S.unlockedTalents[k] = true;   /* 只解锁所选 1 人，其余靠成就 */
-  say('选择人才：' + TALENTS[k].name + '（其余人才靠成就解锁，详见「我的」页）');
+  say('选择人才：' + TALENTS[k].name + ' · 其余人才靠成就解锁，详见「我的」页');
   closeMask(); renderAll();
   if(!S.fortuneSeen) setTimeout(showFortune, 340);   /* 选完人才再亮开运签 */
 }
@@ -2721,7 +2739,7 @@ function showFortune(){
 function renameAsk(){
   const cur = (S.name||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   flash('名片 · 改名与形象',
-    '<p class="sub" style="margin:0 0 6px">给自己起个响亮的名号（最多 8 个字，留空保持原名）：</p>' +
+    '<p class="sub" style="margin:0 0 6px">给自己起个响亮的名号，最多 8 个字，留空保持原名：</p>' +
     '<input class="inp" id="name-input" maxlength="8" placeholder="无名仓主" value="' + cur + '"/>' +
     '<p class="sub" style="margin:10px 0 6px">形象定制：</p>' +
     '<div class="row" style="gap:8px">' +
@@ -2914,7 +2932,7 @@ function renderMe(){
     return [0, 1];
   };
   let tal = '<div class="card"><h3>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>' +
-    '<p class="sub">开局选定 1 人默认上阵，其余人才靠成就逐步解锁（见下方条件与进度）。上阵位共 2 个，可随时替换，同阵触发羁绊。解锁后可花现金升级（封顶 Lv.3）。</p>';
+    '<p class="sub">开局选定 1 人默认上阵，其余人才靠成就逐步解锁，条件与进度见下方。上阵位共 2 个，可随时替换，同阵触发羁绊。解锁后可花现金升级，封顶 Lv.3。</p>';
   team.forEach(function(k){
     const t = TALENTS[k], lv = (S.talentLv && S.talentLv[k]) || 1;
     const upCost = talentUpCost(lv);
@@ -2953,7 +2971,7 @@ function renderMe(){
       sg('×'+(st.bestMult||0).toFixed(1), '单场最高倍率') +
       sg((st.commDone||0), '完成委托') + sg((st.bad||0), '处理坑件') + sg((st.black||0), '黑市成交') +
     '</div>' +
-    '<p class="sub" style="margin:8px 0 0">处理坑件满 12 解锁修复大师 · 黑市成交满 3 解锁黑市商人（见人才班底进度条）</p></div>' +
+    '<p class="sub" style="margin:8px 0 0">处理坑件满 12 解锁修复大师 · 黑市成交满 3 解锁黑市商人，进度见人才班底</p></div>' +
     '</div>';
   /* 操作记录：最近动态倒序（恢复自 V3.6 删除的版本，安家「我的」页底部） */
   const logs = (S.log || []).slice(0, 14);
@@ -2984,7 +3002,7 @@ function renderMe(){
     '</div>' +
     '<p class="sub" style="margin:10px 0 0">' + (investUnlocked()
       ? '后期靠配置：房产吃租金、股票基金吃波动，拍卖只用来博超额收益。'
-      : '现金占比过高就是钱在空转：解锁「交易所」（6 图 + 净资产 15 万）后，钱才能自己生钱。') + '</p>' +
+      : '现金占比过高就是钱在空转：走完 6 张图、净资产到 15 万，解锁交易所后，钱才能自己生钱。') + '</p>' +
   '</div></div>';
 
   const _fd = fortuneDef();
@@ -3051,7 +3069,7 @@ function sellStore(i){
   const it = S.store[i]; if(!it) return;
   const v = sellVal(it, setBonusOf(it.name));
   S.money += v; S.store.splice(i,1);
-  say('出售库房藏品【' + it.name + '】，到手 ' + money(v) + (isPaintObj(it) ? '（名画直售折价 5.5 折）' : '') + (setBonusOf(it.name) > 1 ? '（套装加成 ×' + setBonusOf(it.name).toFixed(2) + '）' : ''));
+  say('出售库房藏品【' + it.name + '】，到手 ' + money(v) + (isPaintObj(it) ? ' · 名画直售 5.5 折' : '') + (setBonusOf(it.name) > 1 ? ' · 套装加成 ×' + setBonusOf(it.name).toFixed(2) : ''));
   renderAll();
 }
 function donateStore(i){
@@ -3069,7 +3087,7 @@ function donateStore(i){
       '<div class="center" style="margin:4px 0"><b>' + it.name + '</b></div>' +
       '<p class="sub center">馆里那件：估值 ' + money(ck.m.value) + ' · 日票 ' + money(oldT) + '</p>' +
       '<p class="sub center">库里这件：估值 <b>' + money(it.base) + '</b> · 日票 ' + money(newT) + '</p>' +
-      '<p class="sub center">换上去以后日票 +' + money(newT - oldT) + '，<b>不返现金</b>（返钱那是出售）。' +
+      '<p class="sub center">换上去以后日票 +' + money(newT - oldT) + '，<b>不返现金</b>，返钱那是出售。' +
         '这件的升级机会用掉就没了。</p>' +
       '<button class="btn" onclick="donateSwap(' + i + ')">确认替换</button>' +
       '<button class="btn ghost" onclick="closeMask()">再想想</button>');
@@ -3091,7 +3109,7 @@ function donateSwap(i){
   const oldT = museumTicketOf(m.value);
   m.value = it.base; m.ticket = museumTicketOf(it.base); m.art = it.art || m.art; m.swap = 1;
   S.store.splice(i,1);
-  say('馆藏升级：【' + it.name + '】日票 ' + money(oldT) + ' → ' + money(m.ticket) + '（不返现，替换机会已用）');
+  say('馆藏升级：【' + it.name + '】日票 ' + money(oldT) + ' → ' + money(m.ticket) + ' · 不返现，替换机会已用');
   commCheck();
   closeMask(); renderAll();
 }
@@ -3373,7 +3391,7 @@ function buyEstate(k){
   if(S.money < total){ say('资金不足：' + e.n + ' 市价 ' + money(mkt) + ' + 税费 ' + money(tax)); return; }
   S.money -= total;
   estateHold().push({ k, cost:total, day:S.day, vac:false });
-  say('购入' + e.n + '，成交 ' + money(mkt) + ' + 税费 ' + money(tax) + '（卖出另收 5% 手续费）');
+  say('购入' + e.n + '，成交 ' + money(mkt) + ' + 税费 ' + money(tax) + ' · 卖出另收 5% 手续费');
   sfx('receive'); closeMask(); renderAll();
 }
 function sellEstate(i){
@@ -3395,7 +3413,7 @@ function settleInvests(){
     const e = ESTATE_TYPES.find(x => x.k === h.k);
     if(Math.random() < e.vacP && !h.vac){
       h.vac = true;
-      say('' + e.n + ' 租客退租，本月空置（明日重新招租）');
+      say('' + e.n + ' 租客退租，本月空置，明日重新招租');
     } else if(h.vac && Math.random() < 0.6){
       h.vac = false; say('' + e.n + ' 重新租出去了。');
     }
@@ -3433,13 +3451,13 @@ function invOpLeft(){ return fundOpLeft(); }   /* 兼容旧引用 */
 function tradeSec(code, act, pct){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   const isFund = x.kind === 'fund';
-  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次（净值日终更新，T+1 节奏），明天再来'); return; }
+  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新、T+1 节奏，明天再来'); return; }
   S.hold = S.hold || {};
   const h = S.hold[code];
   /* 卖出按「持仓市值」算，不能拿现金乘比例——之前这里显示的是现金金额，跟实际到账对不上 */
   const amt = act === 'buy' ? Math.round(S.money * pct)
             : Math.round((h && h.shares ? h.shares * x.price : 0) * pct);
-  if(act === 'buy' && amt < 100){ say('金额太小（至少 ¥100）'); return; }
+  if(act === 'buy' && amt < 100){ say('金额太小，至少 ¥100'); return; }
   if(act === 'buy' && S.money < amt){ say('资金不足'); return; }
   if(act === 'sell' && amt < 1){ say('没有可卖出的持仓'); return; }
   const warn = act === 'buy' && pct >= 0.3;
@@ -3452,7 +3470,7 @@ function tradeSec(code, act, pct){
         '（' + (x.price>=costPx?'浮盈 +':'浮亏 -') + Math.abs((x.price/costPx-1)*100).toFixed(1) + '%）</p>' : '') +
     '<p class="sub center">' + (act === 'buy'
       ? (isFund ? '按今日净值成交，净值每日日终更新一次，反应比股票慢一拍。'
-                : '按实时价成交（股价每 10 秒跳动一次），随时可卖，单日反复做 T 也可以。')
+                : '按实时价成交，股价每 10 秒跳动一次，随时可卖，单日反复做 T 也可以。')
       : (isFund ? '按今日净值赎回，当日只能申赎 1 次。' : '按实时价卖出，成交后现金立即到账。')) + '</p>' +
     '<button class="btn" onclick="tradeGo(\'' + code + '\',\'' + act + '\',' + pct + ')">确认</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
@@ -3460,7 +3478,7 @@ function tradeSec(code, act, pct){
 function tradeGo(code, act, pct){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   const isFund = x.kind === 'fund';
-  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次（净值日终更新，T+1 节奏），明天再来'); return; }
+  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新、T+1 节奏，明天再来'); return; }
   S.hold = S.hold || {};
   const h = S.hold[code] = S.hold[code] || { shares:0, cost:0 };
   if(act === 'buy'){
@@ -3534,14 +3552,14 @@ function renderInvest(){
   const dayChg = holdDayChg();   /* 按「昨收价 × 持仓」加权，只反映价格变动；买卖本身不算涨跌 */
   const hotList = SECTORS.map(function(s){ return { n:s.n, m:secMom(s, 5) }; }).sort(function(a,b){ return b.m - a.m; });
   let html =
-    '<div class="disclaim">免责提示（常驻）：本模块所有标的、行情、新闻均为程序算法虚构生成，仅游戏娱乐模拟，不对应现实证券市场，不构成任何现实投资建议。</div>' +
+    '<div class="disclaim">免责提示：本模块所有标的、行情、新闻均为程序算法虚构生成，仅游戏娱乐模拟，不对应现实证券市场，不构成任何现实投资建议。</div>' +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">' +
       '<div><span class="sub">持仓总市值</span><div class="money" style="font-size:22px" id="hold-val">' + money(totHold) + '</div></div>' +
       '<div style="text-align:right"><span class="sub">今日 <span id="day-chg" style="color:' + (dayChg>=0?'#c8543f':'#5d8a6b') + '">' + (dayChg>=0?'+':'') + dayChg.toFixed(2) + '%</span></span>' +
       '<div><span class="tag" style="color:' + phC + ';border-color:' + phC + '">' + phN + '</span></div></div>' +
     '</div>' +
-    '<canvas id="kline" style="width:100%;height:160px;margin-top:8px;background:#181410;border-radius:8px"></canvas>' +
-    '<div class="sub center">虚构板块指数走势（涨红跌绿·A股配色）· 股价盘中每 10 秒跳动，收盘价每日零时结算</div>' +
+    '<canvas id="kline" style="width:100%;height:160px;margin-top:8px;background:#241e16;border-radius:8px"></canvas>' +
+    '<div class="sub center">虚构板块指数走势 · 涨红跌绿 A股配色 · 股价盘中每 10 秒跳动，收盘价每日零时结算</div>' +
     '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">' +
       '<div class="sub" style="margin-bottom:6px">板块热度 · 近 5 日累计涨幅</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
@@ -3562,7 +3580,7 @@ function renderInvest(){
         ? '房产不受操作次数限制，随时买卖；收益 = 每日租金 + 市价涨跌。'
         : (INV_TAB === 'fund'
           ? '基金净值每日日终才更新一次，比股票慢一拍；当日起只能申赎 1 次（今日剩 ' + fundOpLeft() + ' 次）。三类：指数增强贴板块、稳健配置半仓债、成长精选看经理。'
-          : '股票为实时价（盘中每 10 秒跳动一次），不限制买卖次数，单日反复做 T 都可以。无保底，大跌会实亏。')) + '</p>';
+          : '股票为实时价，盘中每 10 秒跳动一次；不限制买卖次数，单日反复做 T 都可以。无保底，大跌会实亏。')) + '</p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -3622,7 +3640,7 @@ function renderInvest(){
       (S.bigMove.mag>0?'+':'') + Math.round(S.bigMove.mag*100) + '%，该板块个股同步异动。</p></div>' : '') +
     (S.news ? '<div class="card"><h3>' + (S.news.up ? '利好' : '利空') + '</h3><p>' + S.news.txt +
       '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
-    '<div class="card"><h3>资产路线参考</h3>' +
+    '<div class="card notice"><h3>资产路线参考</h3>' +
       '<p class="sub">稳健：优先房产吃租金｜博弈：资金押股票基金｜均衡：房产打底 + 剩余博弈。投资亏损不会直接判定破产，现金归零才触发。</p></div>';
   el.innerHTML = html;
   drawKline(document.getElementById('kline'), secIndexHist(), 1, 1);
@@ -3718,7 +3736,7 @@ function buyConfirmEstate(k){
   const mkt = Math.round(e.cost * (S.estMkt[e.k] || 1));
   flash('买入房产 · ' + e.n,
     '<div class="price">' + money(mkt) + '<small>日租 ' + money(e.rent[0]) + '–' + money(e.rent[1]) + ' · 空置率 ' + Math.round(e.vacP*100) + '%</small></div>' +
-    '<p class="sub center">' + e.d + '。房产随时可卖（5% 手续费），租金每日打烊自动入账。</p>' +
+    '<p class="sub center">' + e.d + '。房产随时可卖，收 5% 手续费；租金每日打烊自动入账。</p>' +
     '<button class="btn" onclick="buyEstate(\'' + k + '\')">确认购入</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
 }
@@ -3890,13 +3908,13 @@ function rainOpen(){
       nm = L.name; cash = Math.round(L.base * sellMultJunk());
       txt = '杂物【' + nm + '】 +' + money(cash);
     } else if(L.type === 'broken'){
-      nm = L.cat.items[0] + '（残次）';
+      nm = L.cat.items[0] + ' · 残次';
       cash = Math.round(fakeBaseOf(L.cat, 1, 0.15) * fixerMult());
       S.stats.bad = (S.stats.bad || 0) + 1;
       txt = '残次品【' + nm + '】 +' + money(cash);
     } else if(L.type === 'fake' || L.type === 'print'){
       const isPrint = L.type === 'print';
-      nm = isPrint ? L.paint.name : L.cat.items[0] + '（仿品）';
+      nm = isPrint ? L.paint.name : L.cat.items[0] + ' · 仿品';
       const base = isPrint ? L.paint.v[0] : fakeBaseOf(L.cat, rollGrade(), 0.35);
       cash = Math.round(base * sellMultJunk());
       txt = (isPrint ? '印刷复刻【' + nm + '】' : '仿品【' + nm + '】') + ' +' + money(cash);
@@ -3904,7 +3922,7 @@ function rainOpen(){
       let name2, base, art;
       if(L.type === 'paint'){
         const p = L.paint;
-        name2 = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : '（' + p.status + '）');
+        name2 = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : ' · ' + p.status);
         base = Math.round(int(p.v[0], p.v[1]) * (L.ps || 1));
         art = itemArt({a:'fan', photo:'scroll'});
       } else {
@@ -3915,7 +3933,7 @@ function rainOpen(){
       nm = name2;
       if(S.store.length >= S.storeCap){
         cash = Math.round(sellPrice(base) * (name2.indexOf('《') >= 0 ? PAINT_DIRECT : 1));
-        txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash) + (name2.indexOf('《') >= 0 ? '（名画直售折价）' : '');
+        txt = '真品【' + name2 + '】库房满了，当场折价出手 +' + money(cash) + (name2.indexOf('《') >= 0 ? ' · 名画直售折价' : '');
         if(!best || base > best.base) best = { name:name2, base:base, art:art, stored:false, cash:cash };
       } else {
         S.store.push({ name:name2, base:base, art:art, map:MAPS[S.map].name });
@@ -3953,7 +3971,7 @@ function rollBlack(){
   const mult = (hasTalent('blacker') ? 2.6 : 2.2) * (hasBond('shade') ? 1.1 : 1);
   const offer = Math.max(100, sellVal(it, mult));
   S._black = { i, offer, name:it.name, base:it.base, art:it.art };
-  say('黑市委托：有人出 ' + money(offer) + ' 收【' + it.name + '】（约行情 ' + mult.toFixed(1) + ' 倍，但有被查风险）');
+  say('黑市委托：有人出 ' + money(offer) + ' 收【' + it.name + '】 · 约行情 ' + mult.toFixed(1) + ' 倍，但有被查风险');
 }
 
 function showBlack(){
@@ -4003,8 +4021,8 @@ function nextDay(){
   const waitDays = nextAucDay - S.day;
   flash('打烊结算',
     '<div class="item"><span>快递盲盒变现</span><span class="sub" style="color:#7fbf95">+'+money(courierV)+'</span></div>' +
-    '<div class="item"><span>博物馆门票（不受行情）</span><span class="sub" style="color:#7fbf95">+'+money(payV)+'</span></div>' +
-    (aucV !== 0 ? '<div class="item"><span>拍卖收支（成交/开箱）</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
+    '<div class="item"><span>博物馆门票 · 不受行情</span><span class="sub" style="color:#7fbf95">+'+money(payV)+'</span></div>' +
+    (aucV !== 0 ? '<div class="item"><span>拍卖收支 · 成交与开箱</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
       (aucV>=0?'+':'-')+money(Math.abs(aucV))+'</span></div>' : '') +
     (othV !== 0 ? '<div class="item"><span>买家上门收购</span><span class="sub" style="color:#7fbf95">+'+money(othV)+'</span></div>' : '') +
     '<div class="item"><span>房租 / 人工</span><span class="sub" style="color:#d98a76">-'+money(rentV)+'</span></div>' +
@@ -4012,7 +4030,7 @@ function nextDay(){
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
     (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低：明天打烊会有老主顾补贴 +¥80，不用怕</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
-      (waitDays === 1 ? '（明天开市）' : '（还有 '+waitDays+' 天）')+'</p>' +
+      (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
     '<button class="btn" onclick="settleDay()">确认打烊，进入第 '+(S.day+1)+' 天</button>' +
     '<button class="btn ghost" onclick="closeMask()">再逛一会儿</button>');
 }
@@ -4021,7 +4039,7 @@ function settleDay(){
   const rentV = rent(), payV = ticketPay();
   const invHtml = settleInvests();
   S.money += payV - rentV;
-  if(S.money < 100){ S.money += 80; say('老主顾照顾生意，补贴 +' + money(80) + '（余额偏低时的保底扶持）'); }
+  if(S.money < 100){ S.money += 80; say('老主顾照顾生意，补贴 +' + money(80) + ' · 余额偏低时的保底扶持'); }
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
   if(S.day === FORT_DAYS + 1 && S.fortune && S.fortune.k !== 'steady')
     say('开局手气到期：往后全靠眼光、生意和钱生钱，不再有白送的加成。');
@@ -4069,7 +4087,7 @@ function settleDay(){
     flash('保底保护', '<p class="sub center" style="line-height:1.8">现金交完房租归零了。' +
       '高阶地图与投资中心临时锁定，快递站每日免费盲盒依旧生效——重新起家吧。</p>' +
       '<button class="btn" onclick="closeMask()">继续经营</button>');
-    say('现金归零，进入保底期（高阶地图与投资临时锁定）');
+    say('现金归零，进入保底期，高阶地图与投资临时锁定');
   } else if(S.brokeLock && S.money >= 1000){
     S.brokeLock = false;
     say('走出保底期，高阶地图与投资中心重新开放。');
@@ -4128,8 +4146,8 @@ function renderAll(){
   renderMarket(); renderAch();
   if(investUnlocked()) renderInvest();
   else { const _iv=$('#scene-invest'); if(_iv && !_iv.dataset.locked){ _iv.dataset.locked='1'; _iv.innerHTML =
-    '<div class="card" style="text-align:center;padding:34px 20px">' +
-      '<div style="font-size:40px;margin-bottom:8px;color:#5a5142">〓</div>' +
+    '<div class="card notice" style="text-align:center;padding:34px 20px">' +
+      '<div style="font-size:40px;margin-bottom:8px;color:#8a744f">〓</div>' +
       '<h3>交易所 · 暂未解锁</h3>' +
       '<p class="sub">走完 6 张城市地图、净资产攒到 15 万后开市。</p>' +
       '<p class="sub">到那时：房产吃租金、股票基金吃波动，钱自己生钱。</p>' +
@@ -4162,12 +4180,12 @@ function renderMarket(){
       (c ? '<span class="meta tag y">委托进行中</span>' : '') + '</div>' +
     '<div class="sec-b">' + comHtml + evHtml + '</div></div>' +
     '<div class="card"><h3>古玩行情指数 <span class="tag '+(bull?'y':(bear?'r':''))+'">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
-      '<canvas id="mkt-kline" style="width:100%;height:150px;margin-top:6px;background:#181410;border-radius:8px"></canvas>' +
-      '<div class="sub center">近 30 日虚拟行情走势（涨红跌绿）· 每日凌晨刷新</div></div>' +
-    '<div class="card"><h3>今日市场</h3>' +
-      '<div class="item"><span>热门品类</span><b style="color:var(--gold2)">'+S.marketCat+'</b></div>' +
+      '<canvas id="mkt-kline" style="width:100%;height:150px;margin-top:6px;background:#241e16;border-radius:8px"></canvas>' +
+      '<div class="sub center">近 30 日虚拟行情走势 · 涨红跌绿 · 每日凌晨刷新</div></div>' +
+    '<div class="card notice"><h3>今日市场</h3>' +
+      '<div class="item"><span>热门品类</span><b>'+S.marketCat+'</b></div>' +
       '<div class="item"><span>行情波动</span><span class="sub">藏品出售价 ×0.60–1.80 · 博物馆门票不受影响</span></div>' +
-      '<div class="item"><span>包裹标价档位</span><span class="sub">随净资产上台阶（3万 / 15万 / 60万 各升一档）</span></div></div>';
+      '<div class="item"><span>包裹标价档位</span><span class="sub">随净资产上台阶 · 3万 / 15万 / 60万 各升一档</span></div></div>';
   drawKline(document.getElementById('mkt-kline'), marketHist(), bull ? 1 : 0, bear ? 1 : 0);
 }
 /* 古玩行情历史：没有存档序列时用当前值铺平 + 每日记录 */
@@ -4215,7 +4233,7 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票收益 <b>'+money(t)+'</b>（约估值的 6.7%/天，永久，不受行情波动）</p>' +
+      '<p>每日门票收益 <b>'+money(t)+'</b> · 约估值的 6.7%/天，永久，不受行情波动</p>' +
       (S.museum.length ? S.museum.map(m =>
         '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
           ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
@@ -4258,7 +4276,7 @@ function renderStore(){
           '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
         '<div class="row"><button class="btn" onclick="sellStore('+i+')">出售 '+money(sellPrice(it.base))+'</button>' +
         '<button class="btn ghost" onclick="donateStore('+i+')">捐赠博物馆</button></div>'
-      ).join('') : '<p class="sub center">库房是空的。开箱拿到收藏级珍品（×3 以上）可以存进来。</p>') +
+      ).join('') : '<p class="sub center">库房是空的。开箱拿到估值三倍以上的收藏级珍品，可以存进来。</p>') +
     '</div>';
 }
 
@@ -4270,7 +4288,7 @@ function clues(A){
   const arr = [
     '声音：纸箱摩擦声，夹杂硬物碰撞',
     '轮廓：' + (A.est > (A.tier.est[0]+A.tier.est[1])/2 ? '箱体堆放密集，分量十足' : '摆放零散，空隙较大'),
-    '探测器：读数 ' + money(A.est*rnd(1-err,1+err)) + '（误差 ±' + (err*100) + '%）'
+    '探测器：读数 ' + money(A.est*rnd(1-err,1+err)) + ' · 误差 ±' + (err*100) + '%'
   ];
   if(hasTalent('appraiser')) arr.push('老师傅：' + (A.est > (A.tier.est[0]+A.tier.est[1])/2 ? '这件里有真东西，别放' : '这件成色一般，压价'));
   return arr.map(t=>'<div class="clue">'+t+'</div>').join('');
@@ -4307,7 +4325,7 @@ function renderCourier(){
     detail += (b.opened
       ? '<p class="sub center">这个包裹已经拆过了。</p>'
       : '<button class="btn" onclick="openBox(' + sel + ')" ' + (used >= cap || S.money < b.price ? 'disabled' : '') + '>' +
-          (used >= cap ? '今日开箱已达上限 ' + used + '/' + cap : (b.price === 0 ? '拆开（今日免费）' : '付 ' + money(b.price) + ' 拆开')) + '</button>');
+          (used >= cap ? '今日开箱已达上限 ' + used + '/' + cap : (b.price === 0 ? '拆开 · 今日免费' : '付 ' + money(b.price) + ' 拆开')) + '</button>');
   }
   detail += '</div>';
   const cost = S.lv === 1 ? 320 : (S.lv === 2 ? 1000 : 0);
@@ -4316,7 +4334,7 @@ function renderCourier(){
     '<div class="card"><h3>今日经营</h3>' +
       '<p>房租 <b>'+money(rent())+'</b>/天 · 下次拍卖会 <b>'+(daysToAuction()===0?'今天':daysToAuction()+' 天后')+'</b></p>' +
       '<button class="btn" onclick="nextDay()" '+(S.didWork?'':'disabled')+'>'+
-        (S.didWork?'打烊 · 进入下一天（刷新包裹池）':'今天还没开张，不能打烊')+'</button>' +
+        (S.didWork?'打烊 · 进入下一天，刷新包裹池':'今天还没开张，不能打烊')+'</button>' +
     '</div>' +
     '<div class="card sec"><div class="sec-h"><b>快递站经营</b>' +
       '<span class="meta tag y">Lv.'+S.lv+'</span></div>' +
@@ -4324,13 +4342,13 @@ function renderCourier(){
       (S.lv >= 3
         ? '<p class="center"><span class="tag y">已满级 Lv.3</span></p>'
         : '<button class="btn" onclick="upgrade()" '+(S.money < cost ? 'disabled' : '')+'>升级到 Lv.'+(S.lv+1)+' · '+money(cost)+'</button>' +
-          (S.money < cost ? '<p class="sub center">现金不足（需 '+money(cost)+'）</p>' : '<p class="sub center">升级：稀有率 +0.5% · 房租提高</p>')) +
+          (S.money < cost ? '<p class="sub center">现金不足 · 需 '+money(cost)+'</p>' : '<p class="sub center">升级：稀有率 +0.5% · 房租提高</p>')) +
       '</div></div>' +
     '<div class="card"><h3>包裹池 <span class="tag '+(used>=cap?'r':'y')+'">今日 ' + used + '/' + cap + '</span>' +
       '<span class="tag '+(bull?'y':(bear?'r':''))+'" style="margin-left:6px">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
       '<p class="sub">行情看底部「行情」栏 · 热门品类：<b>'+S.marketCat+'</b></p>' +
-      '<p class="sub">每图每日 9 个包裹、独立标价。<b>包裹价随净资产上台阶</b>（3万/15万/60万各升一档）。' +
-      '<b style="color:#e0b060">标价 ≥2500 的豪赌箱</b>：出货概率与普通箱完全一致（V4.18 对齐 PRD），真品价值随标价放大——投入越高，盈亏的绝对波动越大。</p>' +
+      '<div class="notice" style="margin:9px 0 4px"><p class="sub">每图每日 9 个包裹、独立标价。<b>包裹价随净资产上台阶</b>：3万/15万/60万各升一档。' +
+      '<b style="color:#8a5a20">标价 ≥2500 的豪赌箱</b>：出货概率与普通箱完全一致，真品价值随标价放大——投入越高，盈亏的绝对波动越大。</p></div>' +
       grid + detail +
     '</div>' +
     '<div class="card"><h3>侦查技能 <span class="tag">只给线索 · 不改概率</span>' +
@@ -4343,7 +4361,7 @@ function renderCourier(){
             sk.n + '<br><b>' + money(cost) + '</b> <span class="sub">Lv.' + lv + '</span></button>';
         }).join('') +
       '</div>' +
-      '<p class="sub" style="margin-top:6px">' + (S.probeMode ? '正在用【' + PROBES.find(x=>x.k===S.probeMode).n + '】侦查：点一个包裹执行（再点技能取消）' : '点技能选中 → 点包裹执行。选中包裹后才能侦查。') + '</p>' +
+      '<p class="sub" style="margin-top:6px">' + (S.probeMode ? '正在用【' + PROBES.find(x=>x.k===S.probeMode).n + '】侦查：点一个包裹执行，再点技能取消' : '点技能选中 → 点包裹执行。选中包裹后才能侦查。') + '</p>' +
     '</div>';
 }
 function pickBox(i){
@@ -4364,7 +4382,7 @@ function probeUp(){
         (lv >= 3 ? '<span class="tag y">满级</span>' : '<button class="btn ghost" onclick="upgradeProbe(\'' + sk.k + '\')" ' + (S.money < cost ? 'disabled' : '') + '>升级 ' + money(cost) + '</button>') + '</div>';
     }).join('') +
     '<p class="sub center">升级只降消耗、细化线索描述——满级也看不到年代、真伪、作者。' +
-    (earlyStage() ? '<b style="color:#7fbf95">创业期（前15天且净资产<5万）：升级半价！</b>' : '') + '</p>' +
+    (earlyStage() ? '<b style="color:#7fbf95">创业期 · 前15天且净资产<5万 · 升级半价！</b>' : '') + '</p>' +
     '<button class="btn" onclick="closeMask()">关闭</button>');
 }
 
@@ -4413,7 +4431,7 @@ function renderAuction(){
         '<div class="airow">' + aiRow + '</div>' +
         clues(A) +
         '<div class="sub center" style="margin:2px 0 6px">战术点 <b style="color:var(--gold2)">'+(S.ptsBank||0)+'</b>/'+ptsCap()+
-          '<span style="opacity:.7">（跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'）</span></div>' +
+          '<span style="opacity:.7">跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'</span></div>' +
         '<div class="skillbar skill2">' + sk + '</div>' +
         (A.trap ? '<p class="sub center" style="color:#c9705a">传闻这件是做局的局，便宜背后有诈，也可能真是漏儿</p>' : '') +
         (bigBidOpen() ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>全押 '+money(S.money)+'</button>' : '') +
@@ -4447,13 +4465,13 @@ function renderAuction(){
   $('#scene-auction').innerHTML =
     banner('auction', m.name + ' · 拍卖会', m.desc) +
     mapToggleBar() +
-    '<div class="card"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
+    '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
       '<div class="rk"><b>七成五靠谱</b><span>75% 的拍品实价在估值的 0.2–2 倍，图录估值大体作数。</span></div>' +
       '<div class="rk"><b>两成有漏</b><span>20% 值 3–20 倍。地摊最容易捡漏，越贵的场子倍数越收敛——几十上百万的拍品，没人会看走眼 100 倍。</span></div>' +
       '<div class="rk"><b>少数爆冷</b><span>偶尔撞上一件估值压身的大货；估值超过现金三成时开放「全押」，押不押自己判断。</span></div>' +
     '</div>' +
-    ((S.streak||0) >= 2 ? '<div class="card"><h3>触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
-      '<p class="sub">连败逆袭生效：鉴定捡漏与真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'%（相对）。</p></div>' : '') +
+    ((S.streak||0) >= 2 ? '<div class="card notice"><h3>触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
+      '<p class="sub">连败逆袭生效：鉴定捡漏与真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'% 相对值。</p></div>' : '') +
     '<div class="card"><h3>今日拍品 <span class="tag">12 件 · 还剩 '+left+' 件</span>' +
       (S.auctionSpecial ? ' <span class="tag y">名画专场</span>' : '') +
       (S.discount ? ' <span class="tag y">限时折扣 7 折</span>' : '') + '</h3>' +
@@ -4464,7 +4482,7 @@ function renderAuction(){
         const risky = baseV > netWorth()*0.5;
         const lock = o.used || poor;
         const catHue = { '古钱币':'#b8a05a','玉器':'#8aa896','瓷器':'#9ab0c0','首饰':'#c09ab0','铜器':'#b08a6a','书画':'#c08a7a','老玩具':'#c0a090','老相机':'#8a9ab0','徽章':'#a8a0b8','钟表':'#b09070','武器藏品':'#9088a0','手工摆件':'#a8b08a','邮票':'#c0b090','纪念币':'#b09868','老唱片':'#8888a8' };
-        const hue = o.paint ? '#c08a7a' : (catHue[(o.tier.name||'').split(' · ')[0]] || (o.tier.name||'').indexOf('（杂件）')>=0 ? '#6a655c' : '#8a857a');
+        const hue = o.paint ? '#c08a7a' : (catHue[(o.tier.name||'').split(' · ')[0]] || (o.tier.name||'').indexOf(' · 杂件')>=0 ? '#6a655c' : '#8a857a');
         return '<div class="lotcell'+(o.big?' big-lot':'')+'" style="opacity:'+(o.used?0.4:1)+';border-left:2px solid '+hue+'" onclick="'+(lock ? '' : 'startAuction(S.offers['+i+'])')+'">' +
           '<div class="lot-ico">' + (o.art || itemArt({a:'goods'})) + '</div>' +
           '<div class="lot-nm">' + o.tier.name + '</div>' +
@@ -4607,7 +4625,7 @@ function showBoot(mode, wantSlot){
     let pick = '';
     list.forEach(function(o, i){
       pick += '<button class="' + (i === BOOT_SLOT ? 'on' : '') + '" id="slotbtn' + i + '" onclick="bootPickSlot(' + i + ')">' +
-              (o ? '槽 ' + (i+1) + '（覆盖）' : '槽 ' + (i+1) + '（空）') + '</button>';
+              (o ? '槽 ' + (i+1) + ' · 覆盖' : '槽 ' + (i+1) + ' · 空') + '</button>';
     });
     document.getElementById('boot-body').innerHTML =
       '<div class="field"><label>主理人名号</label>' +
