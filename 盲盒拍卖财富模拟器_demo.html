@@ -1743,14 +1743,41 @@ function sellVal(o, bonus){
 const DEX_LIST = (function(){
   const seen = {}, out = [];
   const catOf = { junk:'残次', goods:'普通', treasure:'珍品' };
-  const add = function(it, cat){ if(it && it.n && !seen[it.n]){ seen[it.n] = true; out.push({n:it.n, a:it.a, photo:it.photo, cat:cat}); } };
-  COURIER_POOL.forEach(function(r){ r.items.forEach(function(it){ add(it.n, r.tier); }); });
-  ITEM_CATS.forEach(function(c){ c.items.forEach(function(n){ add(n + ' · 近代', '真品'); add(n + ' · 清代', '真品'); }); });
-  PAINT_TITLES.forEach(function(t){ ['不知名习作','近代画家作品','名家真迹','大师真迹'].forEach(function(pre){ add(pre + ' 《' + t + '》', '画'); }); });
-  Object.keys(MAPS).forEach(function(k){ const fl = MAPS[k].flavors || MAPS.home.flavors; ['junk','goods','treasure'].forEach(function(f){ fl[f].forEach(function(it){ add(it, catOf[f]); }); }); });
+  /* V4.21o 修复：原 add 期望对象却收到字符串，图鉴永远只有地图风味 13 条；
+     现按名字收录，并补全真品/残次/仿品/全部画类条目 */
+  const add = function(n, cat, a, photo){
+    if(!n || seen[n]) return;
+    seen[n] = true;
+    out.push({ n:n, a:a, photo:photo, cat:cat });
+  };
+  COURIER_POOL.forEach(function(r){ r.items.forEach(function(it){ add(it.n, r.tier, it.a, it.photo); }); });
+  ITEM_CATS.forEach(function(c){
+    c.items.forEach(function(n){
+      const ph = c.paint ? 'scroll' : c.photo;
+      add(n + ' · 近代', '真品', c.a, ph); add(n + ' · 清代', '真品', c.a, ph);
+      add(n + ' · 残次', '残次', c.a, ph); add(n + ' · 仿品', '仿品', c.a, ph);
+    });
+  });
+  const PPRE = ['不知名习作','普通装饰画','印刷复刻名画','名家临摹作','佚名老画','近代画家作品','名家真迹','早期大师作品','大师真迹'];
+  PAINT_TITLES.forEach(function(t, ti){
+    PPRE.forEach(function(pre, pi){
+      add(pre + ' 《' + t + '》', '画', 'fan', ['scroll','scroll2','scroll3'][(ti + pi) % 3]);
+    });
+  });
+  Object.keys(MAPS).forEach(function(k){
+    const fl = MAPS[k].flavors || MAPS.home.flavors;
+    ['junk','goods','treasure'].forEach(function(f){
+      (fl[f] || []).forEach(function(it){
+        if(typeof it === 'string') add(it, catOf[f]);
+        else add(it.n, catOf[f], it.a, it.photo);
+      });
+    });
+  });
   return out;
 })();
-const DEX_CLASS = { '坑件':'t0','残次':'t0','普通':'t1','惊喜':'t2','珍品':'t2','稀有':'t3' };
+/* 画类收录名带「 · 画家 · 状态」后缀，归一化到图鉴键 */
+function dexKeyOf(n){ return (n && n.indexOf('《') >= 0) ? n.split(' · ')[0] : n; }
+const DEX_CLASS = { '坑件':'t0','残次':'t0','仿品':'t0','普通':'t1','惊喜':'t2','珍品':'t2','真品':'t2','稀有':'t3','画':'t3' };
 /* 每件旧物的来历（点开档案看故事） */
 const DEX_STORY = {
   '日用品套装':'洗衣液、牙膏、毛巾码得整整齐齐，像是谁搬家时最后打包的一箱。',
@@ -1840,6 +1867,7 @@ const SCENE_SUBS = {
 function sceneSub(k){ const a = SCENE_SUBS[k]; return a ? a[(S.day - 1) % a.length] : ''; }
 function dexCount(){ return DEX_LIST.filter(function(x){ return S.dex && S.dex[x.n]; }).length; }
 function dexDiscover(n){
+  n = dexKeyOf(n);
   if(!S.dex) S.dex = {};
   if(S.dex[n]) return false;
   S.dex[n] = S.day;
@@ -1918,7 +1946,7 @@ const ACH_DEFS = [
   { k:'net100m',  n:'亿级身家',   d:'净资产满 ¥1 亿',        rw:500000, gift:7 },
   { k:'dex12',    n:'收集新手',   d:'旧物集收录 12 种',      rw:400 },
   { k:'dex25',    n:'见多识广',   d:'旧物集收录 25 种',      rw:1200 },
-  { k:'dexAll',   n:'行走的图鉴', d:'旧物集全收录',          rw:8888, gift:6 },
+  { k:'dexAll',   n:'行走的图鉴', d:'旧物集收录 100 种',       rw:8888, gift:6 },
   { k:'mus3',     n:'小有馆藏',   d:'博物馆收藏 3 件',       rw:300 },
   { k:'mus8',     n:'名誉馆长',   d:'博物馆收藏 8 件',       rw:2000 },
   { k:'auc1',     n:'落槌新手',   d:'赢下第一场拍卖',        rw:200 },
@@ -1941,7 +1969,7 @@ function achCheck(){
     net100m:  netWorth() >= 100000000,
     dex12:    dexCount() >= 12,
     dex25:    dexCount() >= 25,
-    dexAll:   dexCount() >= DEX_LIST.length,
+    dexAll:   dexCount() >= 100,
     mus3:     S.museum.length >= 3,
     mus8:     S.museum.length >= 8,
     auc1:     auctionWins() >= 1,
