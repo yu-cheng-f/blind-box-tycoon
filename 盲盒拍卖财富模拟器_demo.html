@@ -42,8 +42,8 @@
   /* ---- 底部固定导航：一级栏目（园区 / 行情 / 成就 / 我的） ---- */
   nav{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:80;
     width:100%;max-width:480px;display:flex;gap:4px;padding:7px 12px calc(9px + env(safe-area-inset-bottom));
-    background:rgba(19,19,18,.94);
-    border-top:1px solid var(--line);backdrop-filter:blur(8px);transition:transform .18s,opacity .18s}
+    background:rgba(33,28,21,.96);
+    border-top:1px solid #3a3226;backdrop-filter:blur(8px);transition:transform .18s,opacity .18s}
   nav.navhide{transform:translateX(-50%) translateY(110%);opacity:0;pointer-events:none}
   nav button{flex:1;padding:5px 0 4px;background:none;color:var(--dim);border:none;
     border-radius:10px;font-size:10.5px;cursor:pointer;transition:.15s;letter-spacing:1px}
@@ -2913,7 +2913,7 @@ function renderMe(){
     if(k === 'blacker') return [st.black||0, 3];
     return [0, 1];
   };
-  let tal = '<div class="card"><h3><i class="ico">人</i>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>' +
+  let tal = '<div class="card"><h3>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>' +
     '<p class="sub">开局选定 1 人默认上阵，其余人才靠成就逐步解锁（见下方条件与进度）。上阵位共 2 个，可随时替换，同阵触发羁绊。解锁后可花现金升级（封顶 Lv.3）。</p>';
   team.forEach(function(k){
     const t = TALENTS[k], lv = (S.talentLv && S.talentLv[k]) || 1;
@@ -2947,7 +2947,7 @@ function renderMe(){
 
   const st = S.stats || {};
   const sg = function(v, l){ return '<div class="sg"><b>'+v+'</b><span>'+l+'</span></div>'; };
-  const stat = '<div class="card sec"><div class="sec-h"><span class="ico">档</span><b>经营档案</b></div>' +
+  const stat = '<div class="card sec"><div class="sec-h"><b>经营档案</b></div>' +
     '<div class="sec-b"><div class="statgrid">' +
       sg(S.unboxCount, '累计拆箱') + sg(auctionWins(), '拍卖胜场') +
       sg('×'+(st.bestMult||0).toFixed(1), '单场最高倍率') +
@@ -2957,7 +2957,7 @@ function renderMe(){
     '</div>';
   /* 操作记录：最近动态倒序（恢复自 V3.6 删除的版本，安家「我的」页底部） */
   const logs = (S.log || []).slice(0, 14);
-  const logCard = '<div class="card"><h3><i class="ico">记</i>操作记录 <span class="tag">'+(S.log || []).length+' 条</span></h3>' +
+  const logCard = '<div class="card"><h3>操作记录 <span class="tag">'+(S.log || []).length+' 条</span></h3>' +
     (logs.length
       ? logs.map(function(l){ return '<div class="item"><span>'+l+'</span></div>'; }).join('')
       : '<p class="sub center">还没有动态。去快递站拆箱开张吧。</p>') +
@@ -2972,10 +2972,10 @@ function renderMe(){
   const segs = [
     { n:'现金',   v:cashV,  c:'#d8b45c' },
     { n:'库房',   v:storeV, c:'#8fb8d8' },
-    { n:'博物馆', v:musV,   c:'#a86ad8' },
+    { n:'博物馆', v:musV,   c:'#c09a6a' },
     { n:'投资',   v:holdV,  c:'#5a9a6a' }
   ];
-  const asset = '<div class="card sec"><div class="sec-h"><span class="ico">资</span><b>资产结构</b></div><div class="sec-b">' +
+  const asset = '<div class="card sec"><div class="sec-h"><b>资产结构</b></div><div class="sec-b">' +
     '<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:#1a1612;margin:2px 0 10px">' +
       segs.map(function(x){ return '<i style="display:block;width:' + (x.v/nwv*100).toFixed(1) + '%;background:' + x.c + '"></i>'; }).join('') +
     '</div>' +
@@ -2988,7 +2988,7 @@ function renderMe(){
   '</div></div>';
 
   const _fd = fortuneDef();
-  const fortuneCard = '<div class="card"><h3><span style="display:flex;align-items:center;gap:7px"><i class="ico">手</i>手气</span> <span class="tag" style="color:' + (_fd ? _fd.c : '#c8b88a') + ';border-color:' + (_fd ? _fd.c : '#5a5142') + '">' +
+  const fortuneCard = '<div class="card"><h3><span style="display:flex;align-items:center;gap:7px">手气</span> <span class="tag" style="color:' + (_fd ? _fd.c : '#c8b88a') + ';border-color:' + (_fd ? _fd.c : '#5a5142') + '">' +
       (fortuneName()) + '</span></h3>' +
     '<p class="sub">' + (_fd ? _fd.d : '没有特殊手气，全凭本事。') + '</p>' +
     '<p class="sub">' + (fortActive()
@@ -3617,10 +3617,10 @@ function renderInvest(){
       }).join('');
   }
   html += '</div>' +
-    (S.bigMove ? '<div class="card"><h3>' + (S.bigMove.up ? '<i class="ico">市</i>板块异动' : '<i class="ico">市</i>板块闪崩') + '</h3><p>' +
+    (S.bigMove ? '<div class="card"><h3>' + (S.bigMove.up ? '板块异动' : '板块闪崩') + '</h3><p>' +
       SECTORS.find(s=>s.k===S.bigMove.sec).n + ' 单日' + (S.bigMove.up ? '大涨' : '大跌') + ' ' +
       (S.bigMove.mag>0?'+':'') + Math.round(S.bigMove.mag*100) + '%，该板块个股同步异动。</p></div>' : '') +
-    (S.news ? '<div class="card"><h3>' + (S.news.up ? '<i class="ico">市</i>利好' : '<i class="ico">市</i>利空') + '</h3><p>' + S.news.txt +
+    (S.news ? '<div class="card"><h3>' + (S.news.up ? '利好' : '利空') + '</h3><p>' + S.news.txt +
       '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
     '<div class="card"><h3>资产路线参考</h3>' +
       '<p class="sub">稳健：优先房产吃租金｜博弈：资金押股票基金｜均衡：房产打底 + 剩余博弈。投资亏损不会直接判定破产，现金归零才触发。</p></div>';
@@ -4158,7 +4158,7 @@ function renderMarket(){
   const evHtml = evs.length ? evs.map(x=>'<div class="item"><span>'+x+'</span></div>').join('')
                             : '<div class="item"><span>今天风平浪静，机遇每天打烊后刷新。</span></div>';
   el.innerHTML =
-    '<div class="card sec"><div class="sec-h"><span class="ico">报</span><b>今日动态</b>' +
+    '<div class="card sec"><div class="sec-h"><b>今日动态</b>' +
       (c ? '<span class="meta tag y">委托进行中</span>' : '') + '</div>' +
     '<div class="sec-b">' + comHtml + evHtml + '</div></div>' +
     '<div class="card"><h3>古玩行情指数 <span class="tag '+(bull?'y':(bear?'r':''))+'">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
@@ -4191,7 +4191,7 @@ function renderAch(){
   const got = ACH_DEFS.filter(d => A[d.k]).length;
   const tt = S.title ? TITLES.find(t=>t.k===S.title) : null;
   const ownC = TITLES.filter(t=>S.titles && S.titles[t.k]).length;
-  const tit = '<div class="card sec"><div class="sec-h"><span class="ico">衔</span><b>称号</b>' +
+  const tit = '<div class="card sec"><div class="sec-h"><b>称号</b>' +
     '<span class="meta tag">'+ownC+'/'+TITLES.length+'</span></div>' +
     '<div class="sec-b"><p>当前佩戴：' + (tt ? '<b style="color:'+TITLE_RAR[tt.r].c+'">「'+tt.n+'」</b> <span class="sub">'+tt.buff+'</span>'
                           : '<span class="sub">未佩戴</span>') + '</p>' +
@@ -4222,7 +4222,7 @@ function renderMuseum(){
           '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
         : iconMuseum() + '<p class="sub center">展柜还空着。开出收藏级珍品后，可以选择捐赠。</p>') +
     '</div>' +
-    '<div class="card"><h3><i class="ico">陈</i>套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
+    '<div class="card"><h3>套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
       SET_DEFS.map(d => {
         const c = Math.min(setCountOf(d), setNeed(d)), nd = setNeed(d), done = setDone(d);
         return '<div class="item"><span>'+d.n+'</span><span class="sub" style="color:'+(done?'#7fbf95':'#a89b84')+'">'+
@@ -4318,7 +4318,7 @@ function renderCourier(){
       '<button class="btn" onclick="nextDay()" '+(S.didWork?'':'disabled')+'>'+
         (S.didWork?'打烊 · 进入下一天（刷新包裹池）':'今天还没开张，不能打烊')+'</button>' +
     '</div>' +
-    '<div class="card sec"><div class="sec-h"><span class="ico">站</span><b>快递站经营</b>' +
+    '<div class="card sec"><div class="sec-h"><b>快递站经营</b>' +
       '<span class="meta tag y">Lv.'+S.lv+'</span></div>' +
       '<div class="sec-b"><p class="sub">每日免费包裹 1 个 · 今日可开 '+boxCap()+' 箱 · 稀有率 +'+((S.lv-1)*0.5).toFixed(1)+'% · 房租 '+money(rent())+'/天</p>' +
       (S.lv >= 3
