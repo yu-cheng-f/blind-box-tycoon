@@ -306,19 +306,17 @@
     color:#e6e1d6;pointer-events:none;z-index:9;
     background:linear-gradient(180deg,rgba(8,6,4,.82),rgba(8,6,4,0));}
   .park-title i{display:block;font-style:normal;font-size:9px;letter-spacing:1px;color:#d8cdb8;margin-top:2px}
-  /* 站点标签 = 贴在绢画上的米纸签：暖纸底、墨字、细边，不挡画 */
-  .hot{position:absolute;transform:translate(-50%,-50%);min-width:80px;text-align:center;z-index:5;
-    background:linear-gradient(180deg,#efe5cb,#e3d6b6);
-    border:1px solid #b9a87e;border-radius:5px;padding:4px 9px 3px;cursor:pointer;
-    box-shadow:0 2px 6px rgba(50,35,15,.45);
+  /* 站点标签 = 淡墨小签：半透明纸、无内框、轻投影，弱存在感融进画面 */
+  .hot{position:absolute;transform:translate(-50%,-50%);min-width:78px;text-align:center;z-index:5;
+    background:rgba(238,228,201,.82);
+    border:1px solid rgba(150,125,80,.38);border-radius:4px;padding:4px 9px 3px;cursor:pointer;
+    box-shadow:0 1px 3px rgba(50,35,15,.28);
     transition:transform .12s}
-  .hot::before{content:'';position:absolute;top:2px;left:2px;right:2px;bottom:2px;
-    border:1px solid rgba(120,95,55,.25);border-radius:3px;pointer-events:none}
   .hot:active{transform:translate(-50%,-50%) scale(.93)}
-  .hot b{display:block;font-size:12px;color:#3f3524;letter-spacing:1px;font-weight:700}
-  .hot span{display:block;font-size:8.5px;color:#7a6b4e;margin-top:1px;white-space:nowrap}
+  .hot b{display:block;font-size:11.5px;color:#4a3d28;letter-spacing:1px;font-weight:700}
+  .hot span{display:block;font-size:8.5px;color:#8a7a5c;margin-top:1px;white-space:nowrap}
   .hot em{display:block;font-style:normal;font-size:9px;color:#a04a32;margin-top:1px}
-  .hot.lock{filter:grayscale(.55);opacity:.75}
+  .hot.lock{filter:grayscale(.55);opacity:.7}
   .park-me{position:absolute;z-index:4;cursor:pointer;text-align:center;
     transform:translateX(-50%)}
   .park-me img{height:112px;display:block;margin:0 auto;pointer-events:none;
@@ -2809,13 +2807,13 @@ function layoutPark(){
     const e = document.getElementById('hot-' + h.k);
     if(e) put(e, h.x, h.y, 46);
   });
-  /* 小人：以"脚底"锚定在中轴路口(50,48)，静态站立不浮动 */
+  /* 小人：以"脚底"锚定在中轴偏左(48,50)，静态站立不浮动 */
   const me = document.getElementById('park-me');
   if(me){
     const mh = me.offsetHeight || 124;
-    let px = ox + 50 / 100 * dw;
+    let px = ox + 48 / 100 * dw;
     px = Math.max(60, Math.min(c.width - 60, px));
-    let py = oy + 48 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
+    let py = oy + 50 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
     py = Math.max(2, Math.min(c.height - mh - 8, py));
     me.style.left = px + 'px'; me.style.top = py + 'px';
   }
