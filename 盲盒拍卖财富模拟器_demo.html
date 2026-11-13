@@ -306,26 +306,27 @@
     color:#e6e1d6;pointer-events:none;z-index:9;
     background:linear-gradient(180deg,rgba(8,6,4,.82),rgba(8,6,4,0));}
   .park-title i{display:block;font-style:normal;font-size:9px;letter-spacing:1px;color:#d8cdb8;margin-top:2px}
-  .hot{position:absolute;transform:translate(-50%,-50%);min-width:84px;text-align:center;z-index:5;
-    background:linear-gradient(180deg,rgba(24,19,13,.9),rgba(14,11,8,.92));
-    border:1px solid #7a2c1c;border-radius:11px;padding:6px 9px 5px;cursor:pointer;
-    box-shadow:0 3px 10px rgba(0,0,0,.65);animation:hotpulse 2.6s ease-in-out infinite;
-    transition:transform .12s;backdrop-filter:blur(2px)}
+  /* 站点标签 = 贴在绢画上的米纸签：暖纸底、墨字、细边，不挡画 */
+  .hot{position:absolute;transform:translate(-50%,-50%);min-width:80px;text-align:center;z-index:5;
+    background:linear-gradient(180deg,#efe5cb,#e3d6b6);
+    border:1px solid #b9a87e;border-radius:5px;padding:4px 9px 3px;cursor:pointer;
+    box-shadow:0 2px 6px rgba(50,35,15,.45);
+    transition:transform .12s}
+  .hot::before{content:'';position:absolute;top:2px;left:2px;right:2px;bottom:2px;
+    border:1px solid rgba(120,95,55,.25);border-radius:3px;pointer-events:none}
   .hot:active{transform:translate(-50%,-50%) scale(.93)}
-  .hot b{display:block;font-size:12px;color:#e6e1d6;letter-spacing:1px;}
-  .hot span{display:block;font-size:8.5px;color:#cfc5b4;margin-top:1px;white-space:nowrap}
-  .hot em{display:block;font-style:normal;font-size:9px;color:#6a615a;margin-top:1px}
-  .hot.lock{border-color:#4a4238;filter:grayscale(.45);opacity:.8;animation:none}
-  @keyframes hotpulse{50%{box-shadow:0 3px 16px rgba(230,225,214,.4)}}
+  .hot b{display:block;font-size:12px;color:#3f3524;letter-spacing:1px;font-weight:700}
+  .hot span{display:block;font-size:8.5px;color:#7a6b4e;margin-top:1px;white-space:nowrap}
+  .hot em{display:block;font-style:normal;font-size:9px;color:#a04a32;margin-top:1px}
+  .hot.lock{filter:grayscale(.55);opacity:.75}
   .park-me{position:absolute;z-index:4;cursor:pointer;text-align:center;
-    transform:translateX(-50%);animation:bob 3s ease-in-out infinite}
+    transform:translateX(-50%)}
   .park-me img{height:112px;display:block;margin:0 auto;pointer-events:none;
     filter:drop-shadow(0 8px 8px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.4))}
   .park-me .me-shadow{width:40px;height:9px;margin:-4px auto 0;border-radius:50%;
     background:radial-gradient(ellipse at center,rgba(0,0,0,.5),transparent 70%)}
   .park-me i{display:inline-block;font-style:normal;font-size:9px;color:#e6e1d6;background:rgba(12,9,6,.85);
     border:1px solid #6a5a48;border-radius:7px;padding:1px 7px;margin-bottom:4px;letter-spacing:1px;}
-  @keyframes bob{50%{transform:translateX(-50%) translateY(-7px)}}
   .park-strip{display:flex;justify-content:space-between;gap:6px;background:linear-gradient(90deg,#241d12,#171208);
     border:1px solid #302824;border-radius:9px;padding:7px 11px;margin-bottom:10px;font-size:10.5px;color:#cfc5b4}
   /* ---- 我的页：暗金名片 + 档案格子 ---- */
@@ -2808,13 +2809,13 @@ function layoutPark(){
     const e = document.getElementById('hot-' + h.k);
     if(e) put(e, h.x, h.y, 46);
   });
-  /* 小人：以"脚底"锚定在中轴路口(50,45) */
+  /* 小人：以"脚底"锚定在中轴路口(50,48)，静态站立不浮动 */
   const me = document.getElementById('park-me');
   if(me){
     const mh = me.offsetHeight || 124;
     let px = ox + 50 / 100 * dw;
     px = Math.max(60, Math.min(c.width - 60, px));
-    let py = oy + 45 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
+    let py = oy + 48 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
     py = Math.max(2, Math.min(c.height - mh - 8, py));
     me.style.left = px + 'px'; me.style.top = py + 'px';
   }
