@@ -2808,13 +2808,13 @@ function layoutPark(){
     const e = document.getElementById('hot-' + h.k);
     if(e) put(e, h.x, h.y, 46);
   });
-  /* 小人：以"脚底"锚定在中轴路口(50,42) */
+  /* 小人：以"脚底"锚定在中轴路口(50,45) */
   const me = document.getElementById('park-me');
   if(me){
     const mh = me.offsetHeight || 124;
     let px = ox + 50 / 100 * dw;
     px = Math.max(60, Math.min(c.width - 60, px));
-    let py = oy + 42 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
+    let py = oy + 45 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
     py = Math.max(2, Math.min(c.height - mh - 8, py));
     me.style.left = px + 'px'; me.style.top = py + 'px';
   }
