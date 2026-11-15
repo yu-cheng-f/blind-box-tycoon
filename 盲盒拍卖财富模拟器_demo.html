@@ -5163,7 +5163,22 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     if(typeof st.next !== 'number') st.next = (B.day || 1) + 3;
     if(!Array.isArray(st.log)) st.log = [];
     if(typeof st.count !== 'number') st.count = 0;
+    if(!st.bonds || typeof st.bonds !== 'object') st.bonds = {};
     return st;
+  }
+
+  /* 人情账：谁帮过你，帮到第几层。lv1 认得，lv2 肯为你出头 */
+  function bond(k, nm){
+    if(!st) state();
+    var b = st.bonds[k];
+    if(!b) st.bonds[k] = { n:nm, day:B.day, lv:1 };
+    else { b.lv = Math.min(3, (b.lv||0) + 1); b.day = B.day; }
+    B.save();
+  }
+  function bondTop(){
+    var k, best = null;
+    for(k in st.bonds){ if((st.bonds[k].lv||0) >= 1 && (!best || st.bonds[k].lv > st.bonds[best].lv)) best = k; }
+    return best;
   }
 
   /* 间隔分布：多数隔三到七天，偶尔第二天就来，偶尔安静十几天 */
@@ -5228,6 +5243,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       body: function(){ return '一辆黑车在你店门口趴了窝，车主蹲在轮胎边，西装袖子挽到胳膊肘。他抬头看你：师傅，能搭把手吗？'; },
       choices: [
         { label:'帮他换胎', run: function(){
+            bond('shen', '沈先生');
             if(Math.random() < 0.6){
               var g = cash(0.012, 0.03, 500, 40000); B.adjust(g);
               return '胎换好了，他掏出一沓钱塞给你，没数，转身上车就走。<br><br>现金 +' + money(g);
@@ -5271,7 +5287,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       choices: [
         { label:'打过去', run: function(){
             var g = cash(0.01, 0.022, 300, 20000); B.adjust(g);
-            st.kind = (st.kind || 0) + 1; B.save();
+            st.kind = (st.kind || 0) + 1; bond('cat', '李姐'); B.save();
             if(Math.random() < 0.3){
               var it = giveItem(4, false);
               return '猫主人赶来，抱着猫一个劲道谢，硬塞给你 ' + money(g) + '，临走又从包里掏出一件东西。<br><br>现金 +' + money(g) + '，获得【' + it.name + '】';
@@ -5294,7 +5310,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     { id:'neighbor', tone:'good', w:8, title:'老张的纸箱',
       body: function(){ return '老张抱着一只纸箱站在门口。儿子接他去外地，这些破烂带不走，你要是不嫌弃就留着。'; },
       choices: [{ label:'收下', run: function(){
-        var s = B.S; s.free = (s.free || 0) + 1;
+        var s = B.S; s.free = (s.free || 0) + 1; bond('zhang', '老张');
         return '箱子里塞着七八个没拆的快递，都还没过保质期。<br><br>今天的免费包裹 +1';
       }}]},
 
@@ -5386,6 +5402,21 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
             if(Math.random() < 0.55) return '一顿饭的工夫，事情压下去了，只花了请客的 ' + money(fee) + '。';
             var fine = Math.round(g * 1.5); B.adjust(-fine);
             return '话没说到位，反而被认定态度不好。<br><br>请客 ' + money(fee) + '，罚款 ' + money(fine);
+          }},
+        { label:'托个熟人', show: function(){
+            if(!st) state();
+            var k;
+            for(k in st.bonds) if((st.bonds[k].lv||0) >= 2) return true;
+            var c = B.state('chen');
+            return !!(c.met && (c.lv||0) >= 2);
+          }, run: function(){
+            var fee = cash(0.002, 0.005, 150, 3000);
+            B.adjust(-fee);
+            if(Math.random() < 0.72){
+              return '电话打过去，那边说：知道了，你别管了。<br><br>两天后通知下来，只让整改，没罚款。请人吃了顿饭，花了 ' + money(fee) + '。';
+            }
+            var g = cash(0.01, 0.02, 300, 30000); B.adjust(-g);
+            return '人情薄，话没递到位，罚还是照罚。请客 ' + money(fee) + '，罚款 ' + money(g);
           }}
       ]},
 
@@ -5427,7 +5458,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       choices: [
         { label:'给它买根肠', run: function(){
             B.adjust(-30);
-            st.kind = (st.kind || 0) + 1; B.save();
+            st.kind = (st.kind || 0) + 1; bond('dog', '那条黄狗'); B.save();
             if(Math.random() < 0.5){
               var it = giveItem(1, false);
               return '它吃完没走，第二天叼了样东西放在门口：【' + it.name + '】。<br><br>支出 ' + money(30) + '，' + where(it);
@@ -5627,7 +5658,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
             return '他妈拎着孩子过来赔了钱，一路数落。孩子低着头，眼睛往你货架上看。<br><br>赔偿 +' + money(g);
           }},
         { label:'算了', run: function(){
-            st.kind = (st.kind || 0) + 1;
+            st.kind = (st.kind || 0) + 1; bond('kid', '小满');
             var s = B.S; s.free = (s.free || 0) + 1; B.save();
             return '你说算了，下回往空地打。第二天他抱着一摞纸箱站在门口，说是帮你收的。<br><br>今天的免费包裹 +1';
           }}
@@ -5683,6 +5714,110 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
             B.adjust(-200);
             return '你塞给他两百块，说车站往东走两个路口。他接过去，没抬头。<br><br>支出 ' + money(200);
           }}
+      ]},
+
+    /* ---------------- 老陈的事：认识他之后才会遇上 ---------------- */
+
+    { id:'chen-tea', tone:'good', w:8, title:'收摊以后的那壶茶',
+      cond: function(){ var c = B.state('chen'); return !!c.met; },
+      body: function(){ return '侧门锁上，人都走了。老陈说走，喝口茶。巷子口那家小铺还亮着灯，他给自己倒一杯，也给你倒一杯。'; },
+      choices: [
+        { label:'坐下，问他明天放什么货', run: function(){
+            var c = B.state('chen'); c.tip = (c.tip|0) + 1; B.save();
+            var lv = (c.lv||0); c.lv = Math.max(lv, 1); B.save();
+            return '他用指节敲了敲桌面：明天第三车，纸壳包的，行里没人看好。你要真想要，别等别人开口。' +
+                   '<br><br>你记下了。<br><span class="sub" style="font-size:11px">下一场有一车冷场的货，起拍价拿走</span>';
+          }},
+        { label:'喝完就走', ghost:true, run: function(){
+            return '茶有点涩，你喝了两口就放下了。他也没留你。';
+          }}
+      ]},
+
+    { id:'chen-loan', tone:'neutral', w:6, title:'老陈开不了口',
+      cond: function(){ var c = B.state('chen'); return !!c.met && B.S.money >= 2000; },
+      body: function(){ return '老陈在你门口站了半天，手里捏着烟没点。最后说：儿子那边要交一笔钱，我手头差三千，下月发了我还你。'; },
+      choices: [
+        { label:'借他三千', run: function(){
+            if(B.S.money < 3000) return '你翻了翻钱箱，这个数实在拿不出来。他摆摆手说算了。';
+            B.adjust(-3000);
+            var c = B.state('chen'); c.owe = B.day + 12; c.oweAmt = 3600; c.lv = Math.min(3, (c.lv||0) + 1); B.save();
+            return '你数了三千给他。他接过去，捏在手里没立刻揣起来。<br><br>支出 ' + money(3000) + ' · 他说下月还';
+          }},
+        { label:'借他一千', run: function(){
+            if(B.S.money < 1000) return '你掏了掏口袋，只够几百。他说不用了。';
+            B.adjust(-1000);
+            var c = B.state('chen'); c.owe = B.day + 14; c.oweAmt = 1200; B.save();
+            return '你把一千块推过去：先拿着。他看了你一眼，收下了。<br><br>支出 ' + money(1000);
+          }},
+        { label:'说手头也紧', ghost:true, run: function(){
+            return '你说这个月压了货，实在腾不出来。他点点头：我懂，我再想办法。走的时候烟还是没点。';
+          }}
+      ]},
+
+    { id:'chen-shop', tone:'good', w:6, title:'替他看半天柜台',
+      cond: function(){ var c = B.state('chen'); return !!c.met; },
+      body: function(){ return '老陈要去医院复查，行里没人替。他把钥匙给你：就半天，有人来问价，你就说等他回来。'; },
+      choices: [
+        { label:'答应', run: function(){
+            var c = B.state('chen'); c.lv = Math.min(3, (c.lv||0) + 1); B.save();
+            var it = giveItem(4, false);
+            return '半天来了四个人，两个问价，一个问厕所，还有一个只是进来避风。' +
+                   '他下午回来，从包里摸出一样东西塞给你：拿着，不值钱。<br><br>' +
+                   '获得【' + it.name + '】，' + where(it);
+          }},
+        { label:'推掉', ghost:true, run: function(){
+            return '你说自己也走不开。他把钥匙揣回去，说没事，改天再去。';
+          }}
+      ]},
+
+    /* ---------------- 转危为安：你帮过的人，这回帮了你 ---------------- */
+
+    { id:'rescue', tone:'good', w:10, title:'后窗上的划痕',
+      cond: function(s){
+        if(!st) state();
+        if(!s.museum.length) return false;
+        var k, ok = false;
+        for(k in st.bonds){ if((st.bonds[k].lv||0) >= 1 && (B.day - st.bonds[k].day) >= 4) ok = true; }
+        return ok;
+      },
+      body: function(){
+        var k = bondTop();
+        cur.who = k;
+        var how = {
+          cat:  '李姐半夜起来喂猫，看见后窗底下蹲着个人影。她抄起扫帚喊了一嗓子，那人翻墙跑了。',
+          zhang:'老张起夜，看见巷子里有手电光。他拎着晾衣杆站在后门口，那人跟他打了个照面，转身走了。',
+          kid:  '小满在楼下打球，看见有人从你家后墙翻出来，抱着球一路喊，半条街的灯都亮了。',
+          shen: '沈先生的车停在巷口，他没下车，只把远光灯打开，照着那个人，一直照到他自己走掉。',
+          dog:  '那条黄狗不知什么时候卧在后门。半夜有人来，它叫得整条巷子都醒了。'
+        }[k] || (st.bonds[k].n + '路过，看见后窗被人撬了，喊了一声。');
+        return '后半夜，有人摸到你博物馆的后窗。<br><br>' + how +
+               '<br><br>展柜一格没少。第二天早上你才看见窗框上的划痕。';
+      },
+      choices: [
+        { label:'包个红包送过去', run: function(){
+            var g = cash(0.008, 0.016, 200, 8000);
+            B.adjust(-g);
+            var b = st.bonds[cur.who]; if(b){ b.lv = Math.min(3, (b.lv||0) + 1); b.day = B.day; }
+            B.save();
+            return '你把钱塞过去，对方推了两下还是收了。<br><br>支出 ' + money(g) + ' · 这份情记到第二层';
+          }},
+        { label:'送点他正缺的东西', run: function(){
+            var gift = { cat:'两箱猫罐头', zhang:'两条烟', kid:'一副新球拍', shen:'一盒好茶', dog:'两根火腿肠' }[cur.who] || '一点心意';
+            var g = Math.max(40, Math.round(cash(0.003, 0.006, 60, 1200)));
+            B.adjust(-g);
+            var b = st.bonds[cur.who]; if(b){ b.lv = Math.min(3, (b.lv||0) + 1); b.day = B.day; }
+            B.save();
+            return '你买了' + gift + '，趁热送过去。对方愣了一下，笑出了声。<br><br>支出 ' + money(g) + ' · 这份情记到第二层';
+          }},
+        { label:'口头道谢', run: function(){
+            return '你说改天请你吃饭。对方摆摆手：邻里之间，说这个干什么。';
+          }},
+        { label:'装作不知道', ghost:true, run: function(){
+            var b = st.bonds[cur.who];
+            if(b){ b.lv = 0; b.day = B.day; }
+            st.cold = (st.cold|0) + 1; B.save();
+            return '你换了把锁，没提这件事。后来在巷子里碰见，对方点了下头就走过去了。';
+          }}
       ]}
   ];
 
@@ -5725,7 +5860,11 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     cur = { ev: ev, victim: null };
     var tn = toneOf(ev.tone), body;
     try{ body = ev.body() || ''; }catch(e){ body = ''; }
+    /* show() 为假的选择不出现：有些话，得先有那个交情才说得出口 */
     var btns = ev.choices.map(function(c, i){
+      var ok = true;
+      if(typeof c.show === 'function'){ try{ ok = !!c.show(); }catch(e){ ok = false; } }
+      if(!ok) return '';
       return '<button class="btn' + (c.ghost ? ' ghost' : '') + '" onclick="__fate.pick(' + i + ')">' + c.label + '</button>';
     }).join('');
     B.panel(
@@ -5823,6 +5962,26 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       var it2 = giveItem(3, false);
       B.toast('表弟走了，留下一件【' + it2.name + '】');
     }
+
+    /* 老陈借的钱，到日子会还 */
+    var c = B.state('chen');
+    if(c.owe && day >= c.owe){
+      var back = c.oweAmt || 3000;
+      c.owe = 0; c.oweAmt = 0; c.lv = Math.min(3, (c.lv||0) + 1);
+      B.adjust(back); changed = true;
+      B.toast('老陈把钱还了，' + money(back) + '，多的算利息');
+    }
+
+    /* 交情深了，隔一阵会有人往你门口放点东西 */
+    var k;
+    for(k in st.bonds){
+      var b = st.bonds[k];
+      if((b.lv||0) >= 2 && day - b.day >= 9 && Math.random() < 0.4){
+        b.day = day; changed = true;
+        var g = giveItem(2, false);
+        B.toast(b.n + ' 送来一样东西：【' + g.name + '】');
+      }
+    }
     if(changed) B.save();
   }
 
@@ -5842,9 +6001,171 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
 </script>
 <script>
 /* ============================================================
-   V4.27 整批盲拍 · 拍卖会现场
-   一场两件，拍卖师主持，逐件落槌，你不举牌别人就拍走。
-   落槌后可当场拆、可入盲盒仓、可整批转手。
+   V4.28 老陈 · 前史三段
+   净资产到 6000 认识他，到 20000 他把整批的门路讲给你听，
+   到 30000 由 lot 模块接着把他请上台（本模块不管）。
+   一次性剧情，按金额触发，不看天数。
+   剧情走了才算「认识」：认识之前，拍场上的主持人没有名字。
+   独立模块：整块删掉，只是又变回一个没来历的拍卖师。
+   ============================================================ */
+(function(){
+  var G = window.G, B = window.Bridge;
+  if(!G || !B) return;
+
+  var KEY = 'chen';
+  var st = null, cur = -1, busy = false;
+
+  function state(){
+    st = B.state(KEY);
+    if(typeof st.met  !== 'boolean') st.met  = false;
+    if(typeof st.lv   !== 'number')  st.lv   = 0;
+    if(typeof st.beat !== 'number')  st.beat = 0;
+    if(typeof st.metDay !== 'number') st.metDay = 0;
+    return st;
+  }
+
+  /* ---------------- 三段 ---------------- */
+  var BEATS = [
+    {
+      at: 6000,
+      kick: '后门的灯',
+      title: '躲雨的两个人',
+      body: '雨把你逼进拍卖行后门的过道。灯下堆着没上架的旧木箱，一个老师傅坐在小马扎上，' +
+            '拿布一圈一圈擦一只铜锁，擦完举起来对着灯看。<br><br>' +
+            '他抬眼：站这儿避雨？行。别踩着那箱，里头是瓷器。<br><br>' +
+            '后来你才知道他姓陈，名守拙，行里都叫他老陈，在这家拍卖行看了二十六年货。',
+      choices: [
+        { label:'问他这锁值多少', run: function(){
+            var s = state();
+            s.met = true; s.lv = Math.max(s.lv, 1); s.metDay = s.metDay || B.day;
+            return '他掂了掂：铜的，活儿粗，三十块。<br><br>' +
+                   '他把锁放下，指指后头那只木箱：那箱上写着万历，实际是民国的仿。' +
+                   '图录上的数，只能信六成，剩下四成在你眼睛里。<br><br>你记住了这句话。';
+          }},
+        { label:'帮他把箱子挪上架', run: function(){
+          var s = state();
+          s.met = true; s.lv = Math.max(s.lv, 1); s.metDay = s.metDay || B.day;
+          B.adjust(200);
+          return '箱子沉，你搭了把手，两个人才挪上第三层。他抹了把汗，从裤兜里摸出两张票子塞给你：工钱。<br><br>现金 +' + money(200);
+        }},
+        { label:'道声谢就走', ghost:true, run: function(){
+          var s = state();
+          s.met = true; s.metDay = s.metDay || B.day;
+          return '你点点头，等雨小了就走。走出去两步，听见他在后头说：下回别从这儿进，正门有台阶。';
+        }}
+      ]
+    },
+    {
+      at: 20000,
+      kick: '散场以后',
+      title: '老陈把你叫到一边',
+      body: '人走光了，椅子还歪着。老陈把木槌搁在台上，招手让你过去。<br><br>' +
+            '下个月起，行里要放整批的货，一车一车地放，不单卖。拍中自己拉走，拆不拆你说了算。<br><br>' +
+            '他顿了顿：你要真想干这个，别急着举牌。先看场子冷不冷。',
+      choices: [
+        { label:'场子怎么个冷法', run: function(){
+            var s = state();
+            s.lv = Math.max(s.lv, 2); B.save();
+            return '冷场的时候，没人跟你抢，你出个底价就是你的；热场的时候，后头那几个人能一路把你顶到没脾气。<br><br>' +
+                   '他说：往后开拍之前，我跟你透一句。';
+          }},
+        { label:'整批的货怎么个卖法', run: function(){
+            var s = state();
+            s.lv = Math.max(s.lv, 2); B.save();
+            return '一手交钱，一手交货。图录给你看，封条不许动。<br><br>' +
+                   '他伸出三根手指：本钱到三万，才有资格坐下。门槛不是我定的，是行里定的。';
+          }},
+        { label:'我还没那个本钱', run: function(){
+            var s = state();
+            s.lv = Math.max(s.lv, 1); B.save();
+            return '他说：那就先看。看一年，比拍十场学得多。<br><br>他把木槌揣进怀里，先走了。';
+          }}
+      ]
+    }
+  ];
+
+  function show(i){
+    var b = BEATS[i]; if(!b) return;
+    cur = i;
+    var btns = b.choices.map(function(c, k){
+      return '<button class="btn' + (c.ghost ? ' ghost' : '') + '" onclick="__chen.pick(' + k + ')">' + c.label + '</button>';
+    }).join('');
+    try{
+      window.flash('旧人', '<div class="card notice" style="text-align:left">' +
+        '<div style="font-size:10.5px;letter-spacing:2px;color:#8a6a3a;margin-bottom:7px">' + b.kick + '</div>' +
+        '<h3 style="margin:0 0 9px">' + b.title + '</h3>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 14px">' + b.body + '</p>' + btns +
+        '</div>', { noClose:true });
+    }catch(e){ console.error('[chen]', e); }
+  }
+
+  function pick(k){
+    if(busy || cur < 0) return;
+    var b = BEATS[cur]; if(!b) return;
+    var c = b.choices[k]; if(!c) return;
+    busy = true;
+    var out = '';
+    try{ out = c.run() || ''; }catch(e){ out = '你把这件事记下了。'; console.error('[chen:run]', e); }
+    var s = state();
+    s.beat = Math.max(s.beat, cur + 1);
+    s.met = true;
+    B.save();
+    B.refresh();
+    try{
+      window.flash('旧人', '<div class="card notice" style="text-align:left">' +
+        '<div style="font-size:10.5px;letter-spacing:2px;color:#8a6a3a;margin-bottom:7px">' + b.title + '</div>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 14px">' + out + '</p>' +
+        '<button class="btn" onclick="__chen.done()">记住了</button>' +
+        '</div>', { noClose:true });
+    }catch(e){}
+    busy = false;
+  }
+
+  /* 等前面的弹窗说完 */
+  function whenClear(fn, tries){
+    tries = tries || 0;
+    var m = document.getElementById('mask');
+    if(m && !m.classList.contains('hide')){
+      if(tries > 40) return;
+      setTimeout(function(){ whenClear(fn, tries + 1); }, 600);
+      return;
+    }
+    fn();
+  }
+
+  function maybe(day){
+    var s = state();
+    if(busy || cur >= 0 || !B.ready) return;
+    if(B.S.auction) return;
+    if(s.beat >= BEATS.length) return;
+    var b = BEATS[s.beat];
+    if(B.netWorth() < b.at) return;
+    whenClear(function(){ if(!busy && cur < 0) show(s.beat); });
+  }
+
+  window.__chen = {
+    pick: pick,
+    done: function(){ cur = -1; try{ closeMask(); }catch(e){} },
+    met: function(){ return !!state().met; },
+    lv: function(){ return state().met ? state().lv : 0; },
+    force: function(i){ state(); show(i | 0); },
+    reset: function(){ var s = state(); s.beat = 0; s.met = false; s.lv = 0; B.save(); },
+    beats: function(){ return BEATS.map(function(b){ return b.at; }); }
+  };
+
+  G.reg('chen', {
+    tick: function(day){ state(); maybe(day); },
+    render: function(){}
+  });
+
+  console.log('[mod] 老陈就位 · 门槛 ' + BEATS.map(function(b){ return b.at; }).join(' / '));
+})();
+</script>
+<script>
+/* ============================================================
+   V4.28 拍场 · 整批盲拍
+   一场三件，逐件上拍。主持人老陈报幕，冷场会流拍。
+   拍中三选：当场拆 / 拉回盲盒仓 / 整批转手。
    拆出来的真品逐件问去处：卖、存库房、捐博物馆。
    独立模块：包装 renderAuction，旧函数体 0 行改动。
    ============================================================ */
@@ -5856,34 +6177,44 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
 
   /* ================= 配置 ================= */
   var C = {
-    packRate:  1.36,
-    startRate: 0.6,
-    faceLow:   0.76, faceHigh: 1.06,
-    resell:    0.7,
-    reserve:   [0.68, 0.78, 0.88, 0.97, 1.08],
+    packRate:  1.36,          /* 整批货的加价倍率，用来反推单件成本 */
+    startRate: 0.60,          /* 起拍 = 图录 × 0.6 */
+    resell:    0.70,          /* 整批转手按图录的七折 */
+    reserve:   [0.66, 0.78, 0.90, 1.00, 1.10],   /* 四个对手的心理价 / 图录 */
+    heatLow:   0.50,          /* 冷场时的场子热度 */
+    heatHigh:  1.10,
+    coldRate:  0.18,          /* 一车货里有多少比例是冷场 */
     capBase:   4, capStep: 2, capCost: 6000, capGrow: 1.8,
     unlockNW:  30000,
-    perFair:   2
+    perFair:   3,             /* 一场放几件 */
+    openProb:  0.62,          /* 有人抢在你前面开口的概率 */
+    beatMs:    2800           /* 老陈数一次的间隔 */
   };
   window.LOT_CFG = C;
 
-  var HOST = '老陈';
+  var HOST  = '陈守拙';
   var AIS = [
-    { n:'老周',     up:['这价还能看。','我加。','再抬一手。'] },
-    { n:'阿珍',     up:['我也来。','跟上。','这个数还行。'] },
-    { n:'戴眼镜的', up:['我再加一点。','不算贵。','我要。'] },
-    { n:'拎布包的', up:['加。','试试。','还没到我的线。'] },
-    { n:'后排那位', up:['举牌。','给我留着。','我再出。'] }
+    { n:'老周',     no:'07', up:['这价还能看。','我加。','再抬一手。'] },
+    { n:'阿珍',     no:'12', up:['我也来。','跟上。','这个数还行。'] },
+    { n:'戴眼镜的', no:'23', up:['我再加一点。','不算贵。','我要。'] },
+    { n:'拎布包的', no:'31', up:['加。','试试。','还没到我的线。'] },
+    { n:'后排那位', no:'48', up:['举牌。','给我留着。','我再出。'] }
   ];
   var HINTS = ['杂物','旧纸','疑似瓷','木器','铁件','布匹'];
   var SRC   = ['老城区清出来的','城东一户腾房的','拆迁那边收的','巷子深处一户人家端出来的','隔壁县收上来的'];
   var TAIL  = ['封条没动过','没开过箱','原封的，上头还带着灰','箱子都没翻过'];
   var CHASE = ['这个数，还有没有？','再加一口就是你的。','没人跟了？','后面那位，看一眼。'];
+  var CD    = ['一次。','两次。'];
+  var CALL  = ['下一件。看号，不拆封。','这一车只走一遍，看好了。','号牌拿稳，起价不高。','箱子没动过，出价自己担。'];
 
   function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
   function ri(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
   function uid(){ return 'L' + Date.now().toString(36) + Math.floor(Math.random()*46656).toString(36); }
   function m(n){ return money(n); }
+  function shuffle(a){
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
+  }
 
   /* ================= 状态 ================= */
   var st = null;
@@ -5894,7 +6225,9 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     if(!Array.isArray(st.batches)) st.batches = [];
     if(st.unlocked !== true) st.unlocked = false;
     if(typeof st.won !== 'number') st.won = 0;
+    if(typeof st.pass !== 'number') st.pass = 0;
     if(typeof st.idx !== 'number') st.idx = 0;
+    if(!Array.isArray(st.res)) st.res = [];
     if(st.phase !== 'sold' && st.phase !== 'end') st.phase = 'ready';
     if(st.deal === undefined) st.deal = null;
     return st;
@@ -5902,32 +6235,72 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   function save(){ try{ B.save(); }catch(e){} }
   function ti(){ var n = B.netWorth(); return n < 150000 ? 0 : (n < 600000 ? 1 : 2); }
 
+  /* 老陈的交情：0 没认识 / 1 认得 / 2 肯跟你透话 */
+  function chenLv(){
+    var c = B.state('chen');
+    return c.met ? (c.lv || 0) : 0;
+  }
+
+  /* ================= 定时器（不落存档） ================= */
+  var T = [];
+  function clearT(){ for(var i=0;i<T.length;i++) clearTimeout(T[i]); T = []; }
+  function after(fn, ms){ T.push(setTimeout(fn, ms)); }
+
   /* ================= 批次 ================= */
-  function rollBatch(){
-    var t = ti(), cc = [[3,4],[4,5],[5,7]][t], n = ri(cc[0], cc[1]);
-    var nw = Math.max(8000, B.netWorth());
-    var face = Math.round(nw * (0.22 + Math.random()*0.08) * (C.faceLow + Math.random()*(C.faceHigh-C.faceLow)) / 10) * 10;
-    face = Math.max(1200, face);
-    var unit = Math.max(60, Math.round(face / (n * C.packRate)));
-    var start = Math.round(face * C.startRate / 10) * 10;
-    var pool = HINTS.slice(), hint = [], left = n, q, j, tmp;
-    for(q=pool.length-1;q>0;q--){ j = Math.floor(Math.random()*(q+1)); tmp = pool[q]; pool[q] = pool[j]; pool[j] = tmp; }
+  function hintOf(n){
+    var pool = shuffle(HINTS.slice()), hint = [], left = n, k;
     while(left > 0 && pool.length){
-      var k = Math.min(left, ri(1,3));
+      k = Math.min(left, ri(1,3));
       hint.push(pool.pop() + ' ' + k);
       left -= k;
     }
     if(left > 0) hint.push('杂物 ' + left);
-    return { id:uid(), n:n, tot:n, unit:unit, face:face, start:start,
-             map:B.S.map, hint:hint.join(' · '), at:B.day };
+    return hint.join(' · ');
+  }
+
+  function rollBatch(){
+    var t = ti(), cc = [[3,4],[4,5],[5,7]][t], n = ri(cc[0], cc[1]);
+    var nw = Math.max(8000, B.netWorth());
+    var face = Math.round(nw * (0.20 + Math.random()*0.07) * (0.88 + Math.random()*0.26) / 10) * 10;
+    face = Math.max(1200, face);
+    var unit  = Math.max(60, Math.round(face / (n * C.packRate)));
+    var start = Math.round(face * C.startRate / 10) * 10;
+    /* 场子热度：冷场没人愿意举牌，热场一路顶上去 */
+    var heat = (Math.random() < C.coldRate)
+      ? (C.heatLow + Math.random()*0.12)
+      : (0.74 + Math.random()*(C.heatHigh - 0.74));
+
+    var b = { id:uid(), n:n, tot:n, unit:unit, face:face, start:start, heat:heat,
+              map:B.S.map, at:B.day, loot:[], tv:0, gem:false,
+              hint:hintOf(n), src:pick(SRC), tail:pick(TAIL) };
+
+    /* 货在落槌前就定死了：拆一件和全拆，出来的东西一样 */
+    var i, L, v, mx = 0;
+    for(i=0;i<n;i++){
+      L = genBoxLoot(unit, b.map);
+      b.loot.push(L);
+      v = valueOf(L, b);
+      b.tv += v;
+      if(v > mx) mx = v;
+    }
+    b.gem = (mx >= (b.tv / Math.max(1,n)) * 2.2) && (mx >= face * 0.35);
+    return b;
   }
 
   function todayLots(){
     var s = state(), day = B.day, mp = B.S.map;
     if(s.day !== day || s.map !== mp || !Array.isArray(s.today) || !s.today.length){
-      s.today = [];
+      s.today = []; s.res = [];
       for(var i=0;i<C.perFair;i++) s.today.push(rollBatch());
+      /* 老陈在茶馆里透的那一车：压成冷场，起拍价就能拿走 */
+      var ck = B.state('chen');
+      if(ck.tip && s.today.length){
+        ck.tip = 0;
+        s.today[0].heat = 0.52; s.today[0].told = true;
+        try{ B.save(); }catch(e){}
+      }
       s.day = day; s.map = mp; s.idx = 0; s.phase = 'ready'; s.a = null;
+      clearT();
       save();
     }
     return s.today;
@@ -5940,55 +6313,90 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     return list[s.idx];
   }
 
-  /* ================= 拍卖 ================= */
-  function begin(){
-    var s = state();
-    if(s.a) return;
-    var b = curLot(); if(!b) return;
-    var pool = AIS.slice(), i, j, t;
-    for(i=pool.length-1;i>0;i--){ j = Math.floor(Math.random()*(i+1)); t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-    var ais = [];
-    for(i=0;i<4;i++){
-      ais.push({ n:pool[i].n, lines:pool[i].up, out:false,
-                 reserve: Math.round(b.face * C.reserve[i] * (0.92 + Math.random()*0.16)) });
-    }
-    s.a = { b:b, price:b.start, base:b.start, aiPrice:0, anyBid:false,
-            leader:-2, ais:ais, busy:false, done:false, won:false, winner:'', lastIdx:-1,
-            log:[], pass:false, playerIn:true,
-            host: pick(SRC) + '一车，' + b.hint + '，' + b.tot + ' 件，' + pick(TAIL) + '。' };
-    save(); paint();
+  /* ================= 出价 ================= */
+  function stepOf(a, p){
+    p = (typeof p === 'number') ? p : a.price;
+    return Math.max(20, Math.round(p * 0.06 / 10) * 10);
   }
-
-  function stepOf(a){ return Math.max(20, Math.round(a.price * 0.06 / 10) * 10); }
-
-  function playerBid(){
-    var a = st.a;
-    if(!a || a.busy || a.done || !a.playerIn) return;
-    var nx = a.price + stepOf(a);
-    if(B.S.money < nx){ B.toast('手里的钱不够再加一口'); return; }
-    a.busy = true; a.pass = false;
-    a.price = nx; a.leader = -1; a.anyBid = true;
-    a.log.unshift('你举牌 · ' + m(nx));
-    save(); paint();
-    setTimeout(function(){ aiRespond(a); }, 700);
-  }
-
-  function playerPass(){
-    var a = st.a;
-    if(!a || a.busy || a.done || !a.playerIn) return;
-    a.playerIn = false; a.pass = true; a.busy = true;
-    a.log.unshift(a.leader === -1 ? '你放下牌子，价还挂着' : '你放下牌子');
-    save(); paint();
-    setTimeout(function(){ aiWar(a); }, 620);
-  }
-
   function aliveCount(a){
     var n = 0, i;
     for(i=0;i<a.ais.length;i++) if(!a.ais[i].out) n++;
     return n;
   }
+  function tagOf(ai){ return ai.no + '号 ' + ai.n; }
 
-  /* 叫价的人：优先换人，其次偏向心理价高的那个 */
+  function begin(){
+    var s = state();
+    if(s.a) return;
+    var b = curLot(); if(!b) return;
+
+    var pool = shuffle(AIS.slice()), ais = [], i;
+    for(i=0;i<4;i++){
+      ais.push({ n:pool[i].n, no:pool[i].no, lines:pool[i].up, out:false,
+                 reserve: Math.round(b.face * C.reserve[i] * b.heat * (0.94 + Math.random()*0.12)) });
+    }
+    var best = 0;
+    for(i=0;i<ais.length;i++) if(ais[i].reserve > best) best = ais[i].reserve;
+
+    clearT();
+    s.a = {
+      b:b, price:b.start, base:b.start, aiPrice:0, anyBid:false,
+      leader:-2, ais:ais, busy:false, done:false, won:false, winner:'',
+      lastIdx:-1, log:[], pass:false, playerIn:true, passed:false,
+      cd:0, chase:'', hammer:'',
+      host: pick(CALL),
+      willOpen: (best >= b.start + stepOf({price:b.start})) && (Math.random() < C.openProb),
+      openAt: 1400 + Math.floor(Math.random()*2600)
+    };
+    save(); paint(); arm(s.a, 2200);
+    if(s.a.willOpen) after(function(){ openByAI(s.a); }, s.a.openAt);
+  }
+
+  /* 对手先开口：把底价顶上去，逼你表态 */
+  function openByAI(a){
+    if(!a || a.done || a.anyBid || st.a !== a) return;
+    var cands = [], i;
+    for(i=0;i<a.ais.length;i++) if(!a.ais[i].out && a.ais[i].reserve >= a.base) cands.push(i);
+    if(!cands.length) return;
+    var idx = whoBids(a, cands);
+    a.price = a.base; a.leader = idx; a.aiPrice = a.base;
+    a.anyBid = true; a.lastIdx = idx; a.cd = 0; a.busy = false;
+    a.log.unshift(tagOf(a.ais[idx]) + ' 举牌 · ' + m(a.base));
+    a.chase = '有人应了。还有没有？';
+    save(); paint();
+    arm(a, 2600);
+  }
+
+  /* 老陈数数：没人应就流拍，有人应就落槌。
+     每次重新起拍都换一个号，旧的那条链自己作废，不会两条一起数。 */
+  function arm(a, delay){
+    var my = a.arm = (a.arm || 0) + 1;
+    after(function(){
+      if(!a || a.done || st.a !== a || a.arm !== my) return;
+      a.cd = 0;
+      a.host = a.anyBid
+        ? ('这个数，还有没有人加？')
+        : ('起拍 ' + m(a.base) + '，有没有人应？');
+      paint();
+      beat(a, my);
+    }, delay || C.beatMs);
+  }
+
+  function beat(a, my){
+    after(function(){
+      if(!a || a.done || st.a !== a || a.arm !== my) return;
+      if(a.busy){ beat(a, my); return; }        /* 对手正在叫价，先等 */
+      a.cd++;
+      if(a.cd <= CD.length){
+        a.host = CD[a.cd - 1];
+        save(); paint();
+        beat(a, my);
+        return;
+      }
+      finish();                                 /* 三声过，落槌或流拍 */
+    }, C.beatMs);
+  }
+
   function whoBids(a, list){
     var pool = [], i;
     for(i=0;i<list.length;i++) if(list[i] !== a.lastIdx) pool.push(list[i]);
@@ -5996,6 +6404,33 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     if(pool.length === 1) return pool[0];
     var sorted = pool.slice().sort(function(x,y){ return a.ais[y].reserve - a.ais[x].reserve; });
     return Math.random() < 0.62 ? sorted[0] : pool[Math.floor(Math.random()*pool.length)];
+  }
+
+  function playerBid(){
+    var a = st.a;
+    if(!a || a.busy || a.done || !a.playerIn) return;
+    var nx = a.price + stepOf(a);
+    if(B.S.money < nx){ B.toast('手里的钱不够再加一口'); return; }
+    a.busy = true; a.pass = false; a.cd = 0;
+    a.price = nx; a.leader = -1; a.anyBid = true;
+    a.log.unshift('你举牌 · ' + m(nx));
+    a.chase = '';
+    save(); paint();
+    setTimeout(function(){ aiRespond(a); }, 700);
+  }
+
+  function playerPass(){
+    var a = st.a;
+    if(!a || a.busy || a.done || !a.playerIn) return;
+    a.playerIn = false; a.pass = true; a.busy = true; a.cd = 0;
+    if(a.leader === -1){                       /* 举过的牌收回，这一口作废 */
+      a.leader = -2;
+      a.log.unshift('你放下牌子，这一口不算数');
+    } else {
+      a.log.unshift('你放下牌子');
+    }
+    save(); paint();
+    setTimeout(function(){ aiWar(a); }, 620);
   }
 
   /* 玩家出价后，让一个人接一口；偶尔两个人连着抢 */
@@ -6008,20 +6443,20 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
         if(a.ais[i].out) continue;
         if(a.ais[i].reserve >= a.price + stepOf(a)) cands.push(i);
       }
-      if(!cands.length){ finish(); return; }
+      if(!cands.length){ a.busy = false; save(); paint(); arm(a, 2400); return; }
 
       var idx = whoBids(a, cands);
       var nx = a.price + stepOf(a);
       a.price = nx; a.leader = idx; a.aiPrice = nx; a.anyBid = true; a.lastIdx = idx;
-      a.log.unshift(a.ais[idx].n + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx));
+      a.log.unshift(tagOf(a.ais[idx]) + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx));
       a.chase = pick(CHASE);
       save(); paint();
 
-      /* 三成概率另一个人也来抢一口，制造一次小高潮 */
       if(Math.random() < 0.3){
         setTimeout(step, 720);
       } else {
         a.busy = false; a.chase = ''; save(); paint();
+        arm(a, 2600);
       }
     }
     setTimeout(step, 560);
@@ -6034,49 +6469,62 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     for(i=0;i<a.ais.length;i++){
       if(!a.ais[i].out && a.ais[i].reserve >= a.price + stepOf(a)) cands.push(i);
     }
-    if(!cands.length){ finish(); return; }
+    if(!cands.length){ a.busy = false; finish(); return; }
 
-    /* 只剩一个人要，就直接按他的上限收，别自言自语半天 */
     if(cands.length === 1){
       var only = cands[0];
       var px = a.anyBid ? Math.min(a.ais[only].reserve, a.price + stepOf(a)) : a.base;
       a.price = px; a.leader = only; a.aiPrice = px; a.anyBid = true;
-      a.log.unshift(a.ais[only].n + ' · ' + pick(a.ais[only].lines) + ' ' + m(px));
+      a.log.unshift(tagOf(a.ais[only]) + ' · ' + pick(a.ais[only].lines) + ' ' + m(px));
       a.chase = '';
+      a.busy = false;
       save(); paint();
-      setTimeout(function(){ finish(); }, 820);
+      setTimeout(function(){ finish(); }, 900);
       return;
     }
 
     var idx = whoBids(a, cands);
     var nx2 = a.anyBid ? a.price + stepOf(a) : a.base;
     a.price = nx2; a.leader = idx; a.aiPrice = nx2; a.anyBid = true; a.lastIdx = idx;
-    a.log.unshift(a.ais[idx].n + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx2));
+    a.log.unshift(tagOf(a.ais[idx]) + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx2));
 
-    /* 一次只劝退一个，别一口气全走光 */
     for(i=0;i<a.ais.length;i++){
       if(i !== idx && !a.ais[i].out && a.ais[i].reserve < nx2){
         a.ais[i].out = true;
-        a.log.unshift(a.ais[i].n + ' 摇头，退出');
+        a.log.unshift(a.ais[i].no + '号 摇头，退出');
         break;
       }
     }
     a.chase = pick(CHASE);
     save(); paint();
-    setTimeout(function(){ aiWar(a); }, 780 + Math.random()*480);
+    setTimeout(function(){ aiWar(a); }, 820 + Math.random()*520);
   }
 
   function finish(){
     var a = st.a; if(!a || a.done) return;
+    clearT();
     var i;
     for(i=0;i<a.ais.length;i++){
       if(!a.ais[i].out && a.ais[i].reserve < a.price) a.ais[i].out = true;
     }
-    a.done = true; a.busy = false; a.chase = '';
-    a.won = (a.leader === -1);
-    a.winner = a.won ? '你' : (a.leader >= 0 ? a.ais[a.leader].n : '没人应价');
-    a.hammer = a.won ? '落槌，归你。' : (a.leader >= 0 ? '落槌，' + a.winner + ' 拿走。' : '没人应价，这批撤了。');
+    a.done = true; a.busy = false; a.chase = ''; a.cd = 0;
+
+    if(a.leader === -2){
+      a.passed = true; a.won = false; a.winner = '流拍';
+      a.hammer = '没人应价，这一车撤了。';
+      st.pass = (st.pass||0) + 1;
+      a.host = '没人应，撤。下一件。';
+    } else if(a.leader === -1){
+      a.won = true; a.winner = '你';
+      a.hammer = '落槌，归你。';
+      a.host = '落槌，' + m(a.price) + '，归你。';
+    } else {
+      a.won = false; a.winner = a.ais[a.leader].n;
+      a.hammer = '落槌，' + a.ais[a.leader].no + '号 ' + a.winner + ' 拿走。';
+      a.host = '落槌，' + m(a.price) + '。';
+    }
     st.phase = 'sold';
+    st.res[st.idx] = a.passed ? 'pass' : 'sold';
     save();
     try{ sfx && sfx('coin'); }catch(e){}
     paint();
@@ -6086,8 +6534,10 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   function take(kind){
     var s = state(), a = s.a;
     if(!a || !a.done || !a.won) return;
-    if(B.S.money < a.price){ B.toast('钱不够，这批算你放手了'); s.a = null; s.idx++; s.phase='ready'; save(); paint(); return; }
-
+    if(B.S.money < a.price){
+      B.toast('钱不够，这批算你放手了');
+      s.a = null; s.idx++; s.phase = 'ready'; save(); paint(); return;
+    }
     if(kind === 'store' && s.batches.length >= s.cap){ B.toast('盲盒仓满了，先腾一批'); return; }
 
     B.adjust(-a.price);
@@ -6112,7 +6562,6 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       return;
     }
 
-    /* 当场拆 */
     s.a = null; s.idx++; s.phase = 'ready';
     s.won++;
     save();
@@ -6122,6 +6571,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
 
   function nextLot(){
     var s = state();
+    clearT();
     s.a = null;
     s.idx = (s.idx || 0) + 1;
     s.phase = 'ready';
@@ -6130,8 +6580,10 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   }
 
   /* ================= 拆箱 ================= */
-  function toItem(L, b){
+  /* 把一条战利品换算成结果；silent=true 时不进旧物集，只用来估真值 */
+  function toItem(L, b, silent){
     var mapName = (MAPS[b.map] || {}).name || '';
+    if(!L) return { kind:'empty', cash:0, line:'空箱' };
     if(L.type === 'empty') return { kind:'empty', cash:0, line:'空箱，只有几层气泡膜' };
     if(L.type === 'junk'){
       var g = Math.round(L.base * sellMultJunk());
@@ -6160,14 +6612,20 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       base2 = L.base;
       art = itemArt(L);
     }
-    try{ dexDiscover(name2); }catch(e){}
+    if(!silent){ try{ dexDiscover(name2); }catch(e){} }
     return { kind:'good', name:name2, base:base2, art:art, map:mapName, act:'', got:0 };
   }
 
+  function valueOf(L, b){
+    var r = toItem(L, b, true);
+    return r.kind === 'good' ? (r.base || 0) : (r.cash || 0);
+  }
+
   function rollInto(b, n){
-    var s = state(), goods = [], cash = 0, junk = [], i;
+    var s = state(), goods = [], cash = 0, junk = [], i, L, r;
     for(i=0;i<n && b.n>0;i++){
-      var r = toItem(genBoxLoot(b.unit, b.map), b);
+      L = (b.loot && b.loot.length) ? b.loot.shift() : genBoxLoot(b.unit, b.map);
+      r = toItem(L, b);
       b.n--;
       if(r.kind === 'good') goods.push(r);
       else { cash += r.cash || 0; if(r.line) junk.push(r.line); }
@@ -6181,7 +6639,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
   }
 
   function openWhole(b){
-    var r = rollInto(b, b.n);
+    rollInto(b, b.n);
     save();
     dealPanel();
   }
@@ -6342,23 +6800,111 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     var css = document.createElement('style');
     css.id = 'lot-css';
     css.textContent =
+      /* 场子的底色与铜线 */
+      '.hall{--br:#b3893f;--br2:#d8b878;--ink:#efe7d7;--ink2:#a0937c;--ink3:#776d5c;' +
+        'color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.2px}' +
+      '.hall .lotmode{display:flex;gap:0;margin:0 0 14px;border:1px solid rgba(179,137,63,.34)}' +
+      '.hall .lotmode button{flex:1;padding:10px 0;border:0;background:transparent;color:var(--ink2);' +
+        'font-size:12.5px;font-family:inherit;letter-spacing:2px;cursor:pointer}' +
+      '.hall .lotmode button+button{border-left:1px solid rgba(179,137,63,.22)}' +
+      '.hall .lotmode button.on{background:rgba(179,137,63,.14);color:#f2e8d4}' +
+
+      /* 场次条 */
+      '.hh{display:flex;align-items:baseline;gap:7px;padding:0 0 9px;margin:0 0 13px;' +
+        'border-bottom:1px solid rgba(179,137,63,.34);font-size:10.5px;color:var(--ink2);letter-spacing:1.6px}' +
+      '.hh b{color:var(--br2);font-weight:600;font-size:11.5px;letter-spacing:2.2px}' +
+      '.hh .r{margin-left:auto;font-size:10px;color:var(--ink3);letter-spacing:1px}' +
+
+      /* 拍品板 */
+      '.plate{position:relative;padding:14px 15px 12px;margin:0 0 13px;' +
+        'background:linear-gradient(168deg,#251f18 0%,#1b1712 58%,#16130f 100%);' +
+        'border:1px solid rgba(179,137,63,.42);box-shadow:inset 0 0 30px rgba(0,0,0,.45)}' +
+      '.plate:before,.plate:after{content:"";position:absolute;width:10px;height:10px;border:1px solid var(--br);opacity:.85}' +
+      '.plate:before{left:4px;top:4px;border-right:0;border-bottom:0}' +
+      '.plate:after{right:4px;bottom:4px;border-left:0;border-top:0}' +
+      '.pl-top{display:flex;align-items:flex-start;gap:12px}' +
+      '.pl-no{font:600 25px/1 "Songti SC","STSong","Noto Serif SC",serif;color:var(--br2);letter-spacing:1px}' +
+      '.pl-no small{display:block;font-size:8.5px;letter-spacing:2.4px;color:var(--ink3);margin-top:5px;font-weight:400}' +
+      '.pl-meta{margin-left:auto;text-align:right;font-size:10.5px;color:var(--ink2);line-height:1.75;letter-spacing:.6px}' +
+      '.pl-name{margin:11px 0 3px;font:600 15.5px/1.5 "Songti SC","STSong",serif;letter-spacing:1.2px;color:#f4ecdb}' +
+      '.pl-sub{font-size:11.5px;color:var(--ink2);line-height:1.75}' +
+      '.pl-grid{display:flex;margin:12px 0 0;border-top:1px solid rgba(179,137,63,.22)}' +
+      '.pl-cell{flex:1;padding:9px 0 0}' +
+      '.pl-cell span{display:block;font-size:8.5px;letter-spacing:1.6px;color:var(--ink3);margin-bottom:3px}' +
+      '.pl-cell b{font-size:14px;font-weight:600;color:var(--ink);letter-spacing:.4px}' +
+      '.pl-cell.mid{text-align:center;border-left:1px solid rgba(179,137,63,.14);border-right:1px solid rgba(179,137,63,.14)}' +
+      '.pl-cell.r{text-align:right}' +
+
+      /* 主持人的口播 */
+      '.host{display:flex;gap:10px;align-items:stretch;margin:0 0 12px}' +
+      '.host .bar{width:2px;flex:0 0 2px;background:linear-gradient(180deg,var(--br2),rgba(179,137,63,.12))}' +
+      '.host .who{font-size:9.5px;letter-spacing:2.2px;color:var(--ink3);margin:0 0 3px}' +
+      '.host .who b{color:var(--br2);font-size:11px;letter-spacing:1.4px;margin-left:5px}' +
+      '.host q{display:block;font:400 13.5px/1.9 "Songti SC","STSong",serif;color:#e9e0cc;quotes:none}' +
+      '.host .anon{color:var(--ink3);font-size:11px}' +
+
+      /* 私语：老陈透的话，只对交了情分的人说 */
+      '.whisper{margin:10px 0 0;padding:9px 11px;border-left:1px solid rgba(179,137,63,.5);' +
+        'background:rgba(179,137,63,.07);font-size:11.5px;line-height:1.85;color:#cfc0a2}' +
+      '.whisper b{color:var(--br2);font-weight:600;letter-spacing:1px}' +
+
+      /* 价格 */
+      '.bidbox{text-align:center;padding:16px 0 12px;margin:0 0 4px;' +
+        'background:radial-gradient(88% 130% at 50% 0%,rgba(179,137,63,.13),transparent 72%)}' +
+      '.bidprice{font:600 35px/1 "Songti SC","STSong",serif;color:#f6ecd6;letter-spacing:1px}' +
+      '.bidprice small{display:block;font:400 10px/1.7 -apple-system,"PingFang SC",sans-serif;' +
+        'letter-spacing:1.6px;color:var(--ink3);margin-top:8px}' +
+      '.bidprice.up{animation:bidup .45s ease-out}' +
+      '@keyframes bidup{0%{color:#fff6df;transform:translateY(2px)}100%{color:#f6ecd6;transform:none}}' +
+
+      /* 叫价记录 */
+      '.tx{margin:12px 0 0;border-top:1px solid rgba(179,137,63,.22);padding-top:9px}' +
+      '.tx div{position:relative;padding-left:10px;font-size:11.5px;line-height:1.95;color:var(--ink2)}' +
+      '.tx div:before{content:"";position:absolute;left:0;top:.9em;width:4px;height:1px;background:rgba(179,137,63,.7)}' +
+      '.tx .you{color:#f4ead6}' +
+      '.tx .you:before{background:var(--br2)}' +
+      '.tx .out{color:#6d6353}' +
+
+      /* 号牌 */
+      '.pad{display:inline-block;padding:0 4px;margin-right:5px;border:1px solid rgba(179,137,63,.45);' +
+        'font-size:9px;letter-spacing:.8px;color:var(--br2);line-height:1.6;vertical-align:1px}' +
+
+      /* 举牌按钮 */
+      '.pbtn{position:relative;display:flex;justify-content:space-between;align-items:center;width:100%;' +
+        'margin-top:10px;padding:14px 16px;border:1px solid rgba(179,137,63,.55);' +
+        'background:linear-gradient(180deg,#3b3023,#251e16);color:#f2e8d4;' +
+        'font:600 13px/1 "Songti SC","STSong",serif;letter-spacing:2.4px;cursor:pointer;transition:.12s}' +
+      '.pbtn:after{content:"";position:absolute;inset:3px;border:1px solid rgba(179,137,63,.16);pointer-events:none}' +
+      '.pbtn em{font-style:normal;font-size:16px;letter-spacing:.6px;color:var(--br2)}' +
+      '.pbtn:active{transform:translateY(1px)}' +
+      '.pbtn[disabled]{opacity:.4}' +
+      '.pbtn.flat{background:transparent;border-color:rgba(179,137,63,.28);color:var(--ink2);font-weight:400;justify-content:center}' +
+
+      /* 印章 */
+      '.stamp{display:inline-block;padding:7px 16px;border:2px solid #b8563f;color:#cc6d55;' +
+        'font:700 19px/1 "Songti SC","STSong",serif;letter-spacing:9px;text-indent:9px;' +
+        'transform:rotate(-5deg);box-shadow:inset 0 0 0 1px rgba(184,86,63,.3);margin:2px 0 12px}' +
+      '.stamp.ok{border-color:#a8894f;color:#c9a465;box-shadow:inset 0 0 0 1px rgba(168,137,79,.3)}' +
+
+      /* 三选 */
+      '.pick3{border:1px solid rgba(179,137,63,.3);padding:11px 12px;margin:0 0 9px;cursor:pointer}' +
+      '.pick3:active{background:rgba(179,137,63,.08)}' +
+      '.pick3 .t{font:600 13.5px/1.5 "Songti SC","STSong",serif;color:#f0e6d2;letter-spacing:1px}' +
+      '.pick3 .d{font-size:11px;color:var(--ink2);line-height:1.7;margin-top:3px}' +
+
+      /* 仓库（沿用旧卡片，但换成铜线） */
       '.lotmode{display:flex;gap:8px;margin:0 0 12px}' +
       '.lotmode button{flex:1;padding:9px 0;border:1px solid var(--line);background:transparent;' +
         'color:var(--text2,#b8ab93);font-size:13px;font-family:inherit;letter-spacing:1px;cursor:pointer}' +
       '.lotmode button.on{background:rgba(160,60,45,.16);border-color:#8a3a2c;color:#e8dcc8}' +
-      '.lotcard{border:1px solid var(--line);padding:12px;margin:0 0 10px;background:rgba(0,0,0,.14)}' +
-      '.lotcard h4{margin:0 0 6px;font-size:14px;font-weight:400;letter-spacing:1px}' +
-      '.lotline{font-size:12px;color:#5a4830;line-height:1.85}' +
-      '.lotcard .lotline{color:#b8ab93}' +
-      '.lotkick{font-size:10.5px;letter-spacing:2px;color:#8a6a3a;margin-bottom:7px}' +
-      '.lotwho{display:flex;align-items:center;gap:7px;font-size:12px;color:#4a3a24;margin-bottom:6px}' +
-      '.lotwho i{font-style:normal;font-size:9.5px;letter-spacing:1px;padding:1px 5px;border:1px solid #b09a70;color:#8a6a3a}' +
-      '.lotquote{font-size:13px;line-height:1.85;color:#4a3a24;margin:0 0 12px}' +
+      '.lotcard{border:1px solid rgba(179,137,63,.3);padding:12px;margin:0 0 10px;background:rgba(0,0,0,.18)}' +
+      '.lotcard h4{margin:0 0 6px;font-size:13.5px;font-weight:400;letter-spacing:1px;color:#e6dcc6}' +
+      '.lotline{font-size:12px;color:#a0937c;line-height:1.85}' +
+      '.lotkick{font-size:10px;letter-spacing:2px;color:#8a6a3a;margin-bottom:7px}' +
       '.lotlog{margin:10px 0 12px;border-top:1px solid rgba(120,90,50,.3);padding-top:8px}' +
       '.lotlog div{font-size:11.5px;line-height:1.85;color:#6a5a40}' +
       '.lotlog .you{color:#2a1e10;font-weight:600}' +
       '.lotlog .out{color:#a89880}' +
-      '.lotchase{font-size:11.5px;color:#9a6a3a;margin:6px 0 0;letter-spacing:.5px}' +
       '.lotrow{border:1px solid rgba(120,90,50,.32);padding:10px;margin:0 0 9px;background:rgba(120,90,50,.06)}' +
       '.lotrow.done{opacity:.55}' +
       '.lotrow-n{font-size:13.5px;color:#2e2416;line-height:1.5}' +
@@ -6389,27 +6935,86 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     if(!el) return;
     var s = state();
     if(s.mode !== 'lot') return;
-    el.innerHTML = tabs() + bodyHTML();
+    el.innerHTML = '<div class="hall">' + tabs() + bodyHTML() + '</div>';
   }
 
   function bodyHTML(){
     var s = state();
-    if(!s.unlocked) return lockHTML();
     var h = '';
+    if(!s.unlocked) return lockHTML();
     if(s.a && !s.a.done) h += biddingHTML(s.a);
     else if(s.a && s.a.done) h += soldHTML(s.a);
     else if(s.phase === 'end') h += endHTML();
     else h += fairHTML();
     h += warehouseHTML();
+    try{ h += mapToggleBar(); }catch(e){}
     return h;
   }
 
+  function hostLine(quote, extra){
+    var c = B.state('chen');
+    var named = !!c.met;
+    return '<div class="host"><div class="bar"></div><div style="flex:1">' +
+      '<div class="who">' + (named ? ('拍卖师<b>' + HOST + '</b>　行里叫他老陈') : '<span class="anon">拍卖师 · 还没通过姓名</span>') +
+        (extra ? '<span style="float:right;font-size:10px;color:#776d5c;letter-spacing:.6px">' + extra + '</span>' : '') + '</div>' +
+      '<q>「' + quote + '」</q></div></div>';
+  }
+
+  function headBar(){
+    var s = state(), list = todayLots();
+    var done = 0, pass = 0, i;
+    for(i=0;i<list.length;i++){
+      if(s.res[i] === 'sold') done++;
+      if(s.res[i] === 'pass') pass++;
+    }
+    var cur = Math.min(s.idx + 1, list.length);
+    return '<div class="hh"><b>本场 ' + list.length + ' 件</b>' +
+      '<span>第 ' + cur + ' 件</span>' +
+      '<span class="r">落槌 ' + done + (pass ? ' · 流拍 ' + pass : '') + '</span></div>';
+  }
+
+  function plateHTML(b, idx, total){
+    var per = Math.max(1, Math.round(b.start / b.tot));
+    var pct = Math.round(C.startRate * 100);
+    return '<div class="plate">' +
+      '<div class="pl-top">' +
+        '<div class="pl-no">No.' + (idx < 9 ? '0' : '') + (idx + 1) + '<small>LOT / ' + total + '</small></div>' +
+        '<div class="pl-meta">' + ((MAPS[b.map]||{}).name || '') + '<br>' + b.at + ' 日入册</div>' +
+      '</div>' +
+      '<div class="pl-name">' + b.hint + '</div>' +
+      '<div class="pl-sub">' + b.src + '一车 · ' + b.tail + '</div>' +
+      '<div class="pl-grid">' +
+        '<div class="pl-cell"><span>件数</span><b>' + b.tot + ' 件</b></div>' +
+        '<div class="pl-cell mid"><span>起拍</span><b>' + m(b.start) + '</b></div>' +
+        '<div class="pl-cell r"><span>均价 / 件</span><b>' + m(per) + '</b></div>' +
+      '</div>' +
+      '<div class="pl-sub" style="margin-top:8px;color:#776d5c;font-size:10.5px">' +
+        '图录 ' + m(b.face) + ' · 起拍为图录的 ' + pct + '% · 不拆封，不给看</div>' +
+      '</div>';
+  }
+
+  /* 老陈的两句话：场子冷热、有没有压箱底的 */
+  function whisperHTML(b){
+    var lv = chenLv();
+    if(b.told){
+      return '<div class="whisper"><b>老陈</b>：就是我说的那一车。纸壳包的，没人看好，你出个底价就是你的。</div>';
+    }
+    if(lv < 1) return '';
+    var t = '';
+    if(b.heat < 0.62)       t = '这车没人要。你出个底价，落槌就是你的。';
+    else if(b.heat < 0.88)  t = '稀稀拉拉几个人，抬不到哪去。';
+    else if(b.heat < 1.02)  t = '今天人来得齐。你要举，心里先定个数。';
+    else                    t = '后头那几个一直在看，这车他们想要。';
+    if(lv >= 2) t += b.gem
+      ? ' 里头有件东西，封条那角被摸过。'
+      : ' 都是寻常货，别指望有惊喜。';
+    return '<div class="whisper"><b>老陈</b>：' + t + '</div>';
+  }
+
   function lockHTML(){
-    return '<div class="card notice" style="text-align:left">' +
-      '<div class="lotkick">整批的货</div>' +
-      '<h3 style="margin:0 0 8px">还没开通</h3>' +
-      '<p class="sub" style="line-height:1.95;margin:0 0 6px">这一场只整批放货，不单卖。拍中自己拉走，拆不拆你说了算。</p>' +
-      '<p class="sub" style="margin:0 0 12px">净资产到 ' + m(C.unlockNW) + ' 才有资格坐下，现 ' + m(B.netWorth()) + '。</p>' +
+    return '<div class="card"><h3>整批的货 <span class="tag">还没开通</span></h3>' +
+      '<p class="sub">这一场只整批放货，不单卖。拍中自己拉走，拆不拆你说了算。</p>' +
+      '<p class="sub">净资产到 ' + m(C.unlockNW) + ' 才有资格坐下，现 ' + m(B.netWorth()) + '。</p>' +
       '<button class="btn" onclick="__lot.ask()">看条件</button>' +
       '</div>';
   }
@@ -6419,75 +7024,108 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       return '<div class="card"><h3>今日休市 <span class="tag">还有 ' + daysToAuction() + ' 天</span></h3>' +
         '<p class="sub">整批的货只在开市日放，平时可以在下面拆上一批。</p></div>';
     }
-    var s = state(), b = curLot();
+    var s = state(), list = todayLots(), b = curLot();
     if(!b) return endHTML();
-    var list = todayLots();
-    return '<div class="card notice" style="text-align:left">' +
-      '<div class="lotwho"><i>拍卖师</i><b>' + HOST + '</b>' +
-        '<span style="margin-left:auto;font-size:11px;color:#8a7d67">第 ' + (s.idx+1) + ' 件 · 共 ' + list.length + ' 件</span></div>' +
-      '<p class="lotquote">「' + pick(SRC) + '一车，' + b.hint + '，' + b.tot + ' 件，' + pick(TAIL) + '。」</p>' +
-      '<h3 style="margin:0 0 6px">' + b.hint + '</h3>' +
-      '<div class="lotline">共 ' + b.tot + ' 件 · 未拆 · ' + ((MAPS[b.map]||{}).name || '') + '</div>' +
-      '<div class="lotline">图录估值 ' + m(b.face) + ' · 起拍 ' + m(b.start) + '</div>' +
-      '<button class="btn" style="margin-top:12px" onclick="__lot.begin()">坐下听价</button>' +
-      '<button class="btn ghost" onclick="__lot.skip()">这件不要</button>' +
-      '</div>';
+    return headBar() +
+      hostLine(pick(CALL), '第 ' + (s.idx + 1) + ' / ' + list.length + ' 件') +
+      plateHTML(b, s.idx, list.length) +
+      whisperHTML(b) +
+      '<button class="pbtn" onclick="__lot.begin()">坐下听价<em>' + m(b.start) + ' 起</em></button>' +
+      '<button class="pbtn flat" onclick="__lot.skip()">这一件不看</button>';
   }
 
   function biddingHTML(a){
     var b = a.b;
-    var lead = a.leader === -1 ? '你' : (a.leader === -2 ? '还没人出价' : a.ais[a.leader].n);
+    var lead = a.leader === -1 ? '你' : (a.leader === -2 ? '还没人出价' : (a.ais[a.leader].no + '号 ' + a.ais[a.leader].n));
     var nx = a.price + stepOf(a);
     var poor = B.S.money < nx;
     var logs = a.log.slice(0,6).map(function(t){
       var cls = t.indexOf('你') === 0 ? 'you' : (t.indexOf('退出') >= 0 ? 'out' : '');
+      t = t.replace(/^(\d\d)号/, '<span class="pad">$1</span>');
       return '<div class="' + cls + '">' + t + '</div>';
     }).join('');
-    return '<div class="card notice" style="text-align:left">' +
-      '<div class="lotwho"><i>拍卖师</i><b>' + HOST + '</b>' +
-        '<span style="margin-left:auto;font-size:11px;color:#8a7d67">' + b.tot + ' 件 · 未拆</span></div>' +
-      '<p class="lotquote">「' + a.host + '」</p>' +
-      '<div class="lotline">' + b.hint + '</div>' +
-      '<div class="lotline">图录 ' + m(b.face) + ' · 起拍 ' + m(b.start) + '</div>' +
-      '<div class="price" style="font-size:28px;margin-top:12px">' + m(a.price) +
-        '<small>' + lead + ' · 场上 ' + aliveCount(a) + ' 人</small></div>' +
-      (a.chase ? '<div class="lotchase">' + HOST + '：' + a.chase + '</div>' : '') +
-      '<div class="lotlog">' + logs + '</div>' +
-      '<button class="btn" onclick="__lot.bid()" ' + (a.busy || poor ? 'disabled' : '') + '>' +
-        (poor ? '手里的钱不够了' : '举牌 · 加到 ' + m(nx)) + '</button>' +
-      '<button class="btn ghost" onclick="__lot.pass()" ' + (a.busy || !a.playerIn ? 'disabled' : '') + '>不要了</button>' +
-      '</div>';
+    var bang = a.anyBid ? ' class="bidprice up"' : ' class="bidprice"';
+    return headBar() + hostLine(a.host) +
+      '<div class="plate" style="padding-bottom:6px">' +
+        '<div class="pl-top">' +
+          '<div class="pl-no">No.' + (st.idx + 1 < 10 ? '0' : '') + (st.idx + 1) + '<small>LOT / ' + todayLots().length + '</small></div>' +
+          '<div class="pl-meta">' + b.tot + ' 件 · 未拆<br>' + b.hint + '</div>' +
+        '</div>' +
+        '<div class="bidbox">' +
+          '<div' + bang + '>' + m(a.price) + '<small>当前最高价 · 领先 ' + lead + ' · 场上 ' + aliveCount(a) + ' 人</small></div>' +
+        '</div>' +
+        (a.chase ? hostLine(a.chase) : '') +
+        '<div class="tx">' + logs + '</div>' +
+      '</div>' +
+      '<button class="pbtn" onclick="__lot.bid()" ' + (a.busy || poor ? 'disabled' : '') + '>' +
+        '<span>' + (poor ? '钱不够了' : '举牌') + '</span><em>' + (poor ? m(a.price) : m(nx)) + '</em></button>' +
+      '<button class="pbtn flat" onclick="__lot.pass()" ' + (a.busy || !a.playerIn ? 'disabled' : '') + '>放下牌子</button>';
   }
 
   function soldHTML(a){
     var b = a.b;
-    if(!a.won){
-      return '<div class="card notice" style="text-align:left">' +
-        '<div class="lotkick">落槌</div>' +
-        '<h3 style="margin:0 0 8px">' + a.winner + ' 拿走了</h3>' +
-        '<p class="sub" style="line-height:1.95;margin:0 0 12px">成交 ' + m(a.price) + '。' + a.hammer + '</p>' +
-        '<div class="lotlog">' + a.log.slice(0,5).map(function(t){ return '<div>' + t + '</div>'; }).join('') + '</div>' +
-        '<button class="btn" onclick="__lot.next()">下一件</button></div>';
+    if(a.passed){
+      return headBar() +
+        '<div class="plate" style="text-align:center;padding:22px 15px">' +
+          '<div class="stamp">流拍</div>' +
+          '<div class="pl-sub" style="margin-top:6px">起拍 ' + m(a.base) + '，一次都没人应。</div>' +
+          '<div class="pl-sub" style="margin-top:2px;color:#776d5c">图录 ' + m(b.face) + ' · ' + b.tot + ' 件</div>' +
+        '</div>' +
+        hostLine(a.host) +
+        '<div class="tx">' + a.log.slice(0,4).map(function(t){
+          return '<div>' + t.replace(/^(\d\d)号/, '<span class="pad">$1</span>') + '</div>';
+        }).join('') + '</div>' +
+        '<button class="pbtn" onclick="__lot.next()">下一件</button>';
     }
+    if(!a.won){
+      return headBar() +
+        '<div class="plate" style="text-align:center;padding:22px 15px">' +
+          '<div class="stamp ok">落槌</div>' +
+          '<div class="pl-name" style="margin-top:4px">' + a.winner + ' 拿走</div>' +
+          '<div class="pl-sub">成交 ' + m(a.price) + ' · ' + b.tot + ' 件</div>' +
+        '</div>' +
+        hostLine(a.host) +
+        '<div class="tx">' + a.log.slice(0,5).map(function(t){
+          var cls = t.indexOf('你') === 0 ? 'you' : (t.indexOf('退出') >= 0 ? 'out' : '');
+          return '<div class="' + cls + '">' + t.replace(/^(\d\d)号/, '<span class="pad">$1</span>') + '</div>';
+        }).join('') + '</div>' +
+        '<button class="pbtn" onclick="__lot.next()">下一件</button>';
+    }
+
     var flip = Math.round(b.face * C.resell / 10) * 10;
     var diff = flip - a.price;
     var full = state().batches.length >= state().cap;
-    return '<div class="card notice" style="text-align:left">' +
-      '<div class="lotkick">落槌 · 归你</div>' +
-      '<h3 style="margin:0 0 6px">' + b.tot + ' 件，成交 ' + m(a.price) + '</h3>' +
-      '<p class="sub" style="line-height:1.9;margin:0 0 12px">图录估值 ' + m(b.face) + '。现在决定：拆开看，还是先留着。</p>' +
-      '<button class="btn" onclick="__lot.take(\'open\')">当场拆开</button>' +
-      '<button class="btn ghost" onclick="__lot.take(\'store\')" ' + (full ? 'disabled' : '') + '>' +
-        (full ? '盲盒仓满了' : '拉回盲盒仓') + '</button>' +
-      '<button class="btn ghost" onclick="__lot.take(\'flip\')">整批转手 ' + m(flip) +
-        '<span style="font-size:11px;opacity:.8"> ' + (diff >= 0 ? '+' : '') + m(diff) + '</span></button>' +
-      '<p class="sub" style="margin-top:10px;font-size:11px">当场拆不占盲盒仓，拆出来的真品另算；拉回仓里占 1 格，之后可以一件一件拆。</p>' +
-      '</div>';
+    return headBar() +
+      '<div class="plate" style="text-align:center;padding:22px 15px 16px">' +
+        '<div class="stamp ok">落槌</div>' +
+        '<div class="pl-name" style="margin-top:4px">' + b.tot + ' 件，归你</div>' +
+        '<div class="pl-sub">成交 ' + m(a.price) + ' · 图录 ' + m(b.face) + '</div>' +
+      '</div>' +
+      hostLine('一手交钱，一手交货。拆不拆，你说了算。') +
+      '<div class="pick3" onclick="__lot.take(\'open\')">' +
+        '<div class="t">当场拆开</div>' +
+        '<div class="d">不占盲盒仓，拆出来的东西逐件问你卖、存还是捐。</div></div>' +
+      '<div class="pick3" onclick="__lot.take(\'store\')" style="' + (full ? 'opacity:.4' : '') + '">' +
+        '<div class="t">拉回盲盒仓</div>' +
+        '<div class="d">' + (full ? '仓里满了，先腾一批。' : '占 1 格，之后一件一件拆。') + '</div></div>' +
+      '<div class="pick3" onclick="__lot.take(\'flip\')">' +
+        '<div class="t">整批转手 ' + m(flip) + '</div>' +
+        '<div class="d">不拆，直接出货，' + (diff >= 0 ? '比成交价多 ' + m(diff) : '比成交价少 ' + m(-diff)) + '。</div></div>';
   }
 
   function endHTML(){
-    return '<div class="card"><h3>今日散场 <span class="tag">明天再来</span></h3>' +
-      '<p class="sub">今天的货都放完了。盲盒仓里的还能拆，拆完的可以去藏品仓处理。</p></div>';
+    var s = state(), list = todayLots();
+    var sold = 0, pass = 0, i;
+    for(i=0;i<list.length;i++){
+      if(s.res[i] === 'sold') sold++;
+      if(s.res[i] === 'pass') pass++;
+    }
+    return '<div class="hh"><b>本场 ' + list.length + ' 件</b><span class="r">落槌 ' + sold + ' · 流拍 ' + pass + '</span></div>' +
+      '<div class="plate" style="padding:18px 15px">' +
+        '<div class="pl-name" style="margin:0">散场了</div>' +
+        '<div class="pl-sub" style="margin-top:6px">椅子归位，灯一盏盏关掉。今天的货放完了，明天再来。</div>' +
+      '</div>' +
+      '<p class="sub" style="font-size:11.5px">盲盒仓里的还能拆，拆出来的去藏品仓处理。</p>';
   }
 
   function warehouseHTML(){
@@ -6548,20 +7186,34 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     try{ renderAll(); }catch(e){ paint(); }
   }
 
+  function whenClear(fn, tries){
+    tries = tries || 0;
+    var mk = document.getElementById('mask');
+    if(mk && !mk.classList.contains('hide')){
+      if(tries > 30) return;
+      setTimeout(function(){ whenClear(fn, tries + 1); }, 600);
+      return;
+    }
+    fn();
+  }
+
   function ask(){
     var s = state(), nw = B.netWorth(), ok = nw >= C.unlockNW;
     if(s.unlocked){ setMode('lot'); return; }
-    B.panel(
-      '<div class="card notice" style="text-align:left">' +
-        '<div class="lotkick">' + HOST + ' 把你叫到一边</div>' +
-        '<h3 style="margin:0 0 9px">整批的货</h3>' +
-        '<p class="sub" style="line-height:1.95;margin:0 0 10px">下个月起有整批的货放出来，不单卖。一手交钱一手交货，拍中自己拉走，拆不拆你说了算。</p>' +
-        '<div class="lotline" style="margin-bottom:12px">门槛 · 净资产 ' + m(C.unlockNW) + '　现 ' + m(nw) + '</div>' +
-        '<button class="btn" onclick="__lot.unlock(1)" ' + (ok ? '' : 'disabled') + '>' +
-          (ok ? '接一批试试' : '还差 ' + m(C.unlockNW - nw)) + '</button>' +
-        '<button class="btn ghost" onclick="__lot.unlock(0)">再等等</button>' +
-      '</div>'
-    );
+    whenClear(function(){
+      B.panel(
+        '<div class="card notice" style="text-align:left">' +
+          '<div class="lotkick">老陈把你叫到一边</div>' +
+          '<h3 style="margin:0 0 9px">整批的货</h3>' +
+          '<p class="sub" style="line-height:1.95;margin:0 0 10px">下个月起有整批的货放出来，一车一车地放，不单卖。' +
+            '一手交钱一手交货，拍中自己拉走，拆不拆你说了算。</p>' +
+          '<div class="lotline" style="margin-bottom:12px;color:#5f5140">门槛 · 净资产 ' + m(C.unlockNW) + '　现 ' + m(nw) + '</div>' +
+          '<button class="btn" onclick="__lot.unlock(1)" ' + (ok ? '' : 'disabled') + '>' +
+            (ok ? '接一车试试' : '还差 ' + m(C.unlockNW - nw)) + '</button>' +
+          '<button class="btn ghost" onclick="__lot.unlock(0)">再等等</button>' +
+        '</div>'
+      );
+    });
   }
 
   window.__lot = {
@@ -6575,8 +7227,9 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     skip: function(){
       var s = state();
       if(s.a) return;
-      begin();
-      if(s.a) playerPass();
+      /* 不看就直接跳到下一件，不占场次 */
+      s.idx++; s.phase = 'ready'; save();
+      try{ renderAll(); }catch(e){ paint(); }
     },
     unpack: function(i, all){ unpackFrom(i, !!all); },
     resell: function(i){ resell(i); },
@@ -6594,6 +7247,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       if(yes){
         if(B.netWorth() < C.unlockNW){ B.toast('还不够'); return; }
         s.unlocked = true; s.mode = 'lot'; s.asked = 0; save();
+        var c = B.state('chen'); c.beat = Math.max(c.beat || 0, 2); c.met = true; B.save();
         B.toast('整批的货，随时可以看');
       } else {
         s.asked = B.day; s.mode = 'single'; save();
@@ -6603,7 +7257,8 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     },
     roll: rollBatch,
     state: function(){ return state(); },
-    paint: paint
+    paint: paint,
+    flush: clearT
   };
 
   G.reg('lot', {
@@ -6611,6 +7266,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     tick: function(day){
       state();
       if(st.unlocked) return;
+      if(!(B.state('chen').met)) return;        /* 先跟老陈照过面，再谈整批的事 */
       if(B.netWorth() < C.unlockNW) return;
       if(st.asked && day - st.asked < 4) return;
       st.asked = day; save();
