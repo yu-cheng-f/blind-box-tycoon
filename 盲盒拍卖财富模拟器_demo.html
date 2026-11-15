@@ -35,6 +35,8 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   /* 锁定系统字体缩放：安卓/微信把 WebView 字号调大调小时，页面布局不再跟着乱 */
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  /* 页面不允许横向滚动：任何超宽元素都不该把整页顶出屏幕 */
+  html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
   body{margin:0;background:var(--bg1);color:var(--text);
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
     /* V4.21v：100vh 在手机上按地址栏收起后的最大视口算，会把整页撑高一小截，
@@ -1702,6 +1704,13 @@ function resumeGame(){
   if(!Array.isArray(S.store)) S.store = [];
   if(!Array.isArray(S.invest)) S.invest = [];
   if(!Array.isArray(S.log)) S.log = [];
+  /* 清洗存量脏日志：旧版反复读档写进去的「已恢复存档」重复条目全部清掉，相邻重复也压成一条 */
+  var _logRaw = S.log.length;
+  S.log = S.log.filter(function(t){
+    return !/^<b>(已恢复存档|接着上次)/.test(t);
+  });
+  S.log = S.log.filter(function(t, i){ return i === 0 || t !== S.log[i - 1]; });
+  var _logCleaned = S.log.length !== _logRaw;   /* 清掉了脏条目就把干净日志写回存档 */
   if(typeof S.market !== 'number') S.market = 1;
   if(!S.marketCat) S.marketCat = '杂项';
   if(typeof S.storeCap !== 'number') S.storeCap = 6;
@@ -1715,6 +1724,7 @@ function resumeGame(){
   /* 读档只在滚动条提示，不写进操作记录——反复读档不会把记录刷满同一句 */
   tickerShow('已恢复存档 · 第 ' + S.day + ' 天，现金 ' + money(S.money), false);
   if(!S.team) pickTalent();
+  if(_logCleaned) saveGame();   /* 脏日志清掉后立刻落盘，别让旧数据一直躺在存档里 */
   renderAll();
   if(S._grandWin) setTimeout(tryGrandShow, 900);   /* 上次没来得及收的全收集大奖，进游戏后补上 */
 }
@@ -7955,7 +7965,7 @@ window.renderMe = function(){
 
     var man = '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<h3 style="margin:0;white-space:nowrap">玩法手册</h3>' +
-      '<button class="btn ghost" style="padding:5px 14px;margin:0;flex:none" onclick="__rival.manual()">翻开看</button></div>' +
+      '<button class="btn ghost" style="padding:5px 14px;margin:0;flex:none;width:auto" onclick="__rival.manual()">翻开看</button></div>' +
       '<p class="sub" style="margin:0">从拆包裹到整批盲拍，规矩全在里面。卡住了、忘了、想不起来，翻开这一页就够。</p></div>';
 
     var led = '<div class="card sec"><div class="sec-h"><b>账房</b></div><div class="sec-b">' +
