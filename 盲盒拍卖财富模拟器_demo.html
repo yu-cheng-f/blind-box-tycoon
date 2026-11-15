@@ -34,7 +34,10 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:var(--bg1);color:var(--text);
-    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    /* V4.21v：100vh 在手机上按地址栏收起后的最大视口算，会把整页撑高一小截，
+       滚到底就多出一段空背景；改用 dvh 跟随真实可视区，老浏览器回退 100vh */
+    min-height:100vh;min-height:100dvh}
   /* 纸质噪点：一层极淡的颗粒，替代渐变发光的抛光感 */
   body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
@@ -135,6 +138,17 @@
   .ach-cell.on .an{color:#e6e1d6}
   .ach-cell.on .ad{color:#b39b62}
   .ach-cell.on .aic{background:#3a2c1a;color:#d8b45c;opacity:1;}
+  /* 全收集大奖成就：与普通格子同尺寸，只在获得后金框呼吸发亮 */
+  .ach-cell.glow.on{background:linear-gradient(160deg,rgba(232,184,74,.2),rgba(200,69,44,.08));
+    border-color:rgba(232,184,74,.75);animation:glowPulse 2.6s ease-in-out infinite}
+  .ach-cell.glow.on .an{color:#e8c87a}
+  .ach-cell.glow.on .ad{color:#c0a86a}
+  .ach-cell.glow.on .aic{background:linear-gradient(160deg,#7a5a22,#4a3416);color:#f4d98c;
+    box-shadow:0 0 7px rgba(232,184,74,.5)}
+  @keyframes glowPulse{
+    0%,100%{box-shadow:0 0 0 rgba(232,184,74,0),inset 0 0 5px rgba(232,184,74,.08)}
+    50%{box-shadow:0 0 13px rgba(232,184,74,.42),inset 0 0 12px rgba(232,184,74,.2)}
+  }
   /* ---- 可点击地图卡片 ---- */
   .map-list{display:flex;flex-direction:column;gap:9px;margin-top:4px}
   .map-card{display:flex;gap:11px;align-items:flex-start;padding:11px;border-radius:12px;
@@ -199,6 +213,23 @@
   .notice .tag.y{color:#8a5a20;border-color:rgba(160,110,40,.6)}
   .notice .tag.r{color:#9a4030;border-color:rgba(160,70,45,.6)}
   .notice .btn{margin-top:10px;box-shadow:0 1px 3px rgba(90,60,30,.35)}
+  /* ---- 全收集大奖：朱印 + 镇馆藏品 ---- */
+  .gp-hd{display:flex;align-items:center;gap:11px;margin:0 0 10px;padding-bottom:9px;
+    border-bottom:1px solid rgba(125,100,60,.32)}
+  .gp-seal{width:50px;height:50px;flex:0 0 50px;border-radius:5px;display:flex;align-items:center;
+    justify-content:center;text-align:center;font-size:17px;font-weight:700;line-height:1.06;color:#f7e9d6;
+    background:radial-gradient(circle at 36% 28%,#d75c40,#b23f28 62%,#8f2c1b);
+    border:2px solid #8f2c1b;box-shadow:0 2px 7px rgba(60,20,10,.45),inset 0 0 9px rgba(255,225,190,.3);
+    transform:rotate(-3deg);text-shadow:0 1px 1px rgba(90,25,10,.6);
+    font-family:"Songti SC","STSong",serif}
+  .gp-ttl{font-size:17px;font-weight:700;color:#4a3820;letter-spacing:1px;line-height:1.35}
+  .gp-ttl small{display:block;font-size:11px;font-weight:400;color:#7a6547;letter-spacing:1px;margin-top:3px}
+  .gp-loot{display:flex;align-items:center;gap:10px;margin:9px 0 2px;padding:9px 10px;border-radius:7px;
+    background:rgba(255,252,240,.55);border:1px solid rgba(125,100,60,.32)}
+  .gp-loot img,.gp-loot .illo{width:58px;height:58px;min-width:0;max-width:none;border-radius:6px;
+    object-fit:cover;margin:0;flex:0 0 58px}
+  .gp-loot .gn{font-size:13px;font-weight:700;color:#42341f;line-height:1.45}
+  .gp-loot .gv{font-size:11px;color:#7a6547;margin-top:2px}
   .price{font-size:34px;font-weight:700;text-align:center;color:var(--cash);margin:10px 0 2px;
     font-variant-numeric:tabular-nums}
   .price small{font-size:12px;color:var(--dim);font-weight:400;display:block;margin-top:4px}
@@ -750,9 +781,9 @@ const JUNKS = [
    产出极品概率、假货/残次翻车概率与包裹售价完全脱钩——豪赌箱不再单独一套概率，
    高价箱的「盈亏波动更大」只体现在价值缩放（ps 曲线）与绝对金额上。 ---- */
 /* 箱子真品基准缩放：普通箱（≤2000）目标回本约 60%；
-   豪赌箱（≥2500）曲线已按统一品级概率重新校准（×1.92），期望回本不变、绝对波动更大。 */
+   大箱（≥2500）同样一套概率与品级，只把价值曲线抬到与普通箱同回本率，胜在单件金额大。 */
 const BOX_PS_PTS = [[88,0.036],[200,0.196],[600,0.82],[1300,2.56],[1900,4.13]];
-const BOX_PS_PTS_BIG = [[2500,2.90],[6000,8.10],[13000,23.3],[50000,70.5],[200000,340]];
+const BOX_PS_PTS_BIG = [[2500,5.2],[6000,15.2],[13000,38],[50000,152],[200000,600]];   /* V4.21r：与普通箱同回本率（约 1.1–1.3），大箱只放大绝对额 */
 function boxPsOf(price){
   const p = Math.max(40, price || 0);
   const pts = (p >= 2500) ? BOX_PS_PTS_BIG : BOX_PS_PTS;
@@ -767,46 +798,101 @@ function boxPsOf(price){
   const last = pts[pts.length-1];
   return last[1] * (p / last[0]);
 }
-function genBoxLoot(price, mk, force){
+/* V4.21u 两条暗线：连热（连续真品 → 越来越极端）与连霉（连续破烂 → 悄悄转运）
+   ——都不弹窗、不送礼，只改分布，玩家感受到的是「手气」而不是「系统补偿」 */
+function streakState(){
+  if(!S.streak) S.streak = { hot:0, dud:0 };
+  if(S.streak.hot == null) S.streak.hot = 0;
+  if(S.streak.dud == null) S.streak.dud = 0;
+  return S.streak;
+}
+function genBoxLoot(price, mk, mode){
   const M = MAPS[mk || S.map] || {};
   const cap = M.itemCap || 0;          /* 本图单件封顶：早期图不许爆出天价，防止卡图刷钱 */
   const boost = M.lootBoost || 0;      /* 前三张图好货概率提升 */
   const gBoost = M.gradeBoost || 0;    /* 前三张图品级上偏概率 */
   const floorR = M.itemFloor || 0.42;  /* 本图常见真品保底（占标价比例，卖出×1.6 后即回本率） */
-  const big = (price||0) >= 2500;      /* 豪赌箱：概率与普通箱一致，波动随金额放大 */
-  const bb = big ? (M.bigBad == null ? 1 : M.bigBad) : 1;   /* 大箱垃圾档系数：地图维度差异 */
+  const big = (price||0) >= ((window.CFG && CFG.box && CFG.box.bigPrice) || 2500);  /* V4.22：阈值改由 CFG 管 */
   const ps = boxPsOf(price);
+  /* 大箱的单件硬顶：不吃地图 itemCap（否则暴富档全被削平），改按标价 24 倍封住 */
+  const hard = big ? Math.max(cap || 0, Math.round((price || 0) * 24 / 10) * 10) : (cap || 0);
   /* 开局手气：正数把随机数整体推离垃圾档（成色更好），负数相反；25 天后自动归零 */
+  const ST = streakState();
+  const heat = Math.min(1, Math.max(0, ST.hot || 0) / 5);    /* 连热程度 0→1，连出 5 件像样的真品到顶 */
+  const rescue = (mode === 'rescue');                        /* 连霉转运：由 rollPool 随机挑一个箱子给 */
   let r = Math.min(0.999, Math.max(0, Math.random() + fortBox() + boost));
   /* 固定翻车率：所有包裹一视同仁（约 5.5%），保留「偶尔坑你一下」，但不允许连续坑 */
-  if(!force && Math.random() < 0.055) r = Math.random() * 0.2;
-  if(force) r = 0.52 + Math.random() * 0.28;   /* 保底箱：直接进真品高档 */
+  if(!rescue && Math.random() < 0.055) r = Math.random() * 0.2;
+  let pityUsed = false;
+  if(rescue){ r = 0.58 + Math.random() * 0.34; pityUsed = true; }
   /* 分档：普通箱六成以上真品；后期地图的大箱垃圾档被地图系数压高（地图维度差异） */
-  const T = big ? [0.12*bb, 0.24*bb, 0.32*bb, 0.38*bb, 0.48*bb] : [0.02, 0.09, 0.15, 0.20, 0.35];
-  if(r < T[0]) return { type:'empty' };
-  if(r < T[1]) return { type:'broken', cat:pick(ITEM_CATS) };
-  if(r < T[2]) return { type:'fake',   cat:pick(ITEM_CATS) };
-  if(r < T[3]) return { type:'print',  paint:genPaint() };
+  /* V4.21t 大箱：真品 90%——贵箱子开出一堆废纸最伤体感，赌性全交给真品内部的价值双峰 */
+  /* V4.22：分档阈值搬到 CFG，以后调概率只改配置，不动这行逻辑 */
+  const _TIER = (window.CFG && CFG.box && CFG.box.tier) || { big:[0.02,0.05,0.08,0.10,0.10], normal:[0.02,0.09,0.15,0.20,0.35] };
+  let T = (big ? _TIER.big : _TIER.normal).slice();
+  /* 连热：真品率持续下滑（普通箱最多 −10 个点、大箱 −15 个点），烂尾与爆货一起变多 */
+  if(!rescue && heat > 0){
+    const k = (T[4] + (big ? 0.15 : 0.10) * heat) / T[4];
+    T = T.map(function(x){ return x * k; });
+  }
+  if(r < T[0]) return { type:'empty', pity:pityUsed };
+  if(r < T[1]) return { type:'broken', cat:pick(ITEM_CATS), pity:pityUsed };
+  if(r < T[2]) return { type:'fake',   cat:pick(ITEM_CATS), pity:pityUsed };
+  if(r < T[3]) return { type:'print',  paint:genPaint(), pity:pityUsed };
   if(r < T[4]){
     const j = pick(JUNKS);
-    return { type:'junk', name:j.n, base:int(5,30), a:j.a, photo:j.photo };
+    return { type:'junk', name:j.n, base:int(5,30), a:j.a, photo:j.photo, pity:pityUsed };
   }
   const cat = pick(ITEM_CATS);
-  if(cat.paint) return { type:'paint', paint:genPaint(), ps, cap };
+  if(cat.paint) return { type:'paint', paint:genPaint(), ps: (big ? ps * 0.6 : ps) * (1 - 0.45 * heat), cap: hard, big, pity:pityUsed };
   const era = weightedPick(ERAS);
   let g = rollGrade();               /* V4.18：所有箱子同一套品级概率 */
   if(gBoost && Math.random() < gBoost) g = Math.min(5, g + 1);   /* 前三图：偶尔升一级成色 */
   const it = pick(cat.items);
   let base = Math.max(15, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult * ps / 10) * 10);
-  /* 保底：常见真品至少值标价的 floorR（卖出×1.6 → 回本率约 floorR×1.6），
-     把「中位数」从 0.4 抬到接近 1 倍；V4.18 起豪赌箱不再打折，概率与保底一视同仁 */
-  const floor = Math.round((price || 0) * floorR / 10) * 10;
-  if(floor && base < floor) base = floor;
-  if(cap && base > cap) base = Math.round(cap * rnd(0.35, 0.85) / 10) * 10;   /* 封顶后再打折，避免件件顶格 */
+  if(big && pityUsed){
+    /* 连霉转运：这一箱不再赌，给件回本的货 */
+    base = Math.round((price || 0) * rnd(1.2, 2.0) / 10) * 10; g = 4;
+  } else if(big){
+    /* 命运骰（真品内部）：底档 30/42/23/3.5/1.2/0.3 ——
+       连热时普货被不断抽走，残货与天堂同时膨胀，中间那档越来越窄 */
+    const c1 = 0.30 + 0.25 * heat;    /* 坑货：30% → 55% */
+    const c2 = 0.72 - 0.10 * heat;    /* 普货：42% → 7%（被两头抽干） */
+    const c3 = 0.95 - 0.15 * heat;    /* 小赚：23% → 18% */
+    const c4 = 0.985 - 0.015 * heat;  /* 大货：3.5% → 17% */
+    const c5 = 0.997;                 /* 巨漏与天堂不额外放量，只随残货一起稀释 */
+    const f = Math.random();
+    let vm;
+    if(f < c1){        vm = rnd(0.14, 0.26); g = 1; }
+    else if(f < c2){   vm = rnd(0.30, 0.42); g = 2; }
+    else if(f < c3){   vm = rnd(0.95, 1.55); g = 3; }
+    else if(f < c4){   vm = rnd(3.0, 4.5) * (1 - 0.28 * heat); g = 4; }
+    else if(f < c5){   vm = rnd(8, 11)    * (1 - 0.28 * heat); g = 5; }
+    else {             vm = rnd(30, 45)   * (1 - 0.35 * heat); g = Math.random() < 0.35 ? 7 : 6; }
+    base = Math.round((price || 0) * vm / 10) * 10;
+  } else {
+    /* 普通箱保底：常见真品至少值标价的 floorR（卖出×1.6 → 回本率约 floorR×1.6） */
+    const floor = Math.round((price || 0) * floorR / 10) * 10;
+    if(floor && base < floor) base = floor;
+    /* 连热：普通箱也不再「稳稳出普通货」——六成缩水成坑货、四成爆一下 */
+    if(heat > 0 && Math.random() < 0.40 * heat){
+      base = Math.round(base * (Math.random() < 0.62 ? rnd(0.30, 0.62) : rnd(2.5, 6) * (1 - 0.28 * heat)) / 10) * 10;
+    }
+    /* 连霉转运：这一箱至少回本，别让「终于转运」只转了半口气 */
+    if(pityUsed){
+      const back = Math.round((price || 0) * rnd(0.95, 1.45) / 10) * 10;
+      if(base < back) base = back;
+    }
+  }
+  if(big){
+    if(base > hard) base = Math.round(hard * rnd(0.55, 0.95) / 10) * 10;
+  } else if(cap && base > cap){
+    base = Math.round(cap * rnd(0.35, 0.85) / 10) * 10;   /* 封顶后再打折，避免件件顶格 */
+  }
   /* 书画按名称取三种装裱变体（山水/花鸟/书法），避免同场拍品立绘重复 */
   const ph = cat.paint ? ['scroll','scroll2','scroll3'][it.length % 3] : cat.photo;
   return { type:'treasure', name:it, cat:cat.cat, era:era.n, g, base, a:cat.a, photo:ph,
-           shape:cat.shape, metal:cat.metal, smell:cat.smell, sound:cat.sound };
+           cap: hard, big, pity:pityUsed, shape:cat.shape, metal:cat.metal, smell:cat.smell, sound:cat.sound };
 }
 /* 连霉保底：连续 3 箱不划算，次日池子里给一个「开门红」 */
 function pityState(){ if(!S.pity) S.pity = { miss:0 }; return S.pity; }
@@ -855,21 +941,17 @@ function rollPool(mapKey){
   const mult = (MAPS[mk] && MAPS[mk].boxMult) || 1;
   const tpl = BOX_TIERS[poolTier()];
   const boxes = [];
+  /* V4.21u 连霉转运：攒够 4 分破烂，下一批里随机挑一个箱子给件回本的货。
+     位置随机（2–5 号），不标记、不提示——玩家只会觉得「这批总算有件像样的」。 */
+  const ST = streakState();
+  const rescueIdx = (ST.dud || 0) >= 4 ? (1 + Math.floor(Math.random() * 4)) : -1;
   for(let i=0;i<9;i++){
     let price = Math.round(tpl[Math.min(i,tpl.length-1)] * mult / 10) * 10;
     if(mk === 'home' && i < 1) price = 0;   /* 每天只送 1 个免费包裹，升级不加量 */
-    boxes.push({ price, loot:genBoxLoot(price, mk), probed:{}, opened:false });
+    const loot = genBoxLoot(price, mk, i === rescueIdx ? 'rescue' : null);
+    boxes.push({ price, loot, probed:{}, opened:false });
   }
-  /* V4.13 连霉保底：昨天连开 3 箱不划算，今天第 5 个收费箱直接给真品好货 */
-  const pity = pityState();
-  if(pity.miss >= 3){
-    const target = boxes[4] || boxes[3];
-    if(target && !target.opened){
-      target.loot = genBoxLoot(target.price, mk, true);
-      target.pity = true;
-      pity.miss = 0;
-    }
-  }
+  if(rescueIdx >= 0) ST.dud = 0;   /* 转运已经排进池子，重新开始计 */
   return boxes;
 }
 function ensurePool(){
@@ -980,11 +1062,21 @@ function openBox(bi){
   if(S.money < b.price){ say('资金不足：该包裹 ' + money(b.price)); return; }
   S.money -= b.price;
   if(b.price > 0) S.dayOther = (S.dayOther||0) - b.price;
-  /* V4.13 连霉计数：这箱算不算「划算」，决定明天要不要给开门红 */
-  { const pit = pityState(), L0 = b.loot || {};
-    const ok = (L0.type === 'treasure' && (L0.base || 0) >= (b.price || 0) * 0.55) ||
-               (L0.type === 'paint' && (L0.ps || 0) >= 0.5);
-    pit.miss = ok ? 0 : Math.min(6, (pit.miss || 0) + 1);
+  /* V4.21u 连热 / 连霉计数：真品记热，废纸与几块钱的破烂记霉 */
+  { const ST = streakState(), L0 = b.loot || {}, pr = b.price || 0;
+    const isTrue = L0.type === 'treasure' || L0.type === 'paint';
+    if(isTrue && (L0.type === 'paint' || (L0.base || 0) >= pr * 0.40)){
+      ST.hot = Math.min(10, (ST.hot || 0) + 1); ST.dud = 0;
+    } else if(L0.type === 'empty' || L0.type === 'print' || L0.type === 'broken' || L0.type === 'fake'){
+      ST.hot = 0; ST.dud = Math.min(8, (ST.dud || 0) + 2);
+    } else if(L0.type === 'junk'){
+      ST.hot = 0; ST.dud = Math.min(8, (ST.dud || 0) + 1);
+    } else if(isTrue && (L0.base || 0) < pr * 0.22){
+      ST.hot = 0; ST.dud = Math.min(8, (ST.dud || 0) + 2);    /* 开出真品却只值两成，按霉处理 */
+    } else {
+      ST.hot = 0; ST.dud = 0;
+    }
+    if(L0.pity) ST.dud = 0;                                   /* 这一箱已经吃过转运，清零重计 */
   }
   b.opened = true; S.boxUsed = (S.boxUsed||0) + 1;
   S.unboxCount = (S.unboxCount||0) + 1;   /* V3.9 修复：累计拆箱从未累加，导致成就/人才/地图解锁全部卡死 */
@@ -1187,13 +1279,14 @@ const MAP_PREV = { home:null, area:null, cont:'area', air:'cont', customs:'air',
 
 /* 旧货仓库：画类产出概率提升（ 特色） */
 const _genBoxLoot0 = genBoxLoot;
-genBoxLoot = function(price, mk){
+/* V4.21t 修复：包装层吞掉了第三个参数 force，导致连霉保底箱从 V4.13 起全部失效 */
+genBoxLoot = function(price, mk, force){
   const key = mk || S.map;
   const M = MAPS[key] || {};
-  if(key === 'old' && Math.random() < 0.3){
-    return { type:'paint', paint:genPaint(), ps: boxPsOf(price), cap: M.itemCap || 0 };
+  if(!force && key === 'old' && Math.random() < 0.3){
+    return { type:'paint', paint:genPaint(), ps: boxPsOf(price), cap: M.itemCap || 0, big:(price||0) >= 2500 };
   }
-  return _genBoxLoot0(price, mk);
+  return _genBoxLoot0(price, mk, force);
 };
 
 /* ================= V4.1 开局运势（Roguelike 手气） =================
@@ -1308,7 +1401,8 @@ const TITLES = [
   { k:'curator',    n:'博物馆馆长', r:3, d:'博物馆收藏 8 件',             buff:'门票收益 +15%',                      cond:s=>s.museum.length>=8 },
   { k:'gambler',    n:'赌徒之王',   r:3, d:'单场开箱倍率达到 50 倍',      buff:'极品概率 +50% 相对值 · 残次 +4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
   { k:'setmaster',  n:'博物大藏家', r:3, d:'集齐 2 个藏品套装',           buff:'全部套装出售加成再 +5%',             cond:s=>setDoneCount()>=2 },
-  { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点上限 +1 · 探测器更准',         cond:s=>(s.stats&&s.stats.myth||0)>=1 }
+  { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点上限 +1 · 探测器更准',         cond:s=>(s.stats&&s.stats.myth||0)>=1 },
+  { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录 100 种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=100 }
 ];
 
 const COMM_POOL = [
@@ -1609,6 +1703,7 @@ function resumeGame(){
   say('已恢复存档：第 ' + S.day + ' 天，' + money(S.money));
   if(!S.team) pickTalent();
   renderAll();
+  if(S._grandWin) setTimeout(tryGrandShow, 900);   /* 上次没来得及收的全收集大奖，进游戏后补上 */
 }
 
 function say(t, gold){
@@ -1729,7 +1824,7 @@ function rollMarket(first){
   if(!first) say('市场刷新：' + S.marketCat + ' ' + marketWord() + ' · 行情 ×' + S.market.toFixed(2));
 }
 function marketWord(){ return S.market >= 1.3 ? '牛市' : (S.market <= 0.9 ? '熊市' : '平盘'); }
-function sellPrice(base){ return Math.round(base * S.market * 1.6); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感 */
+function sellPrice(base){ return Math.round(base * S.market * 1.6 * (eq('omnibus') ? 1.08 : 1)); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感；V4.21p 全收集称号再 +8% */
 /* V4.18 PRD 第 15 章：名画直接出售会折价（5.5 折），更适合送拍卖；门票与馆藏价值不受影响 */
 const PAINT_DIRECT = 0.55;
 function isPaintObj(o){
@@ -1937,6 +2032,47 @@ function grantGift(g, why){
   }
   sfx('rare');
 }
+
+/* V4.21p 全收集大奖：收满 100 种不是弹一行成就，而是发一份镇馆的家底
+   —— 奖金 + 彩色传说藏品 + 隐藏称号，用木框告示牌单独开一场；若当时正开着别的弹层，先排队等它关掉 */
+function grandPrize(d, rw){
+  const it = genGiftLoot(7);
+  dexDiscover(it.name);
+  let cash = 0, placed = false;
+  if(S.store.length >= S.storeCap){
+    cash = Math.max(100, sellPrice(it.base));
+    S.money += cash;
+  } else {
+    S.store.push({ name:it.name, base:it.base, art:it.art, map:MAPS[S.map].name, gift:1 });
+    placed = true;
+  }
+  S._grandWin = { rw:rw||0, name:it.name, art:it.art, base:it.base, cash:cash, placed:placed };
+  say('全收集达成：旧物集收录 ' + dexCount() + ' 种，大奖已发放');
+  tickerCelebrate('恭喜！旧物集 100 种全收集 · 大奖 ' + money(rw||0) + ' 与彩色传说藏品【' + it.name + '】已入账！');
+  sfx('rare');
+  setTimeout(tryGrandShow, 600);
+}
+function tryGrandShow(){
+  const g = S._grandWin;
+  if(!g) return;
+  const mask = $('#mask');
+  if(!mask || !mask.classList.contains('hide')) return;   /* 有弹层开着，等它关掉再上 */
+  S._grandWin = null;
+  celebrate();
+  flash('旧物集 · 全收集大奖',
+    '<div class="notice gp">' +
+      '<div class="gp-hd"><div class="gp-seal">全<br>收</div>' +
+        '<div class="gp-ttl">图鉴封卷 · 万物通鉴<small>旧物集 ' + dexCount() + ' / 100 种收录达成</small></div></div>' +
+      '<p style="margin:0 0 8px;line-height:1.85">从第一个潮湿的纸箱，到第一百件旧物。你把一间破驿站，收成了一座小博物馆。</p>' +
+      '<div class="item"><span>大奖奖金</span><b style="color:#9a4030">' + money(g.rw) + '</b></div>' +
+      '<div class="gp-loot">' + g.art +
+        '<div><div class="gn">' + g.name + '</div><div class="gv">彩色传说 · 估值 ' + money(g.base) + '</div></div></div>' +
+      '<p class="sub" style="margin:6px 0 0;font-size:11px">' +
+        (g.placed ? '已存入私人库房' : '库房已满，已折现 ' + money(g.cash)) +
+        ' · 另解锁隐藏称号「万物通鉴」· 全部藏品售价 +8%</p>' +
+      '<button class="btn" onclick="closeMask()">收下这份家底</button>' +
+    '</div>');
+}
 const ACH_DEFS = [
   { k:'first10k', n:'第一桶金',   d:'现金满 ¥1 万',          rw:2000 },
   { k:'unbox25',  n:'拆箱熟手',   d:'累计拆 25 个盲盒',      rw:300 },
@@ -1946,7 +2082,7 @@ const ACH_DEFS = [
   { k:'net100m',  n:'亿级身家',   d:'净资产满 ¥1 亿',        rw:500000, gift:7 },
   { k:'dex12',    n:'收集新手',   d:'旧物集收录 12 种',      rw:400 },
   { k:'dex25',    n:'见多识广',   d:'旧物集收录 25 种',      rw:1200 },
-  { k:'dexAll',   n:'行走的图鉴', d:'旧物集收录 100 种',       rw:8888, gift:6 },
+  { k:'dexAll',   n:'万物通鉴',   d:'旧物集收录 100 种 · 全收集大奖', rw:88888, grand:1 },
   { k:'mus3',     n:'小有馆藏',   d:'博物馆收藏 3 件',       rw:300 },
   { k:'mus8',     n:'名誉馆长',   d:'博物馆收藏 8 件',       rw:2000 },
   { k:'auc1',     n:'落槌新手',   d:'赢下第一场拍卖',        rw:200 },
@@ -1986,6 +2122,7 @@ function achCheck(){
       const rw = d.rw || 0;   /* 成就产出游戏资金 */
       if(rw) S.money += rw;
       if(d.gift) grantGift(d.gift, '成就【' + d.n + '】达成');   /* V4.18：高难度成就奖励金彩藏品 */
+      if(d.grand) grandPrize(d, rw);                          /* V4.21p：全收集大奖走专属仪式 */
       say('成就达成【' + d.n + '】' + (rw ? '，奖励 ' + money(rw) : ''));
       sfx('rare');
     }
@@ -2205,8 +2342,7 @@ function mapCardsHtml(){
         '<img class="stn-pic" draggable="false" src="' + MAP_ART.stn[k].img + '" alt="">' +
         '<span class="stn-name">' + (idx + 1) + '·' + (STN_SHORT[k] || m.name) + '</span></div>';
     }).join('') +
-    '</div></div>' +
-    '<div class="sub center" style="margin-top:8px">点站点查看解锁条件与货源行情</div>';
+    '</div></div>';
 }
 function mapCondItems(k){
   const m = MAPS[k], items = [];
@@ -2415,49 +2551,49 @@ function startAuction(offer){
   const agLv = (S.talentLv && S.talentLv.agent) || 1;
   const capMult = (hasTalent('agent') ? [0.9,0.87,0.84][agLv-1] : 1) *
                   (eq('bargain') ? 0.93 : 1) * (hasBond('pick') ? 0.95 : 1);
+  const ais = AI_TYPES.map((a, ai) => {
+    /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
+    const aiEst = offer.est * (offer.big ? rnd(0.82, 1.08) : rnd(0.70, 1.12));
+    /* m.aiBoost 只有部分地图定义过，缺省必须兜底 0——否则 1+undefined = NaN */
+    const capRaw = aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + (m.aiBoost || 0));
+    let cap = capRaw;
+    if(offer.big){
+      const bt = bigTierOf(offer.bigTier);
+      cap = Math.min(aiEst * rnd(bt.cap[0], bt.cap[1]), S.money * bt.wallet, S.money * 0.985);
+    }
+    cap = Math.max(cap, Math.min(base * 1.05, S.money * 0.985));   /* 起拍价总得有人接 */
+    return {
+      name:a.name, style:a.style, c:a.c, est:aiEst,
+      img:IMG['av' + ((ai % 6) + 1)],
+      cap: cap, step:a.step, quit:a.quit, act:a.act, bluffed:false,
+      exitAt: 99, guard:false
+    };
+  });
+  /* V4.21s 淘汰赛排位：按心理价从低到高，最穷的两个第 1 轮收手、第三穷第 2 轮、
+     第四穷第 3 轮，钱最多的那个留到最后跟你单挑 */
+  const rank = ais.map(function(a,i){ return i; }).sort(function(x,y){ return ais[x].cap - ais[y].cap; });
+  [1,1,2,3,99].forEach(function(at, pos){ ais[rank[pos]].exitAt = at; });
+  /* 心理价托底：早退的也得跟到图录估值的五成半，留到最后的那个得敢跟到 1.15 倍——
+     否则一加价全场顶不动，价格纹丝不动，拍卖就成了走过场 */
+  [0.55, 0.55, 0.75, 0.95, 1.15].forEach(function(fl, pos){
+    if(offer.big) return;   /* 压轴件按档位定心理价，不再额外托底 */
+    ais[rank[pos]].cap = Math.max(ais[rank[pos]].cap, offer.est * fl);
+  });
+
   S.auction = {
     map:S.map, tier:t, est:offer.est, price:base, leader:'none', fee:0, trap:!!offer.trap, hot:!!offer.hot, big:!!offer.big,
     art:offer.art, gtag:offer.gtag, paint:offer.paint,
-    passed:[false,false,false], out:[false,false,false],
+    passed: ais.map(function(){ return false; }), out: ais.map(function(){ return false; }),
     usedSkills:{},
-    ais: AI_TYPES.map((a, ai) => {
-      /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
-      /* 大额标的大家都会多看一眼，AI 的估值误差跟着收窄（小件才容易看走眼） */
-      const aiEst = offer.est * (offer.big ? rnd(0.82, 1.08) : rnd(0.70, 1.12));
-      /* m.aiBoost 只有部分地图定义过，缺省必须兜底 0——否则 1+undefined = NaN，
-         cap 变成 NaN 后「超上限就退出」永远判不成立，人机会一路顶到你没钱为止 */
-      const capRaw = aiEst * rnd(a.cap[0],a.cap[1]) * capMult * (1 + (m.aiBoost || 0));
-      /* 压轴件的心理价：按本场档位在「图录估值」上下浮动，再乘各自的估值误差；
-         钱包硬顶保证「全押」这一手永远接得住，档位越高越接近全部身家。 */
-      let cap = capRaw;
-      if(offer.big){
-        const bt = bigTierOf(offer.bigTier);
-        cap = Math.min(aiEst * rnd(bt.cap[0], bt.cap[1]), S.money * bt.wallet, S.money * 0.985);
-      }
-      cap = Math.max(cap, Math.min(base * 1.05, S.money * 0.985));   /* 起拍价总得有人接 */
-      return {
-        name:a.name, style:a.style, c:a.c, est:aiEst,
-        img:IMG['av' + ((ai % 6) + 1)],
-        cap: cap,
-        step:a.step * offer.est, quit:a.quit, act:a.act, bluffed:false,
-        /* 追玩家额度：每件拍品只有 1~2 次反价机会，用完就退场——
-           玩家资金有限，不允许 AI 无限咬着小幅抬价把人磨死 */
-        /* 追玩家额度分档随机：约两成场次藏着「死咬型」对手，多数人 1~2 口就收——
-           玩家没法预判对面还有没有子弹，这才有点博弈味 */
-        chaseLeft: (offer.big
-          ? (Math.random() < 0.36 ? 5 : Math.random() < 0.50 ? 3 : 2)
-          : (Math.random() < 0.30 ? 5 : Math.random() < 0.45 ? 2 : 1)),
-        chaseUsed: 0
-      };
-    }),
-    /* 全场追价预算：再咬人的场子也有总量上限（压轴放宽），防止车轮战磨资金 */
-    chaseBudget: (offer.big ? 7 : 5) + Math.floor(Math.random() * 3),
+    ais: ais,
+    round:0, phase:'open', duelCalls:0,
     done:false, busy:false, reveal:false, accurate:false
   };
   if(offer.big) say('这件标的比别的大一圈：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
   say((offer.trap ? '传闻【' + t.name + '】是做局的局中局，便宜有诈，也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
     ' · 落槌才付款 · 战术点 ' + (S.ptsBank||0) + '/' + ptsCap());
   switchTab('auction'); renderAll();
+  setTimeout(openRound, 420);
 }
 
 function minInc(est){ return Math.max(10, Math.round(est*0.05)); }
@@ -2514,72 +2650,147 @@ function playerBid(amount){
 
 function playerPass(){
   const A = S.auction; if(!A || A.done || A.busy) return;
-  if(A.leader === 'player'){ winAuction(); return; }
   if(A.leader === 'none'){ endAuction('none'); return; }
+  if(A.leader === 'player'){
+    const alive = A.ais.some(function(a,i){ return !A.out[i]; });
+    if(!alive){ winAuction(); return; }
+    say('你按住不加价，看对手还跟不跟');
+    waitRound(); return;
+  }
   endAuction('ai');
 }
 
+/* V4.21s 开场：拍卖师起拍后先有两三位熟客抢一轮，场子热起来再交到你手上 */
+function openRound(){
+  const A = S.auction; if(!A || A.done) return;
+  A.busy = true; A._busyAt = Date.now();
+  const idxs = A.ais.map(function(a,i){ return i; });
+  for(let i = idxs.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); const tmp = idxs[i]; idxs[i] = idxs[j]; idxs[j] = tmp; }
+  const cast = idxs.slice(0, 2 + (Math.random() < 0.45 ? 1 : 0));
+  let k = 0;
+  const step = function(){
+    if(!S.auction || S.auction !== A || A.done) return;
+    if(k >= cast.length){ A.busy = false; A.phase = 'run'; renderAll(); return; }
+    const i = cast[k++], ai = A.ais[i];
+    const need = A.price + Math.max(minInc(A.est), Math.round(A.price * rnd(0.03, 0.07)));
+    if(need <= ai.cap){
+      A.price = need; A.leader = i;
+      say(ai.name + ' 举牌 ' + money(need));
+      tone(320 + i*60, 0.06, 'square', 0.025);
+      renderAll();
+      setTimeout(step, 520);
+    } else setTimeout(step, 140);
+  };
+  step();
+}
+
+/* V4.21s 淘汰赛：玩家每举一次牌，场上活着的对手依次表态加价，到期的当场收手。
+   第 1 轮走 2 个、第 2 轮 1 个、第 3 轮 1 个，最后剩一个心理价最高的跟你单挑，
+   单挑第一口必跟、第二口必退——有拉扯，但绝不无限咬。 */
 function aiRound(){
   const A = S.auction; if(!A || A.done) return;
   A.busy = true; A._busyAt = Date.now();
-  A.aiRounds = (A.aiRounds || 0) + 1;   /* 轮次越多 AI 越疲，退场概率上涨 */
+  A.round = (A.round || 0) + 1;
   renderAll();
-  let i = 0;
-  const step = () => {
-    try {
+
+  const order = A.ais.map(function(a,i){ return i; }).filter(function(i){ return !A.out[i]; });
+  const solo = order.length <= 1;
+  let k = 0, anyBid = false;
+
+  const closeRound = function(){
+    if(!S.auction || S.auction !== A || A.done) return;
+    const gone = [];
+    A.ais.forEach(function(ai, i){
+      if(A.out[i]) return;
+      if(solo && i === A.leader) return;
+      if(ai.exitAt <= A.round){ A.out[i] = true; A.passed[i] = true; gone.push(ai.name); }
+    });
+    const aliveN = A.ais.filter(function(a,i){ return !A.out[i]; }).length;
+    A.dead = anyBid ? 0 : (A.dead || 0) + 1;   /* 连续没人跟价就快收槌，别让玩家干等 */
+    if(gone.length) say(gone.join('、') + ' 相继收手，场上还剩 ' + aliveN + ' 人');
+    if(aliveN <= 1) A.phase = 'duel';
+    A.busy = false;
+    afterAI();
+  };
+
+  const next = function(){
+    try{
       if(!S.auction || S.auction !== A || A.done) return;
-      if(i >= A.ais.length){ afterAI(); return; }
-      const ai = A.ais[i];
-      if(A.out[i] || A.leader === i){ i++; step(); return; }
-      /* 玩家是当前最高价时：只花「追价额度」，额度用尽当场退出，不再无限跟 */
-      const chasing = A.leader === 'player';
-      if(chasing){
-        if((ai.chaseLeft || 0) <= 0 || (A.chaseBudget || 0) <= 0){
-          A.passed[i] = true; A.out[i] = true;
-          if((ai.chaseUsed || 0) >= 2) say(ai.name + ' 到顶了，摇头退出');   /* 只有咬过人的退场才值得报 */
-          i++; setTimeout(step, 200); return;
+      if(k >= order.length){ closeRound(); return; }
+      const i = order[k++], ai = A.ais[i];
+      if(A.out[i]){ setTimeout(next, 120); return; }
+
+      /* 单挑：第一口必跟（这就叫拉扯一回），第二口必退——钱压上去就是你的 */
+      if(solo){
+        if((A.duelCalls || 0) >= 1){
+          A.out[i] = true; A.passed[i] = true;
+          say(ai.name + ' 摇手：不要了，归你');
+          tone(220, 0.11, 'sine', 0.02);
+          setTimeout(next, 340); return;
         }
-        /* 有额度也可能放一手——让你猜不透；但死咬型（剩 4 口以上）前两口绝不松口 */
-        if((ai.chaseLeft || 0) < 4 && (ai.chaseUsed || 0) < 2 && Math.random() > 0.85){ i++; step(); return; }
       }
-      /* 不是每轮全员跟价：性格决定出手频率，避免你加一手就被五个人轮着顶 */
-      else if(Math.random() > (ai.act == null ? 0.7 : ai.act)){ i++; step(); return; }
-      /* 追玩家步步加压：第一口小步试探（5%~9%），第二口加码，第三口起大跳（12%~22%）——
-         像真人掰手腕，而不是恒定比例的机器 */
-      const chaseN = ai.chaseUsed || 0;
-      const stepR = chaseN === 0 ? rnd(0.05, 0.09) : chaseN === 1 ? rnd(0.08, 0.14) : rnd(0.12, 0.22);
-      const need = chasing
-        ? A.price + Math.max(minInc(A.est), Math.round(A.price * stepR), Math.round(ai.step))
-        : A.price + Math.max(minInc(A.est), Math.round(ai.step));
-      if(chasing){ ai.chaseLeft--; ai.chaseUsed = chaseN + 1; A.chaseBudget--; }
-      const over = A.price - ai.est;
-      /* 死咬型（还剩 3 口以上额度）心态更稳：越出估值的心虚打六折，才咬得动 */
-      const grit = (ai.chaseLeft || 0) >= 3 ? 0.5 : 1;
-      const tension = over > 0 ? Math.min(0.5, over / ai.est * 0.55) * grit : 0;   /* 越出自己估值越心虚 */
-      const nearCap = A.price > ai.cap * 0.9 ? 0.25 : 0;                    /* 贴着自己的心理上限更容易放弃 */
-      const giveUp = Math.random() < (ai.quit + tension + nearCap) * (1 + (A.aiRounds || 0) * 0.04)
-                     && A.price > ai.est * 0.9;
-      const overCap = need > ai.cap;
-      /* 大额标的：出价不得超过玩家现金的 99%，保证「全押」这一手一定接得住 */
-      const overWallet = A.big && need > S.money * 0.99;
-      /* 虚张声势：偶发咬牙超出心理价一手，让「跟到底=大奖」不再成立 */
-      const bluff = overCap && !overWallet && !ai.bluffed && Math.random() < 0.14;
-      if(bluff){ ai.bluffed = true; }
-      if(giveUp || overWallet || (overCap && !bluff)){
-        A.passed[i] = true; A.out[i] = true; i++; setTimeout(step, 240);
-      } else {
-        A.price = need; A.leader = i;
-        say(ai.name + (bluff ? ' 咬牙再加一口 ' : chasing ? (chaseN === 0 ? ' 小心试探，加到 ' : chaseN === 1 ? ' 加到 ' : ' 直接喊到 ') : ' 加到 ') + money(need));
-        tone(300 + i*70, 0.07, 'square', 0.03);
-        renderAll(); i++;
-        setTimeout(step, 480);
+      /* 本轮该收手的先不叫价，把场子让给还要抢的人 */
+      else if(ai.exitAt <= A.round){ setTimeout(next, 140); return; }
+      else if(Math.random() > (ai.act == null ? 0.7 : ai.act)){ setTimeout(next, 150); return; }
+
+      const stepR = rnd(0.035, 0.075) + (A.round - 1) * 0.010;
+      let need = A.price + Math.max(minInc(A.est), Math.round(A.price * stepR), Math.round(ai.step * A.est * 0.6));
+      if(need > S.money * 0.99){                              /* 你把全部现金压上去，谁都跟不动 */
+        A.out[i] = true; A.passed[i] = true;
+        say(ai.name + ' 摊手：钱不够了');
+        tone(220, 0.1, 'sine', 0.02);
+        setTimeout(next, 320); return;
       }
+      /* 顶到自己的心理价就封口：最多出到这儿，再多不要——但人还在场，轮次到了才走 */
+      const ceiling = ai.guard ? ai.cap * 1.10 : ai.cap;
+      const bid = Math.min(need, Math.round(ceiling));
+      if(bid <= A.price){
+        setTimeout(next, 180); return;
+      }
+      need = bid;
+      A.price = need; A.leader = i; anyBid = true;
+      if(solo){ A.duelCalls = (A.duelCalls || 0) + 1; ai.guard = true; }
+      say(ai.name + (solo ? ' 咬着不放，再加到 ' : ' 加到 ') + money(need));
+      tone(300 + i*70, 0.07, 'square', 0.03);
+      renderAll();
+      setTimeout(next, 500);
     } catch(e){
       /* AI 回合异常：解锁回合，交还玩家操作，不让拍卖卡死 */
-      A.busy = false; A.done = false;
+      A.busy = false; A._busyAt = 0;
       say('拍卖回合异常，已恢复，请继续出价或收槌');
       renderAll();
     }
+  };
+  next();
+}
+
+/* 「按住不加价」：把场子交给对手表态——没人再跟就落槌，有人跟就得接着出 */
+function waitRound(){
+  const A = S.auction; if(!A || A.done) return;
+  A.busy = true; A._busyAt = Date.now();
+  const order = A.ais.map(function(a,i){ return i; }).filter(function(i){ return !A.out[i]; });
+  let k = 0, any = false;
+  const step = function(){
+    if(!S.auction || S.auction !== A || A.done) return;
+    if(k >= order.length){
+      A.busy = false;
+      if(any){ renderAll(); return; }
+      /* 没人再加：两轮空转就落槌；还没走满三轮的继续问价，给对手留话 */
+      A.dead = (A.dead || 0) + 1;
+      if((A.round || 0) < 3 && (A.dead || 0) < 2){ aiRound(); return; }
+      winAuction(); return;
+    }
+    const i = order[k++], ai = A.ais[i];
+    if(Math.random() > (ai.act == null ? 0.7 : ai.act) * 0.85){ setTimeout(step, 150); return; }
+    let need = A.price + Math.max(minInc(A.est), Math.round(A.price * rnd(0.03, 0.06)));
+    if(need > S.money * 0.99){ A.out[i] = true; A.passed[i] = true; setTimeout(step, 260); return; }
+    need = Math.min(need, Math.round(ai.cap));
+    if(need <= A.price){ setTimeout(step, 180); return; }
+    A.price = need; A.leader = i; any = true; A.dead = 0;
+    say(ai.name + ' 又加一口 ' + money(need));
+    tone(300 + i*70, 0.06, 'square', 0.028);
+    renderAll();
+    setTimeout(step, 480);
   };
   step();
 }
@@ -2597,9 +2808,16 @@ setInterval(function(){
 function afterAI(){
   const A = S.auction; if(!A || A.done) return;
   A.busy = false;
-  if(A.leader === 'player'){ winAuction(); }
-  else if(A.leader === 'none'){ endAuction('none'); }
-  else { renderAll(); }
+  /* V4.21s：只有场上彻底没人了才自动落槌——你是最高价也得多撑一轮，不允许加两手就白送 */
+  const alive = A.ais.some(function(a,i){ return !A.out[i]; });
+  const stalled = A.leader === 'player' && (A.dead || 0) >= 2;   /* 连着两轮没人跟，收槌 */
+  if(!alive || stalled){
+    if(A.leader === 'player'){ winAuction(); return; }
+    if(A.leader === 'none'){ endAuction('none'); return; }
+    endAuction('ai'); return;
+  }
+  if(A.leader === 'none'){ endAuction('none'); return; }
+  renderAll();
 }
 
 function winAuction(){
@@ -2777,7 +2995,7 @@ function showFortune(){
     '<p class="sub center" style="line-height:1.8;margin:6px 4px">' + f.d + '</p>' +
     '<p class="sub center" style="margin-top:10px">手气只在<b>前 ' + FORT_DAYS + ' 天</b>且<b>净资产低于 ' + money(FORT_NW) + '</b> 时生效。' +
       '先把第一桶金赚出来，往后靠眼光、生意和钱生钱，不再有白送的运气。</p>' +
-    '<p class="sub center" style="color:#8a7a56">不满意？重新开局会重新求签——好坏全随机。</p>' +
+    '<p class="sub center" style="color:#8a7a56">重新开局会重新求签</p>' +
     '<button class="btn" onclick="closeMask();renderAll()">接下这签</button>');
 }
 
@@ -2785,7 +3003,7 @@ function showFortune(){
 function renameAsk(){
   const cur = (S.name||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   flash('名片 · 改名与形象',
-    '<p class="sub" style="margin:0 0 6px">给自己起个响亮的名号，最多 8 个字，留空保持原名：</p>' +
+    '<p class="sub" style="margin:0 0 6px">最多 8 个字，留空保持原名</p>' +
     '<input class="inp" id="name-input" maxlength="8" placeholder="无名仓主" value="' + cur + '"/>' +
     '<p class="sub" style="margin:10px 0 6px">形象定制：</p>' +
     '<div class="row" style="gap:8px">' +
@@ -2872,13 +3090,13 @@ function layoutPark(){
     const e = document.getElementById('hot-' + h.k);
     if(e) put(e, h.x, h.y, 46);
   });
-  /* 小人：以"脚底"锚定在中轴偏左(48,50)，静态站立不浮动 */
+  /* 小人：以"脚底"锚定在中院空地(44,57)，静态站立不浮动 */
   const me = document.getElementById('park-me');
   if(me){
     const mh = me.offsetHeight || 124;
-    let px = ox + 48 / 100 * dw;
+    let px = ox + 44 / 100 * dw;
     px = Math.max(60, Math.min(c.width - 60, px));
-    let py = oy + 50 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
+    let py = oy + 57 / 100 * dh - mh;   /* 名片顶 = 脚底锚点 - 整体高度 */
     py = Math.max(2, Math.min(c.height - mh - 8, py));
     me.style.left = px + 'px'; me.style.top = py + 'px';
   }
@@ -2962,7 +3180,6 @@ function renderMe(){
         '<div class="sub">' + MAPS[S.map].name + ' · 净资产 ' + money(netWorth()) + '</div>' +
         '<div class="sub">手气 <span style="color:' + (fortuneDef() ? fortuneDef().c : '#c8b88a') + '">「' + fortuneName() + '」</span>' +
           (fortActive() ? ' · 剩 ' + Math.max(0, FORT_DAYS - S.day + 1) + ' 天' : ' · 已过期') + '</div>' +
-        '<div class="hint">点头像换装 · 共 6 款造型可解锁</div>' +
       '</span>' +
       '<button class="btn ghost" style="flex:none;width:auto;padding:8px 16px;margin-top:0" onclick="renameAsk()">改名</button>' +
     '</div>' +
@@ -2977,8 +3194,7 @@ function renderMe(){
     if(k === 'blacker') return [st.black||0, 3];
     return [0, 1];
   };
-  let tal = '<div class="card"><h3>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>' +
-    '<p class="sub">开局选定 1 人默认上阵，其余人才靠成就逐步解锁，条件与进度见下方。上阵位共 2 个，可随时替换，同阵触发羁绊。解锁后可花现金升级，封顶 Lv.3。</p>';
+  let tal = '<div class="card"><h3>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>';
   team.forEach(function(k){
     const t = TALENTS[k], lv = (S.talentLv && S.talentLv[k]) || 1;
     const upCost = talentUpCost(lv);
@@ -3016,15 +3232,14 @@ function renderMe(){
       sg(S.unboxCount, '累计拆箱') + sg(auctionWins(), '拍卖胜场') +
       sg('×'+(st.bestMult||0).toFixed(1), '单场最高倍率') +
       sg((st.commDone||0), '完成委托') + sg((st.bad||0), '处理坑件') + sg((st.black||0), '黑市成交') +
-    '</div>' +
-    '<p class="sub" style="margin:8px 0 0">处理坑件满 12 解锁修复大师 · 黑市成交满 3 解锁黑市商人，进度见人才班底</p></div>' +
+    '</div></div>' +
     '</div>';
   /* 操作记录：最近动态倒序（恢复自 V3.6 删除的版本，安家「我的」页底部） */
   const logs = (S.log || []).slice(0, 14);
   const logCard = '<div class="card"><h3>操作记录 <span class="tag">'+(S.log || []).length+' 条</span></h3>' +
     (logs.length
       ? logs.map(function(l){ return '<div class="item"><span>'+l+'</span></div>'; }).join('')
-      : '<p class="sub center">还没有动态。去快递站拆箱开张吧。</p>') +
+      : '<p class="sub center">还没有动态</p>') +
     '</div>';
 
   /* V4.1 资产结构：钱到底压在哪儿，一眼看清（现金空转 / 库房囤货 / 博物馆门票 / 投资持仓） */
@@ -3046,9 +3261,6 @@ function renderMe(){
     '<div class="row" style="flex-wrap:wrap;gap:6px 14px">' +
       segs.map(function(x){ return '<span class="sub"><b style="color:' + x.c + '">■</b> ' + x.n + ' ' + money(x.v) + ' · ' + Math.round(x.v/nwv*100) + '%</span>'; }).join('') +
     '</div>' +
-    '<p class="sub" style="margin:10px 0 0">' + (investUnlocked()
-      ? '后期靠配置：房产吃租金、股票基金吃波动，拍卖只用来博超额收益。'
-      : '现金占比过高就是钱在空转：走完 6 张图、净资产到 15 万，解锁交易所后，钱才能自己生钱。') + '</p>' +
   '</div></div>';
 
   const _fd = fortuneDef();
@@ -3057,8 +3269,7 @@ function renderMe(){
     '<p class="sub">' + (_fd ? _fd.d : '没有特殊手气，全凭本事。') + '</p>' +
     '<p class="sub">' + (fortActive()
       ? '生效中 · 还剩 <b style="color:var(--gold2)">' + Math.max(0, FORT_DAYS - S.day + 1) + '</b> 天（净资产满 ' + money(FORT_NW) + ' 后提前失效）'
-      : '已失效 · 只在前 ' + FORT_DAYS + ' 天且净资产低于 ' + money(FORT_NW) + ' 时生效') + '</p>' +
-    '<p class="sub" style="color:#8a7a56">重开新档会重新求签，好坏随机——这也是开局的一部分。</p></div>';
+      : '已失效 · 只在前 ' + FORT_DAYS + ' 天且净资产低于 ' + money(FORT_NW) + ' 时生效') + '</p></div>';
 
   /* 版块顺序：名片 → 手气 → 资产结构 → 经营档案 → 人才班底 → 操作记录 */
   el.innerHTML = card + fortuneCard + asset + stat + tal + logCard;
@@ -3073,7 +3284,7 @@ function openTitles(){
       '<br><span class="sub">'+(own ? t.buff : ''+t.d)+'</span></span>' +
       '<span class="tag '+(on?'y':'')+'">'+(on?'已佩戴':(own?'点击佩戴':'未解锁'))+'</span></div>';
   }).join('');
-  flash('称号图鉴', '<p class="sub center">一次佩戴一个，卸下立即失效。全部靠游玩解锁，无抽卡。</p>' + rows +
+  flash('称号图鉴', '<p class="sub center">一次佩戴一个</p>' + rows +
     '<button class="btn ghost" onclick="closeMask()">收好</button>');
 }
 function toggleTalent(k){
@@ -3105,9 +3316,9 @@ function upgradeTalent(k){
 
 /* ================= 库房 ================= */
 function expandStore(){
-  const cost = 2000 * Math.pow(2, S.storeCap - 6);
+  const cost = (window.CFG && CFG.store && CFG.store.cost) ? CFG.store.cost(S.storeCap) : 2000 * Math.pow(2, S.storeCap - 6);
   if(S.money < cost) return;
-  S.money -= cost; S.storeCap++;
+  S.money -= cost; S.storeCap += ((window.CFG && CFG.store && CFG.store.step) || 1);
   say('库房扩容到 ' + S.storeCap + ' 格，花费 ' + money(cost));
   renderAll();
 }
@@ -3133,7 +3344,7 @@ function donateStore(i){
       '<div class="center" style="margin:4px 0"><b>' + it.name + '</b></div>' +
       '<p class="sub center">馆里那件：估值 ' + money(ck.m.value) + ' · 日票 ' + money(oldT) + '</p>' +
       '<p class="sub center">库里这件：估值 <b>' + money(it.base) + '</b> · 日票 ' + money(newT) + '</p>' +
-      '<p class="sub center">换上去以后日票 +' + money(newT - oldT) + '，<b>不返现金</b>，返钱那是出售。' +
+      '<p class="sub center">日票 +' + money(newT - oldT) + ' · <b>不返现金</b>' +
         '这件的升级机会用掉就没了。</p>' +
       '<button class="btn" onclick="donateSwap(' + i + ')">确认替换</button>' +
       '<button class="btn ghost" onclick="closeMask()">再想想</button>');
@@ -3605,7 +3816,7 @@ function renderInvest(){
       '<div><span class="tag" style="color:' + phC + ';border-color:' + phC + '">' + phN + '</span></div></div>' +
     '</div>' +
     '<canvas id="kline" style="width:100%;height:160px;margin-top:8px;background:#241e16;border-radius:8px"></canvas>' +
-    '<div class="sub center">虚构板块指数走势 · 涨红跌绿 A股配色 · 股价盘中每 10 秒跳动，收盘价每日零时结算</div>' +
+    '<div class="sub center">虚构指数走势 · 涨红跌绿 · 每 10 秒跳动</div>' +
     '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">' +
       '<div class="sub" style="margin-bottom:6px">板块热度 · 近 5 日累计涨幅</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
@@ -3615,7 +3826,6 @@ function renderInvest(){
             (x.m >= 0 ? '+' : '') + (x.m * 100).toFixed(1) + '%</span>';
         }).join('') +
       '</div>' +
-      '<div class="sub" style="margin-top:6px;font-size:11.5px">热度只看已走出的行情，往哪个方向走要自己判断</div>' +
     '</div></div>' +
     '<div class="card">' +
       '<div class="row" style="margin-bottom:8px">' +
@@ -3623,10 +3833,10 @@ function renderInvest(){
           '<button class="skbtn' + (INV_TAB===t[0] ? ' probing' : '') + '" onclick="INV_TAB=\'' + t[0] + '\'; INV_SEL=null; renderAll()">' + t[1] + '</button>').join('') +
       '</div>' +
       '<p class="sub">' + (INV_TAB === 'estate'
-        ? '房产不受操作次数限制，随时买卖；收益 = 每日租金 + 市价涨跌。'
+        ? '随时买卖 · 收益 = 日租 + 涨跌'
         : (INV_TAB === 'fund'
-          ? '基金净值每日日终才更新一次，比股票慢一拍；当日起只能申赎 1 次（今日剩 ' + fundOpLeft() + ' 次）。三类：指数增强贴板块、稳健配置半仓债、成长精选看经理。'
-          : '股票为实时价，盘中每 10 秒跳动一次；不限制买卖次数，单日反复做 T 都可以。无保底，大跌会实亏。')) + '</p>';
+          ? '每日结算 · 今日剩 ' + fundOpLeft() + ' 次申赎'
+          : '实时价 · 每 10 秒跳动 · 不限次数')) + '</p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -3687,7 +3897,7 @@ function renderInvest(){
     (S.news ? '<div class="card"><h3>' + (S.news.up ? '利好' : '利空') + '</h3><p>' + S.news.txt +
       '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
     '<div class="card notice"><h3>资产路线参考</h3>' +
-      '<p class="sub">稳健：优先房产吃租金｜博弈：资金押股票基金｜均衡：房产打底 + 剩余博弈。投资亏损不会直接判定破产，现金归零才触发。</p></div>';
+      '<p class="sub">稳健 · 房产｜博弈 · 股票基金｜均衡 · 各半</p></div>';
   el.innerHTML = html;
   drawKline(document.getElementById('kline'), secIndexHist(), 1, 1);
 }
@@ -3782,7 +3992,7 @@ function buyConfirmEstate(k){
   const mkt = Math.round(e.cost * (S.estMkt[e.k] || 1));
   flash('买入房产 · ' + e.n,
     '<div class="price">' + money(mkt) + '<small>日租 ' + money(e.rent[0]) + '–' + money(e.rent[1]) + ' · 空置率 ' + Math.round(e.vacP*100) + '%</small></div>' +
-    '<p class="sub center">' + e.d + '。房产随时可卖，收 5% 手续费；租金每日打烊自动入账。</p>' +
+    '<p class="sub center">' + e.d + ' · 卖出手续费 5%</p>' +
     '<button class="btn" onclick="buyEstate(\'' + k + '\')">确认购入</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
 }
@@ -3866,7 +4076,7 @@ function startBoxRain(){
     '<div class="rain-announce">' +
       '<div style="font-size:26px;letter-spacing:6px;color:#e6e1d6">拆</div>' +
       '<div style="color:#e6e1d6;font-size:18px;font-weight:700;letter-spacing:2px">超级盲盒雨</div>' +
-      '<p class="sub" style="margin:10px 0 2px">商家塞来一车福袋，福袋从天上往下撒，点按接住。接住多少拆多少，全部免费，当场拆。</p>' +
+      '<p class="sub" style="margin:10px 0 2px">福袋从天而降，点按接住，全部免费当场拆</p>' +
       '<button class="btn" onclick="rainGo()">开始接</button>' +
     '</div>';
   $('#rainCnt').textContent = '接住 ×0';
@@ -3970,6 +4180,7 @@ function rainOpen(){
         const p = L.paint;
         name2 = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : ' · ' + p.status);
         base = Math.round(int(p.v[0], p.v[1]) * (L.ps || 1));
+        if(L.cap && base > L.cap) base = Math.round(L.cap * rnd(0.55, 1) / 10) * 10;   /* 一键开箱同样吃大箱硬顶 */
         art = itemArt({a:'fan', photo:'scroll'});
       } else {
         name2 = L.name + ' · ' + L.era;
@@ -4074,7 +4285,7 @@ function nextDay(){
     '<div class="item"><span>房租 / 人工</span><span class="sub" style="color:#d98a76">-'+money(rentV)+'</span></div>' +
     '<div class="item"><span>当日净变化</span><span style="font-weight:700;color:'+(net>=0?'#7fbf95':'#d98a76')+'">'+
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
-    (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低：明天打烊会有老主顾补贴 +¥80，不用怕</p>' : '') +
+    (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +¥80</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
       (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
     '<button class="btn" onclick="settleDay()">确认打烊，进入第 '+(S.day+1)+' 天</button>' +
@@ -4196,7 +4407,6 @@ function renderAll(){
       '<div style="font-size:40px;margin-bottom:8px;color:#8a744f">〓</div>' +
       '<h3>交易所 · 暂未解锁</h3>' +
       '<p class="sub">走完 6 张城市地图、净资产攒到 15 万后开市。</p>' +
-      '<p class="sub">到那时：房产吃租金、股票基金吃波动，钱自己生钱。</p>' +
     '</div>'; } }
   saveGame();
 }
@@ -4220,18 +4430,18 @@ function renderMarket(){
   if(S.discount && S.discount < 1) evs.push('拍卖行限时折扣：今日起拍 7 折');
   if((S.streak||0) >= 2) evs.push('连败逆袭：连亏 '+S.streak+' 场，开箱极品概率临时提升');
   const evHtml = evs.length ? evs.map(x=>'<div class="item"><span>'+x+'</span></div>').join('')
-                            : '<div class="item"><span>今天风平浪静，机遇每天打烊后刷新。</span></div>';
+                            : '<div class="item"><span>今天风平浪静。</span></div>';
   el.innerHTML =
     '<div class="card sec"><div class="sec-h"><b>今日动态</b>' +
       (c ? '<span class="meta tag y">委托进行中</span>' : '') + '</div>' +
     '<div class="sec-b">' + comHtml + evHtml + '</div></div>' +
     '<div class="card"><h3>古玩行情指数 <span class="tag '+(bull?'y':(bear?'r':''))+'">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
       '<canvas id="mkt-kline" style="width:100%;height:150px;margin-top:6px;background:#241e16;border-radius:8px"></canvas>' +
-      '<div class="sub center">近 30 日虚拟行情走势 · 涨红跌绿 · 每日凌晨刷新</div></div>' +
+      '<div class="sub center">近 30 日走势 · 涨红跌绿</div></div>' +
     '<div class="card notice"><h3>今日市场</h3>' +
       '<div class="item"><span>热门品类</span><b>'+S.marketCat+'</b></div>' +
-      '<div class="item"><span>行情波动</span><span class="sub">藏品出售价 ×0.60–1.80 · 博物馆门票不受影响</span></div>' +
-      '<div class="item"><span>包裹标价档位</span><span class="sub">随净资产上台阶 · 3万 / 15万 / 60万 各升一档</span></div></div>';
+      '<div class="item"><span>行情波动</span><span class="sub">藏品售价 ×0.60–1.80</span></div>' +
+      '<div class="item"><span>包裹标价档位</span><span class="sub">3万 / 15万 / 60万 各升一档</span></div></div>';
   drawKline(document.getElementById('mkt-kline'), marketHist(), bull ? 1 : 0, bear ? 1 : 0);
 }
 /* 古玩行情历史：没有存档序列时用当前值铺平 + 每日记录 */
@@ -4267,7 +4477,7 @@ function renderAch(){
       '<div class="ach-grid">' +
         ACH_DEFS.map(function(d){
           const ok = A[d.k];
-          return '<div class="ach-cell'+(ok?' on':'')+'"><span class="aic">'+(ok?'成':'未')+'</span>' +
+          return '<div class="ach-cell'+(ok?' on':'')+(d.grand?' glow':'')+'"><span class="aic">'+(ok?(d.grand?'奖':'成'):'未')+'</span>' +
             '<div class="an">'+d.n+'</div><div class="ad">'+d.d+'</div></div>';
         }).join('') +
       '</div></div>';
@@ -4279,12 +4489,12 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票收益 <b>'+money(t)+'</b> · 约估值的 6.7%/天，永久，不受行情波动</p>' +
+      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天</p>' +
       (S.museum.length ? S.museum.map(m =>
         '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
           ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
           '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
-        : iconMuseum() + '<p class="sub center">展柜还空着。开出收藏级珍品后，可以选择捐赠。</p>') +
+        : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
     '<div class="card"><h3>套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
       SET_DEFS.map(d => {
@@ -4292,10 +4502,13 @@ function renderMuseum(){
         return '<div class="item"><span>'+d.n+'</span><span class="sub" style="color:'+(done?'#7fbf95':'#a89b84')+'">'+
           c+'/'+nd+' 件'+(done ? ' · 出售价 ×'+d.b+(eq('setmaster')?' +5%':'') : '')+'</span></div>';
       }).join('') +
-      '<p class="sub" style="margin-top:6px">同类珍品在博物馆集齐即自动点亮套装：对应藏品出售价永久加成，集齐 2 套解锁「博物大藏家」称号。</p>' +
     '</div>' +
     '<div class="card"><h3>旧物集 <span class="tag '+(dexC>=DEX_LIST.length?'y':'')+'">'+dexC+' / '+DEX_LIST.length+' 种</span></h3>' +
       '<div class="pbar"><i style="width:'+Math.round(dexC/DEX_LIST.length*100)+'%"></i></div>' +
+      '<div class="item" style="border-bottom-color:rgba(230,225,214,.14)"><span>全收集大奖 · 收满 100 种</span>' +
+        '<span class="sub" style="color:'+(dexC>=100?'#d8b45c':'#a89b84')+'">' +
+        (dexC>=100 ? '已达成 · 万物通鉴' : '还差 '+(100-dexC)+' 种 · '+money(88888)+' + 彩色传说 + 隐藏称号') +
+        '</span></div>' +
       '<div class="dex-grid">' +
         DEX_LIST.map(function(x){
           if(!(S.dex && S.dex[x.n]))
@@ -4305,16 +4518,15 @@ function renderMuseum(){
             '<div class="dn">'+x.n+'</div><div class="dc">'+x.cat+'</div></div>';
         }).join('') +
       '</div>' +
-      '<p class="sub" style="margin-top:8px">拆快递、拍卖开箱自动收录 · 灰=残次 / 青=普通 / 紫=珍品 / 金=稀有</p>' +
+      '<p class="sub" style="margin-top:8px">灰 残次 · 青 普通 · 紫 珍品 · 金 稀有</p>' +
     '</div>';
 }
 
 function renderStore(){
-  const cost = 2000 * Math.pow(2, S.storeCap - 6);
+  const cost = (window.CFG && CFG.store && CFG.store.cost) ? CFG.store.cost(S.storeCap) : 2000 * Math.pow(2, S.storeCap - 6);
   $('#scene-store').innerHTML =
     banner('store', '私人库房', sceneSub('store') || '藏品入库 · 囤货等牛市') +
     '<div class="card"><h3>私人库房 <span class="tag">'+S.store.length+'/'+S.storeCap+' 格</span></h3>' +
-      '<p>库房藏品即刻点亮图鉴与收集成就；无门票收益；卖出价每日随行情刷新，可以囤货等牛市。<b>名画直接出售按 5.5 折结算，想卖高价请送拍卖。</b></p>' +
       '<button class="btn ghost" onclick="expandStore()" '+(S.money<cost?'disabled':'')+'>扩容 +2 格 '+money(cost)+'</button>' +
       (S.store.length ? S.store.map((it,i) =>
         '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
@@ -4322,7 +4534,7 @@ function renderStore(){
           '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
         '<div class="row"><button class="btn" onclick="sellStore('+i+')">出售 '+money(sellPrice(it.base))+'</button>' +
         '<button class="btn ghost" onclick="donateStore('+i+')">捐赠博物馆</button></div>'
-      ).join('') : '<p class="sub center">库房是空的。开箱拿到估值三倍以上的收藏级珍品，可以存进来。</p>') +
+      ).join('') : '<p class="sub center">库房是空的</p>') +
     '</div>';
 }
 
@@ -4360,14 +4572,14 @@ function renderCourier(){
   grid += '</div>';
   let detail = '<div class="card"><h3>包裹详情</h3>';
   if(sel === null){
-    detail += '<p class="sub center">点选一个包裹查看详情；先用侦查技能探线索，再决定要不要拆。</p>';
+    detail += '<p class="sub center">点一个包裹查看详情</p>';
   } else {
     const b = pool[sel];
     detail += '<p class="center"><b style="color:var(--gold2);font-size:15px">' + (b.price === 0 ? '免费包裹' : '标价 ' + money(b.price)) + '</b></p>';
     const clues = Object.keys(b.probed);
     detail += clues.length
       ? clues.map(k => { const sk = PROBES.find(x=>x.k===k); return '<div class="item"><span><b>' + sk.n + '</b> <span class="sub">Lv.' + ((S.probeLv&&S.probeLv[k])||1) + '</span></span><span class="sub" style="text-align:right;max-width:230px">' + b.probed[k] + '</span></div>'; }).join('')
-      : '<p class="sub center" style="font-style:italic">还没有任何线索。侦查只给提示，看不出真伪、年代和作者。</p>';
+      : '<p class="sub center">还没有线索</p>';
     detail += (b.opened
       ? '<p class="sub center">这个包裹已经拆过了。</p>'
       : '<button class="btn" onclick="openBox(' + sel + ')" ' + (used >= cap || S.money < b.price ? 'disabled' : '') + '>' +
@@ -4392,9 +4604,7 @@ function renderCourier(){
       '</div></div>' +
     '<div class="card"><h3>包裹池 <span class="tag '+(used>=cap?'r':'y')+'">今日 ' + used + '/' + cap + '</span>' +
       '<span class="tag '+(bull?'y':(bear?'r':''))+'" style="margin-left:6px">'+marketWord()+' ×'+S.market.toFixed(2)+'</span></h3>' +
-      '<p class="sub">行情看底部「行情」栏 · 热门品类：<b>'+S.marketCat+'</b></p>' +
-      '<div class="notice" style="margin:9px 0 4px"><p class="sub">每图每日 9 个包裹、独立标价。<b>包裹价随净资产上台阶</b>：3万/15万/60万各升一档。' +
-      '<b style="color:#8a5a20">标价 ≥2500 的豪赌箱</b>：出货概率与普通箱完全一致，真品价值随标价放大——投入越高，盈亏的绝对波动越大。</p></div>' +
+      '<div class="notice" style="margin:9px 0 4px"><p class="sub">每图 9 个包裹 · 每日限开 '+boxCap()+' 箱 · 标价 ≥2500 为大箱，残货更狠、暴富也更狠</p></div>' +
       grid + detail +
     '</div>' +
     '<div class="card"><h3>侦查技能 <span class="tag">只给线索 · 不改概率</span>' +
@@ -4407,7 +4617,7 @@ function renderCourier(){
             sk.n + '<br><b>' + money(cost) + '</b> <span class="sub">Lv.' + lv + '</span></button>';
         }).join('') +
       '</div>' +
-      '<p class="sub" style="margin-top:6px">' + (S.probeMode ? '正在用【' + PROBES.find(x=>x.k===S.probeMode).n + '】侦查：点一个包裹执行，再点技能取消' : '点技能选中 → 点包裹执行。选中包裹后才能侦查。') + '</p>' +
+      '<p class="sub" style="margin-top:6px">' + (S.probeMode ? '正在用【' + PROBES.find(x=>x.k===S.probeMode).n + '】侦查：点一个包裹执行，再点技能取消' : '选技能 · 点包裹') + '</p>' +
     '</div>';
 }
 function pickBox(i){
@@ -4427,7 +4637,7 @@ function probeUp(){
       return '<div class="item"><span><b>' + sk.n + '</b> <span class="tag">Lv.' + lv + '</span><br><span class="sub">' + sk.d + '</span></span>' +
         (lv >= 3 ? '<span class="tag y">满级</span>' : '<button class="btn ghost" onclick="upgradeProbe(\'' + sk.k + '\')" ' + (S.money < cost ? 'disabled' : '') + '>升级 ' + money(cost) + '</button>') + '</div>';
     }).join('') +
-    '<p class="sub center">升级只降消耗、细化线索描述——满级也看不到年代、真伪、作者。' +
+    '<p class="sub center">升级只降消耗、细化线索' +
     (earlyStage() ? '<b style="color:#7fbf95">创业期 · 前15天且净资产<5万 · 升级半价！</b>' : '') + '</p>' +
     '<button class="btn" onclick="closeMask()">关闭</button>');
 }
@@ -4450,6 +4660,8 @@ function renderAuction(){
     const A = A2;
     const lead = A.leader === 'player' ? '你' : (A.leader === 'none' ? '暂无' : A.ais[A.leader].name);
     const lock = A.busy ? 'disabled' : '';
+    const aliveN = A.ais.filter(function(a,i){ return !A.out[i]; }).length;
+    const passTxt = A.leader === 'none' ? '流拍' : (A.leader === 'player' ? (aliveN ? '按住不加' : '收槌') : '放弃');
     const sk = Object.keys(SKILLS).map(k =>
       '<button class="skbtn '+SKILLS[k].cls+'" onclick="useSkill(\''+k+'\')" '+((A.busy||A.done||(S.ptsBank||0)<SKILLS[k].cost||A.usedSkills[k])?'disabled':'')+'>'+
         SKILLS[k].name+'<br><b>'+SKILLS[k].cost+' 点</b></button>').join('');
@@ -4473,7 +4685,8 @@ function renderAuction(){
         (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
         (A.art || '') +
-        '<div class="price" style="font-size:30px">'+money(A.price)+'<small>当前最高价 · 领先：'+lead+'</small></div>' +
+        '<div class="price" style="font-size:30px">'+money(A.price)+'<small>当前最高价 · 领先：'+lead+' · 场上 '+aliveN+' 人</small></div>' +
+        (A.phase === 'duel' ? '<div class="sub center" style="color:#c8965a">只剩一个对手 · 他再跟一口就到顶</div>' : '') +
         '<div class="airow">' + aiRow + '</div>' +
         clues(A) +
         '<div class="sub center" style="margin:2px 0 6px">战术点 <b style="color:var(--gold2)">'+(S.ptsBank||0)+'</b>/'+ptsCap()+
@@ -4482,14 +4695,14 @@ function renderAuction(){
         (A.trap ? '<p class="sub center" style="color:#c9705a">传闻这件是做局的局，便宜背后有诈，也可能真是漏儿</p>' : '') +
         (bigBidOpen() ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>全押 '+money(S.money)+'</button>' : '') +
         '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>'+(A.busy?'⏳ 对手正在出价…':'加价到 '+money(A.price+minInc(A.est)))+'</button>' +
-        '<button class="btn ghost" onclick="playerPass()" '+lock+'>'+((A.leader==='player'||A.leader==='none')?'收槌':'放弃')+'</button>' +
-        '<p class="sub" style="margin-top:4px">技能只在轮次间隙释放；干扰技能会被 AI 抵抗，没有稳赢战术。</p>' +
+        '<button class="btn ghost" onclick="playerPass()" '+lock+'>'+passTxt+'</button>' +
+        '<p class="sub" style="margin-top:4px">技能只在轮次间隙释放</p>' +
         '</div>' +
       '</div>' +
       '<div class="card"><h3>对手状态</h3>' +
         A.ais.map((a,i)=>'<div class="item"><span>'+a.name+(A.reveal?'<span class="sub"> 它的心理价≈'+money(a.cap)+'</span>':'')+'</span>'+
           '<span class="tag '+ (A.passed[i]?'r':'g') +'">'+(A.passed[i]?'已放弃':'在场')+'</span></div>').join('') +
-        (A.reveal ? '<p class="sub" style="margin-top:8px">心理价是它自己估的，可能看走眼，也可能咬牙虚张——跟得凶不等于一定出大奖。</p>' : '') +
+        (A.reveal ? '<p class="sub" style="margin-top:8px">心理价可能虚张，跟得凶不等于一定出大奖</p>' : '') +
       '</div>';
     return;
   }
@@ -4512,9 +4725,9 @@ function renderAuction(){
     banner('auction', m.name + ' · 拍卖会', m.desc) +
     mapToggleBar() +
     '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
-      '<div class="rk"><b>七成五靠谱</b><span>75% 的拍品实价在估值的 0.2–2 倍，图录估值大体作数。</span></div>' +
-      '<div class="rk"><b>两成有漏</b><span>20% 值 3–20 倍。地摊最容易捡漏，越贵的场子倍数越收敛——几十上百万的拍品，没人会看走眼 100 倍。</span></div>' +
-      '<div class="rk"><b>少数爆冷</b><span>偶尔撞上一件估值压身的大货；估值超过现金三成时开放「全押」，押不押自己判断。</span></div>' +
+      '<div class="rk"><b>七成五靠谱</b><span>75% · 实价 0.2–2 倍</span></div>' +
+      '<div class="rk"><b>两成有漏</b><span>20% · 值 3–20 倍</span></div>' +
+      '<div class="rk"><b>少数爆冷</b><span>估值超现金三成可全押</span></div>' +
     '</div>' +
     ((S.streak||0) >= 2 ? '<div class="card notice"><h3>触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
       '<p class="sub">连败逆袭生效：鉴定捡漏与真迹概率提升 +'+Math.round((0.25+0.1*Math.min(S.streak,5))*30)+'% 相对值。</p></div>' : '') +
@@ -4539,7 +4752,7 @@ function renderAuction(){
         '</div>';
       }).join('') +
       '</div>' +
-      '<p class="sub" style="margin-top:8px">点拍品入场举牌；落槌才付款，专家当场鉴定——图录估值未必准，看走眼还是捡漏，落槌才见分晓。</p>' +
+      '<p class="sub" style="margin-top:8px">点拍品入场举牌 · 落槌才付款</p>' +
     '</div>';
 }
 
@@ -4563,7 +4776,10 @@ function flash(title, html, opts){
   $('#mask-box').scrollTop = 0;
   $('#mask-box').classList.remove('pop'); void $('#mask-box').offsetWidth; $('#mask-box').classList.add('pop');
 }
-function closeMask(){ $('#mask').classList.add('hide'); }
+function closeMask(){
+  $('#mask').classList.add('hide');
+  setTimeout(tryGrandShow, 320);   /* 关掉当前弹层后，若还压着全收集大奖，接着上 */
+}
 /* 点遮罩空白处关闭（内容区点击不关） */
 document.addEventListener('click', function(e){
   const mask = document.getElementById('mask');
@@ -4765,12 +4981,1654 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
 
 </script>
 <script>
+/* ============================================================
+   V4.22 模块插槽层（基建，不含任何玩法）
+   用途：以后加功能只注册模块，不再往旧函数体里塞代码。
+   约定：模块只暴露 init / render / tick / on；
+        模块状态存 S.mods.<name>，随存档一起走。
+   ============================================================ */
+(function(){
+  'use strict';
+
+  /* ---------- 1. CFG：可调数值集中在这里 ---------- */
+  var CFG = {
+    box: {
+      bigPrice: 2500,                     /* 达到这个标价算「大箱」 */
+      tier: {                             /* 分档阈值：废品/残次/仿品/印刷/杂物 */
+        normal: [0.02, 0.09, 0.15, 0.20, 0.35],
+        big:    [0.02, 0.05, 0.08, 0.10, 0.10]
+      }
+    },
+    seat: { fee:20000, depositRate:0.30, inspectRate:0.05, flipRate:0.85 },
+    auction: { exitAt:[1,1,2,3,99], reserve:[0.55,0.55,0.75,0.95,1.15] },
+    store: {
+      step: 2,                                       /* 每次扩容几格 */
+      cost: function(cap){ return Math.round(3000 * Math.pow(2, (cap - 6) / 2)); }
+    }
+  };
+  window.CFG = CFG;
+
+  /* ---------- 2. 模块容器 ---------- */
+  var G = { mods:{}, hooks:{ day:[], render:[], box:[] }, seq:[] };
+  window.G = G;
+
+  G.reg = function(name, mod){
+    if(!name || !mod) return;
+    if(G.mods[name]){ console.warn('[mod] 重复注册', name); return; }
+    G.mods[name] = mod; G.seq.push(name);
+    try{ if(typeof mod.init === 'function') mod.init(); }
+    catch(e){ console.error('[mod:init]', name, e); }
+  };
+
+  G.on = function(evt, fn){
+    if(!G.hooks[evt] || typeof fn !== 'function') return;
+    G.hooks[evt].push(fn);
+  };
+
+  G.emit = function(evt, data){
+    var list = G.hooks[evt]; if(!list) return;
+    for(var i=0;i<list.length;i++){
+      try{ list[i](data); }catch(e){ console.error('[mod:on]', evt, e); }
+    }
+  };
+
+  G.render = function(){
+    for(var i=0;i<G.seq.length;i++){
+      var n = G.seq[i], m = G.mods[n];
+      if(m && typeof m.render === 'function'){
+        try{ m.render(); }catch(e){ console.error('[mod:render]', n, e); }
+      }
+    }
+    G.emit('render', {});                /* 给非模块脚本留的口子；模块本身用 render() 即可 */
+  };
+
+  G.tick = function(day){
+    for(var i=0;i<G.seq.length;i++){
+      var n = G.seq[i], m = G.mods[n];
+      if(m && typeof m.tick === 'function'){
+        try{ m.tick(day); }catch(e){ console.error('[mod:tick]', n, e); }
+      }
+    }
+    G.emit('day', { day: day });
+  };
+
+  /* ---------- 3. Bridge：模块碰旧世界的唯一通道 ---------- */
+  var B = {
+    get S(){ return (typeof S !== 'undefined') ? S : null; },
+    get money(){ return B.S ? (B.S.money|0) : 0; },
+    get day(){ return B.S ? (B.S.day|0) : 0; },
+    get ready(){ return !!(B.S && typeof B.S.money === 'number'); },
+    netWorth: function(){ try{ return netWorth(); }catch(e){ return 0; } },
+
+    spend: function(n){
+      var s = B.S; if(!s || s.money < n) return false;
+      s.money -= n;
+      try{ saveGame(); renderAll(); }catch(e){}
+      return true;
+    },
+    earn: function(n){
+      var s = B.S; if(!s) return;
+      s.money += n;
+      try{ saveGame(); renderAll(); }catch(e){}
+    },
+    /* 允许扣成负数：赔款、医药费一类，走游戏原有的破产保底逻辑 */
+    adjust: function(n){
+      var s = B.S; if(!s) return 0;
+      s.money += n;
+      try{ saveGame(); }catch(e){}
+      return s.money;
+    },
+
+    toast:  function(m){ try{ say(m); }catch(e){} },
+    panel:  function(html, title){ try{ flash(typeof title === 'string' ? title : '', html); }catch(e){} },
+    close:  function(){ try{ closeMask(); }catch(e){} },
+    save:   function(){ try{ saveGame(); }catch(e){} },
+    refresh:function(){ try{ renderAll(); }catch(e){} },
+
+    /* 模块私有状态：落在 S.mods.<key>，跟存档一起存 */
+    state: function(key){
+      var s = B.S; if(!s) return {};
+      if(!s.mods) s.mods = {};
+      if(!s.mods[key]) s.mods[key] = {};
+      return s.mods[key];
+    }
+  };
+  window.Bridge = B;
+
+  /* ---------- 4. 挂载：包装旧函数，函数体一行不动 ---------- */
+  var lock = false;
+
+  function wrap(name, after){
+    var orig = window[name];
+    if(typeof orig !== 'function'){ console.warn('[mod] 找不到可挂载的', name); return false; }
+    window[name] = function(){
+      var r = orig.apply(this, arguments);
+      if(lock) return r;                  /* 模块内部再触发渲染时，只跑原函数，不递归 */
+      lock = true;
+      try{ after.apply(this, arguments); }
+      catch(e){ console.error('[mod:hook]', name, e); }
+      finally{ lock = false; }
+      return r;
+    };
+    window[name].__hooked = true;         /* 方便排查：确认这个函数已被挂载 */
+    return true;
+  }
+
+  wrap('renderAll', function(){ if(B.ready) G.render(); });
+  wrap('settleDay', function(){ G.tick(B.day); if(B.ready) G.render(); });
+  wrap('openBox',   function(bi){ G.emit('box', { box: bi }); });
+
+  /* ---------- 5. 自检模块：只在 ?dev 下显示，正式环境不渲染 ---------- */
+  G.reg('diag', (function(){
+    var el = null, last = '';
+    function dev(){ return /[?&]dev(=|&|$)/.test(location.search); }
+    function paint(){
+      if(!dev()){ if(el){ el.remove(); el = null; } return; }
+      if(!el){
+        el = document.createElement('div');
+        el.id = 'mod-diag';
+        el.style.cssText = 'position:fixed;left:8px;bottom:100px;z-index:95;font:11px/1.65 ui-monospace,monospace;' +
+          'color:#d8c9a8;background:rgba(20,16,12,.88);border:1px solid #4a3f2e;border-radius:8px;' +
+          'padding:6px 8px;pointer-events:none;white-space:pre;max-width:70vw';
+        document.body.appendChild(el);
+      }
+      var s = Bridge.S || {};
+      var txt = 'mods ' + G.seq.join('/') +
+        '\nday ' + s.day + ' · money ' + (s.money|0) +
+        '\nhooks ' + G.hooks.day.length + '/' + G.hooks.render.length + '/' + G.hooks.box.length;
+      if(txt !== last){ el.textContent = txt; last = txt; }
+    }
+    return { render: paint, tick: paint };
+  })());
+
+  console.log('[mod] 插槽就绪 · 模块 ' + G.seq.join(',') + ' · 旧函数体 0 行改动');
+})();
+</script>
+<script>
+/* ============================================================
+   V4.23 意外事件「街上的事」
+   间隔随机：多数隔两三天到一周，偶尔安静半个月。
+   好坏都有，不限次数，最近四次不重样。
+   独立模块，整块删掉不影响任何旧功能。
+   ============================================================ */
+(function(){
+  var G = window.G, B = window.Bridge;
+  if(!G || !B) return;
+
+  var KEY = 'fate';
+  var st = null, cur = null, busy = false;
+
+  function state(){
+    st = B.state(KEY);
+    if(typeof st.next !== 'number') st.next = (B.day || 1) + 3;
+    if(!Array.isArray(st.log)) st.log = [];
+    if(typeof st.count !== 'number') st.count = 0;
+    return st;
+  }
+
+  /* 间隔分布：多数隔三到七天，偶尔第二天就来，偶尔安静十几天 */
+  function rollGap(){
+    var r = Math.random();
+    if(r < 0.18) return 1 + Math.floor(Math.random() * 2);   /* 1-2 天 */
+    if(r < 0.50) return 3 + Math.floor(Math.random() * 2);   /* 3-4 天 */
+    if(r < 0.78) return 5 + Math.floor(Math.random() * 3);   /* 5-7 天 */
+    if(r < 0.90) return 8 + Math.floor(Math.random() * 3);   /* 8-10 天 */
+    if(r < 0.97) return 11 + Math.floor(Math.random() * 5);  /* 11-15 天 */
+    return 16 + Math.floor(Math.random() * 13);              /* 16-28 天 */
+  }
+
+  /* 金额跟着净资产走，前期不痛不痒，后期有肉有血 */
+  function cash(a, b, lo, hi){
+    var v = B.netWorth() * (a + Math.random() * (b - a));
+    return Math.max(lo, Math.min(hi, Math.round(v / 10) * 10));
+  }
+
+  function giveItem(g, toMuseum){
+    var it = genGiftLoot(g), s = B.S;
+    try{ dexDiscover(it.name); }catch(e){}
+    if(toMuseum && s.museum.length < 40){
+      s.museum.push({ name:it.name, value:it.base, ticket:museumTicketOf(it.base), art:it.art, swap:0 });
+      it.where = 'museum';
+    } else if(s.store.length < s.storeCap){
+      s.store.push({ name:it.name, base:it.base, art:it.art, map:MAPS[s.map].name, gift:1 });
+      it.where = 'store';
+    } else {
+      it.cash = Math.max(100, sellPrice(it.base));
+      B.adjust(it.cash);
+      it.where = 'cash';
+    }
+    return it;
+  }
+
+  function where(it){
+    if(it.where === 'museum') return '已直接进博物馆';
+    if(it.where === 'cash')  return '库房满了，折现 ' + money(it.cash);
+    return '已收进库房';
+  }
+
+  /* ---------------- 事件池 ---------------- */
+  var POOL = [
+
+    { id:'purse', tone:'good', w:12, title:'路边的信封',
+      body: function(){
+        var v = [
+          '巷口的地上躺着一只牛皮纸信封，鼓鼓囊囊。风把一角吹得一掀一掀，四下一个人也没有。',
+          '送完一趟货回来，你看见自己车筐里多了个信封。不记得什么时候放进去的。',
+          '台阶上压着一只信封，边角被雨水洇深了一圈，看不出放在这儿几天了。',
+          '你把门口扫到一半，扫帚碰到个硬东西，拨开落叶，是一只没写字的信封。'
+        ];
+        return v[Math.floor(Math.random() * v.length)];
+      },
+      choices: [{ label:'捡起来', run: function(){
+        var g = cash(0.008, 0.025, 200, 30000); B.adjust(g);
+        return '信封里是 ' + money(g) + ' 现金。你回头看了一眼，巷子还是空的。<br><br>现金 +' + money(g);
+      }}]},
+
+    { id:'car', tone:'good', w:7, title:'门口的车抛锚了',
+      body: function(){ return '一辆黑车在你店门口趴了窝，车主蹲在轮胎边，西装袖子挽到胳膊肘。他抬头看你：师傅，能搭把手吗？'; },
+      choices: [
+        { label:'帮他换胎', run: function(){
+            if(Math.random() < 0.6){
+              var g = cash(0.012, 0.03, 500, 40000); B.adjust(g);
+              return '胎换好了，他掏出一沓钱塞给你，没数，转身上车就走。<br><br>现金 +' + money(g);
+            }
+            var it = giveItem(4, false);
+            return '胎换好了。他打开后备箱翻了半天，塞给你一件东西：拿着，家里用不上。<br><br>获得【' + it.name + '】，' + where(it);
+          }},
+        { label:'借他个电话', ghost:true, run: function(){
+            var g = cash(0.002, 0.005, 100, 3000); B.adjust(g);
+            return '他打完电话，从钱包里抽了几张给你，说了句谢了。<br><br>现金 +' + money(g);
+          }}
+      ]},
+
+    { id:'donate', tone:'good', w:5, title:'门口多了只木箱',
+      body: function(){ return '早上开门，台阶上放着一只木箱，钉得严严实实。盖子上用粉笔写了两个字：送你。'; },
+      choices: [{ label:'撬开', run: function(){
+        var it = giveItem(6, true);
+        return '箱子里垫着稻草，中间卧着一件【' + it.name + '】，估值 ' + money(it.base) + '。<br><br>日票 +' + money(museumTicketOf(it.base)) + ' · ' + where(it);
+      }}]},
+
+    { id:'boxes', tone:'good', w:9, title:'门口堆着三个包裹',
+      body: function(){ return '不知道谁放的，单号是空的，收件人写着你店名。三个都挺沉，摇一摇，里头有东西在响。'; },
+      choices: [{ label:'拆开', run: function(){
+        var lines = [], got = 0;
+        for(var i=1;i<=3;i++){
+          var r = Math.random();
+          if(r < 0.15){ lines.push('第 ' + i + ' 个是空的，只有几层气泡膜。'); }
+          else if(r < 0.55){
+            var v = Math.round(rnd(80, 400)); B.adjust(v); got += v;
+            lines.push('第 ' + i + ' 个是些零碎，卖了 ' + money(v) + '。');
+          } else {
+            var it = giveItem(int(1, 3), false); got += it.base;
+            lines.push('第 ' + i + ' 个是【' + it.name + '】，值 ' + money(it.base) + '。');
+          }
+        }
+        return lines.join('<br>') + '<br><br>三个箱子合计 ' + money(got) + '。';
+      }}]},
+
+    { id:'cat', tone:'good', w:7, title:'卡在缝里的橘猫',
+      body: function(){ return '一只橘猫卡在电线杆和墙的缝里，叫得撕心裂肺。你搬梯子把它抱下来，它脖子上的牌子写着一串电话。'; },
+      choices: [
+        { label:'打过去', run: function(){
+            var g = cash(0.01, 0.022, 300, 20000); B.adjust(g);
+            st.kind = (st.kind || 0) + 1; B.save();
+            if(Math.random() < 0.3){
+              var it = giveItem(4, false);
+              return '猫主人赶来，抱着猫一个劲道谢，硬塞给你 ' + money(g) + '，临走又从包里掏出一件东西。<br><br>现金 +' + money(g) + '，获得【' + it.name + '】';
+            }
+            return '猫主人赶来，抱着猫一个劲道谢，硬塞给你 ' + money(g) + '。<br><br>现金 +' + money(g);
+          }},
+        { label:'喂点水，让它自己走', ghost:true, run: function(){
+            return '猫喝了两口，蹭了蹭你的裤腿，翻墙走了。牌子上的电话你终究没打。';
+          }}
+      ]},
+
+    { id:'bird', tone:'good', w:5, title:'撞在玻璃上的鸟',
+      body: function(){ return '一只小鸟撞在玻璃上，晕在窗台。你把它放进纸盒，喂了点水。下午它扑棱两下，飞走了。'; },
+      choices: [{ label:'接着忙自己的', run: function(){
+        var it = giveItem(1, false);
+        st.kind = (st.kind || 0) + 1; B.save();
+        return '傍晚关窗，窗台上多了一样东西，像是从哪儿叼来的：【' + it.name + '】。<br><br>值 ' + money(it.base) + ' · ' + where(it);
+      }}]},
+
+    { id:'neighbor', tone:'good', w:8, title:'老张的纸箱',
+      body: function(){ return '老张抱着一只纸箱站在门口。儿子接他去外地，这些破烂带不走，你要是不嫌弃就留着。'; },
+      choices: [{ label:'收下', run: function(){
+        var s = B.S; s.free = (s.free || 0) + 1;
+        return '箱子里塞着七八个没拆的快递，都还没过保质期。<br><br>今天的免费包裹 +1';
+      }}]},
+
+    { id:'fall', tone:'bad', w:10, title:'台阶上滑了一跤',
+      body: function(){
+        var v = [
+          '下雨，台阶上的青苔没清。你一脚踩空，膝盖磕在门槛上，半天没爬起来。',
+          '搬箱子下楼，最后一阶踩空了。箱子飞出去，你坐在地上揉脚踝。',
+          '巷子里的地砖翘起来一块，你光顾着看手机，脚尖正好勾住。',
+          '卷帘门卡住了，你踮脚去拽，整个人往后仰过去，后脑勺撞在墙上。'
+        ];
+        return v[Math.floor(Math.random() * v.length)];
+      },
+      choices: [{ label:'去诊所', run: function(){
+        var g = cash(0.005, 0.015, 150, 20000); B.adjust(-g);
+        return '拍片、上药、包扎，一套下来 ' + money(g) + '。医生让你少爬楼梯，你点头，回头继续搬箱子。<br><br>支出 ' + money(g);
+      }}]},
+
+    { id:'leak', tone:'bad', w:8, title:'库房漏水了',
+      cond: function(s){ return s.store.length > 0; },
+      body: function(){
+        var v = [
+          '楼上水管爆了，水顺着墙缝渗下来，靠墙那排货全泡在水里。',
+          '连着下了三天雨，屋顶的老缝开始滴水，正对着你堆货的角落。',
+          '半夜一声闷响，你起来看，是墙上那根老管子的接头崩了。'
+        ];
+        return v[Math.floor(Math.random() * v.length)];
+      },
+      choices: [
+        { label:'赶紧抢救', run: function(){
+            var s = B.S, cost = cash(0.003, 0.008, 100, 8000);
+            B.adjust(-cost);
+            var lost = 0;
+            if(s.store.length){ s.store.splice(Math.floor(Math.random() * s.store.length), 1); lost = 1; }
+            return '你叫上两个人一起搬，泡得最狠的那件还是救不回来。<br><br>抢救花了 ' + money(cost) + '，损失 ' + lost + ' 件货。';
+          }},
+        { label:'随它去', run: function(){
+            var s = B.S, n = Math.min(s.store.length, 2 + Math.floor(Math.random() * 2)), names = [];
+            for(var i=0;i<n;i++){
+              if(!s.store.length) break;
+              var idx = Math.floor(Math.random() * s.store.length);
+              names.push(s.store[idx].name); s.store.splice(idx, 1);
+            }
+            return '水退了以后，墙角那排货已经发霉。<br><br>损失 ' + names.length + ' 件：' + (names.join('、') || '几件旧货');
+          }}
+      ]},
+
+    { id:'theft', tone:'bad', w:6, title:'后窗被撬了',
+      cond: function(s){ return s.museum.length > 0; },
+      body: function(){
+        var s = B.S;
+        if(!s.museum.length){ cur.victim = null; return '后窗的插销被剪断，玻璃碎了一地。展柜是空的，你还没什么可偷的。'; }
+        var idx = 0;
+        for(var i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[idx].value) idx = i;
+        cur.victim = idx;
+        return '后窗的插销被剪断，玻璃碎了一地。展柜空了一格——丢的是【' + s.museum[idx].name + '】，估值 ' + money(s.museum[idx].value) + '。';
+      },
+      choices: [
+        { label:'悬赏追回', run: function(){
+            var s = B.S;
+            if(cur.victim === null || !s.museum[cur.victim]) return '你翻遍了通讯录，也没找到能帮上忙的人。';
+            var v = s.museum[cur.victim], fee = Math.max(200, Math.round(v.value * 0.3 / 10) * 10);
+            B.adjust(-fee);
+            if(Math.random() < 0.65) return '钱递出去第三天，东西被送了回来，包在旧毛巾里，一样没少。<br><br>悬赏花了 ' + money(fee) + '，藏品已归位。';
+            s.museum.splice(cur.victim, 1);
+            st.lost = true; B.save();
+            return '钱花了，人没找到。那件东西再也没回来。<br><br>损失 ' + money(v.value) + '，另付悬赏 ' + money(fee);
+          }},
+        { label:'不追了', run: function(){
+            var s = B.S;
+            if(cur.victim === null || !s.museum[cur.victim]) return '你把碎玻璃扫了，换了把新锁，没再提这件事。';
+            var v = s.museum[cur.victim];
+            s.museum.splice(cur.victim, 1);
+            st.lost = true; B.save();
+            return '你把碎玻璃扫了，换了把新锁，没再提这件事。<br><br>【' + v.name + '】永久失去，估值 ' + money(v.value);
+          }}
+      ]},
+
+    { id:'report', tone:'bad', w:7, title:'有人举报你卖假货',
+      body: function(){ return '市监的人上门，拿着一份举报材料，说你上个月卖出去的一件东西是赝品。'; },
+      choices: [
+        { label:'认罚', run: function(){
+            var g = cash(0.01, 0.02, 300, 30000); B.adjust(-g);
+            return '罚款 ' + money(g) + '，当场结清。临走时对方说了句：下回进货看清楚。<br><br>支出 ' + money(g);
+          }},
+        { label:'找人说说情', run: function(){
+            var g = cash(0.01, 0.02, 300, 30000), fee = Math.round(g * 0.4);
+            B.adjust(-fee);
+            if(Math.random() < 0.55) return '一顿饭的工夫，事情压下去了，只花了请客的 ' + money(fee) + '。';
+            var fine = Math.round(g * 1.5); B.adjust(-fine);
+            return '话没说到位，反而被认定态度不好。<br><br>请客 ' + money(fee) + '，罚款 ' + money(fine);
+          }}
+      ]},
+
+    { id:'buyer', tone:'bad', w:6, title:'买家堵在门口',
+      body: function(){ return '一个中年男人拎着东西站在店门口，嗓门很大：你这儿买的，人家说是新的！'; },
+      choices: [
+        { label:'退货赔钱', run: function(){
+            var g = cash(0.006, 0.012, 200, 15000); B.adjust(-g);
+            return '你把钱退了，东西收回来，转手扔进了杂物堆。<br><br>支出 ' + money(g);
+          }},
+        { label:'硬扛', run: function(){
+            var g = cash(0.002, 0.005, 100, 6000); B.adjust(-g);
+            return '你让他去鉴定，他骂骂咧咧走了，在门口站了一下午，赶跑了两个客人。<br><br>当天少赚 ' + money(g);
+          }}
+      ]},
+
+    { id:'rival', tone:'neutral', w:5, title:'老周在门口放话',
+      body: function(){ return '老周在拍卖行门口跟人聊天，声音不小：下回他举牌，我跟他顶到底。'; },
+      choices: [
+        { label:'懒得理他', run: function(){
+            var s = B.S;
+            if(Math.random() < 0.5 && s.store.length){
+              var i = Math.floor(Math.random() * s.store.length), it = s.store[i];
+              var p = Math.round(sellPrice(it.base) * 1.3);
+              s.store.splice(i, 1); B.adjust(p);
+              return '第二天他倒是先来了，把你库里那件【' + it.name + '】按高出三成的价买走了，走的时候还哼着歌。<br><br>现金 +' + money(p);
+            }
+            var g = cash(0.002, 0.004, 80, 3000); B.adjust(-g);
+            return '这话传出去，当天来问价的人少了一半。<br><br>少赚 ' + money(g);
+          }},
+        { label:'请他喝一杯', ghost:true, run: function(){
+            B.adjust(-200);
+            return '两杯下肚，他说都是混口饭吃。散场时他拍拍你肩膀：下回拍卖，我不跟你抢。<br><br>支出 ' + money(200);
+          }}
+      ]},
+
+    { id:'dog', tone:'neutral', w:6, title:'门口来了条黄狗',
+      body: function(){ return '一条黄狗趴在卷帘门下，瘦得肋骨根根分明，看你出来也不躲。'; },
+      choices: [
+        { label:'给它买根肠', run: function(){
+            B.adjust(-30);
+            st.kind = (st.kind || 0) + 1; B.save();
+            if(Math.random() < 0.5){
+              var it = giveItem(1, false);
+              return '它吃完没走，第二天叼了样东西放在门口：【' + it.name + '】。<br><br>支出 ' + money(30) + '，' + where(it);
+            }
+            return '它吃完就跑了，再没回来。<br><br>支出 ' + money(30);
+          }},
+        { label:'把门关上', ghost:true, run: function(){
+            return '你把卷帘门放下来一半。它看了你一会儿，自己走了。';
+          }}
+      ]},
+
+    /* ---------------- 条件事件：只有你混到这个份上，才会遇上 ---------------- */
+
+    { id:'sketch', tone:'good', w:6, title:'美院学生来借场地',
+      cond: function(s){ return s.museum.length >= 3; },
+      body: function(){ return '三个背画板的学生站在门口，问能不能进博物馆临摹两天。带头的那个说，场地费不会让你白出。'; },
+      choices: [
+        { label:'让他们进门', run: function(){
+            var s = B.S, sum = 0, i;
+            for(i=0;i<s.museum.length;i++) sum += s.museum[i].value;
+            var g = Math.max(150, Math.min(45000, Math.round(sum * 0.045 / 10) * 10));
+            B.adjust(g);
+            if(Math.random() < 0.25 && s.museum.length){
+              var k = Math.floor(Math.random() * s.museum.length), it = s.museum[k], before = it.value;
+              it.value = Math.max(50, Math.round(before * 0.6 / 10) * 10);
+              it.ticket = museumTicketOf(it.value);
+              return '两天下来收了 ' + money(g) + '。人走了以后你在展柜前站了一会儿才看出来，【' + it.name + '】的边沿磕掉一小块。<br><br>场地费 +' + money(g) + '，估值 ' + money(before) + ' 变成 ' + money(it.value);
+            }
+            return '两天下来收了 ' + money(g) + '。走的时候学生把画架收得整整齐齐，还把门槛扫了。<br><br>场地费 +' + money(g);
+          }},
+        { label:'在门口画就行', run: function(){
+            var s = B.S, sum = 0, i;
+            for(i=0;i<s.museum.length;i++) sum += s.museum[i].value;
+            var g = Math.max(80, Math.min(15000, Math.round(sum * 0.014 / 10) * 10));
+            B.adjust(g);
+            return '他们搬了三个小马扎坐在台阶上，画了一下午门脸。<br><br>收了 ' + money(g);
+          }},
+        { label:'说馆里在整理', ghost:true, run: function(){
+            return '他们道了谢，去了街对面那家。';
+          }}
+      ]},
+
+    { id:'guild', tone:'neutral', w:5, title:'收藏协会的空位',
+      cond: function(s){ var sum = 0, i; for(i=0;i<s.museum.length;i++) sum += s.museum[i].value; return sum >= 60000; },
+      body: function(){ return '一个穿中山装的老先生递来一张烫金名片，说市里收藏协会有个空位，问你有没有兴趣。会费不便宜。'; },
+      choices: [
+        { label:'入会', run: function(){
+            var fee = cash(0.01, 0.02, 800, 15000);
+            if(B.S.money < fee) return '你翻了翻账本，这个月的现金实在腾不出来，只好把名片收进抽屉。';
+            B.adjust(-fee); st.guild = true; B.save();
+            return '会费 ' + money(fee) + '，一次交清。老先生把你的名字写进册子，说以后街面上有什么事，报协会的名字。<br><br>支出 ' + money(fee) + ' · 此后街上的好事更容易找上你';
+          }},
+        { label:'婉拒', ghost:true, run: function(){
+            return '你说自己庙小，担不起。老先生笑了笑，名片还是留下了。';
+          }}
+      ]},
+
+    { id:'clutter', tone:'bad', w:7, title:'消防通道堆满了',
+      cond: function(s){ return s.store.length >= 8; },
+      body: function(){ return '街道的人来转了一圈，说你门口到楼梯口那一排货把消防通道占了，让三天内清出来。'; },
+      choices: [
+        { label:'租下隔壁那间', run: function(){
+            var s = B.S, cap = s.storeCap || 6;
+            var sc = (window.CFG && CFG.store && CFG.store.cost) ? CFG.store.cost(cap) : Math.round(2000 * Math.pow(2, cap - 6));
+            /* 一次拿 4 格，等于连做两次扩容；收官方价的六五折，便宜但不白送 */
+            var fee = Math.round(sc * 3 * 0.65 / 10) * 10;
+            if(s.money < fee) return '你算了算，这笔钱现在拿不出来，只好想别的办法。';
+            B.adjust(-fee); s.storeCap = cap + 4; B.save();
+            return '隔壁空了很久，房东要价不高。你把墙打通，货全挪了过去。<br><br>支出 ' + money(fee) + ' · 库房容量 +4';
+          }},
+        { label:'低价清一批', run: function(){
+            var s = B.S, names = [], got = 0;
+            for(var i=0;i<3;i++){
+              if(!s.store.length) break;
+              var k = Math.floor(Math.random() * s.store.length), it = s.store[k];
+              var p = Math.max(50, Math.round(sellPrice(it.base) * 0.6));
+              s.store.splice(k, 1); got += p; names.push(it.name);
+            }
+            B.adjust(got);
+            return '你把三件货摆在门口，挂了张清仓的牌子，半天出完。<br><br>' + (names.join('、') || '几件旧货') + '<br>现金 +' + money(got);
+          }},
+        { label:'先拖着', ghost:true, run: function(){
+            if(Math.random() < 0.4){
+              var g = cash(0.006, 0.012, 200, 12000); B.adjust(-g);
+              return '拖到第五天，罚单还是来了。<br><br>支出 ' + money(g);
+            }
+            return '你把货往里挪了半米，勉强让开了通道。检查的人看了两眼，没说什么。';
+          }}
+      ]},
+
+    { id:'debt', tone:'neutral', w:6, title:'老李拿东西抵账',
+      cond: function(s){ return s.money < 2000; },
+      body: function(){ return '常来的老李站在门口搓手，说上回赊的那笔钱实在还不上了，家里有件东西，问你要不要拿去抵。'; },
+      choices: [
+        { label:'收下抵账', run: function(){
+            var it = giveItem(2, false);
+            return '他把东西放在柜台上，说了声对不住，走了。你翻了翻，是【' + it.name + '】，值 ' + money(it.base) + '。<br><br>' + where(it);
+          }},
+        { label:'再宽他几天', run: function(){
+            var s = B.S; s.free = (s.free || 0) + 1; B.save();
+            return '你摆摆手说算了，什么时候有什么时候给。他愣了一下，出门时把门口那堆纸箱顺走卖了。<br><br>今天的免费包裹 +1';
+          }}
+      ]},
+
+    { id:'hawker', tone:'neutral', w:6, title:'巷口的内部货',
+      cond: function(){ if(!st) state(); return typeof st.lastBox === 'number' && (B.day - st.lastBox) >= 3; },
+      body: function(){ return '巷口蹲着个人，脚边一只蛇皮袋，拉链只拉了一半。他说是仓库里流出来的内部货，不还价，一口价。'; },
+      choices: [
+        { label:'掏钱', run: function(){
+            var price = cash(0.008, 0.016, 300, 9000);
+            if(B.S.money < price) return '你摸了摸口袋，钱不够。他看了你一眼，把袋子往怀里搂了搂。';
+            B.adjust(-price);
+            if(Math.random() < 0.6){
+              var it = giveItem(5, false);
+              return '他收了钱，把袋子往你手里一塞就走了。<br><br>支出 ' + money(price) + ' · 获得【' + it.name + '】，值 ' + money(it.base) + ' · ' + where(it);
+            }
+            return '袋子倒出来，是一堆压扁的纸盒和两只断了腿的塑料衣架。<br><br>支出 ' + money(price);
+          }},
+        { label:'不买', ghost:true, run: function(){
+            return '他看你不接话，把拉链拉上，往巷子深处去了。';
+          }}
+      ]},
+
+    { id:'shadow', tone:'bad', w:5, title:'那人又来了',
+      cond: function(){ if(!st) state(); return !!st.lost; },
+      body: function(){ return '你在门口看见一个人，鞋跟磨得歪向一边。上回撬窗的就是这双鞋。他也看见你了，没走。'; },
+      choices: [
+        { label:'报警', run: function(){
+            B.adjust(-500);
+            if(Math.random() < 0.5){
+              st.lost = false; B.save();
+              var g = cash(0.03, 0.06, 800, 50000); B.adjust(g);
+              return '人在所里待了半天，托人把东西退了回来，还补了一笔钱。<br><br>支出 ' + money(500) + ' · 追回 ' + money(g);
+            }
+            return '笔录做完，人放了，东西还是没有下落。<br><br>支出 ' + money(500);
+          }},
+        { label:'自己跟上去', run: function(){
+            if(Math.random() < 0.35){
+              st.lost = false; B.save();
+              var g = cash(0.02, 0.05, 500, 40000); B.adjust(g);
+              return '你跟了两条街，在一家当铺门口把他堵住了。他没敢动手，把东西还了，还赔了一笔。<br><br>现金 +' + money(g);
+            }
+            var med = cash(0.004, 0.01, 200, 10000); B.adjust(-med);
+            return '拐角处他回过头。你还没看清，肋骨上就挨了一下。<br><br>医药费 ' + money(med);
+          }},
+        { label:'当没看见', ghost:true, run: function(){
+            return '你转身进门，把卷帘门拉到底。';
+          }}
+      ]},
+
+    { id:'press', tone:'good', w:5, title:'区报的记者来了',
+      cond: function(s){ return s.museum.length >= 10; },
+      body: function(){ return '区报的记者扛着相机来，说想写一篇老城区私人收藏的稿子，问你能不能进去拍。'; },
+      choices: [
+        { label:'让他拍', run: function(){
+            var s = B.S, sum = 0, i;
+            for(i=0;i<s.museum.length;i++) sum += s.museum[i].value;
+            var g = Math.max(300, Math.min(50000, Math.round(sum * 0.05 / 10) * 10));
+            B.adjust(g);
+            return '稿子登在周末版，占了大半个版面。之后两天来的人明显多了，门口那只铁皮盒塞了不少零钱。<br><br>参观收入 +' + money(g);
+          }},
+        { label:'只拍门脸', run: function(){
+            B.adjust(150);
+            return '他拍了张门脸，问了两个问题就走了。稿子登出来只有一小块。<br><br>稿费 +' + money(150);
+          }}
+      ]},
+
+    { id:'appraise', tone:'neutral', w:6, title:'拎放大镜的老头',
+      cond: function(s){ return s.store.length >= 5; },
+      body: function(){ return '一个拎着放大镜的老头挨家挨户敲门，说能看货，看不准不要钱。'; },
+      choices: [
+        { label:'让他看', run: function(){
+            var fee = cash(0.005, 0.01, 200, 6000);
+            if(B.S.money < fee) return '你摸了摸口袋，说改天吧。他也不恼，往下一家去了。';
+            B.adjust(-fee);
+            var s = B.S, k = 0, i;
+            for(i=1;i<s.store.length;i++) if(s.store[i].base > s.store[k].base) k = i;
+            var it = s.store[k], before = it.base;
+            if(Math.random() < 0.5){
+              it.base = Math.round(before * 1.25);
+              return '他对着光看了很久，说这是好东西，你之前低估了。<br><br>鉴定费 ' + money(fee) + ' · 【' + it.name + '】估值 ' + money(before) + ' 变成 ' + money(it.base);
+            }
+            it.base = Math.max(50, Math.round(before * 0.7));
+            return '他看了半分钟就放下了，说这是后仿的，工不对。<br><br>鉴定费 ' + money(fee) + ' · 【' + it.name + '】估值 ' + money(before) + ' 变成 ' + money(it.base);
+          }},
+        { label:'不用', ghost:true, run: function(){
+            return '你说自己看货还行，把门关上了。';
+          }}
+      ]},
+
+    { id:'kids', tone:'neutral', w:6, title:'一颗球砸了玻璃',
+      cond: function(s){ return (s.day || 1) >= 15; },
+      body: function(){ return '一颗球从巷子里飞过来，玻璃碎了一角。隔壁小孩站在那儿，手里还攥着球拍。'; },
+      choices: [
+        { label:'找他家长', run: function(){
+            var g = cash(0.003, 0.008, 200, 8000); B.adjust(g);
+            return '他妈拎着孩子过来赔了钱，一路数落。孩子低着头，眼睛往你货架上看。<br><br>赔偿 +' + money(g);
+          }},
+        { label:'算了', run: function(){
+            st.kind = (st.kind || 0) + 1;
+            var s = B.S; s.free = (s.free || 0) + 1; B.save();
+            return '你说算了，下回往空地打。第二天他抱着一摞纸箱站在门口，说是帮你收的。<br><br>今天的免费包裹 +1';
+          }}
+      ]},
+
+    { id:'offer', tone:'neutral', w:5, title:'有人想买你最好的那件',
+      cond: function(s){
+        var mx = 0, i;
+        for(i=0;i<s.museum.length;i++) if(s.museum[i].value > mx) mx = s.museum[i].value;
+        return mx >= 30000;
+      },
+      body: function(){
+        var s = B.S, k = 0, i;
+        for(i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[k].value) k = i;
+        return '一个拄拐的老先生在展柜前站了半小时，最后抬头问你：【' + s.museum[k].name + '】，卖不卖？他出价不低。';
+      },
+      choices: [
+        { label:'卖', run: function(){
+            var s = B.S, k = 0, i;
+            for(i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[k].value) k = i;
+            var it = s.museum[k], p = Math.round(it.value * 1.45 / 10) * 10;
+            s.museum.splice(k, 1); B.adjust(p);
+            return '他数钱的时候手很稳。东西包好，他抱在怀里，走得比来时慢。<br><br>现金 +' + money(p) + ' · 【' + it.name + '】已出手';
+          }},
+        { label:'不卖', run: function(){
+            st.kind = (st.kind || 0) + 1; B.save();
+            return '他点点头说理解，留下名片，又买了一张年票。';
+          }}
+      ]},
+
+    { id:'stray', tone:'neutral', w:5, title:'它把崽子带来了',
+      cond: function(){ if(!st) state(); return (st.kind || 0) >= 1; },
+      body: function(){ return '卷帘门拉到一半，一只橘猫从缝里钻进来，后头跟着三只小的。它熟门熟路地跳上柜台，回头看你。'; },
+      choices: [
+        { label:'留下', run: function(){
+            st.pet = B.day; B.save();
+            return '你找出一个旧纸箱，垫了件不穿的T恤。它趴进去就不动了。<br><br>往后它隔一阵会叼点东西回来';
+          }},
+        { label:'赶出去', ghost:true, run: function(){
+            return '你跺了跺脚。它看了你两秒，叼起一只崽子，从缝里走了。';
+          }}
+      ]},
+
+    { id:'cousin', tone:'neutral', w:5, title:'表弟来投奔',
+      cond: function(s){ return (s.day || 1) >= 25; },
+      body: function(){ return '一个自称你表弟的年轻人拎着行李箱站在门口，说在城里找了半个月工作没找着，想在你那儿挤几天。'; },
+      choices: [
+        { label:'让他住下', run: function(){
+            B.adjust(-300); st.cousin = B.day; B.save();
+            return '你把里屋那张折叠床支起来。他睡得很沉，半夜还在说梦话。<br><br>支出 ' + money(300) + ' · 半个月伙食';
+          }},
+        { label:'给点车费', run: function(){
+            B.adjust(-200);
+            return '你塞给他两百块，说车站往东走两个路口。他接过去，没抬头。<br><br>支出 ' + money(200);
+          }}
+      ]}
+  ];
+
+  /* ---------------- 展示 ---------------- */
+  function toneOf(t){
+    if(t === 'bad') return { c:'#c9705a', n:'出了点事' };
+    if(t === 'good') return { c:'#7fbf95', n:'街上的事' };
+    return { c:'#c09a6a', n:'街上的事' };
+  }
+
+  /* 条件事件：cond 返回 false 就不进池子。不满足条件的事，不该发生在你身上 */
+  function okCond(e){
+    if(!e.cond) return true;
+    try{ return !!e.cond(B.S); }catch(err){ return false; }
+  }
+
+  function eligible(){
+    var list = POOL.filter(function(e){
+      if(st.log.indexOf(e.id) >= 0) return false;
+      return okCond(e);
+    });
+    return list.length ? list : POOL.slice();
+  }
+
+  /* 入会之后，好事更容易找上门 */
+  function weightOf(e){
+    if(st && st.guild && e.tone === 'good') return e.w * 1.35;
+    return e.w;
+  }
+
+  function pickOne(){
+    var list = eligible(), total = 0, i;
+    for(i=0;i<list.length;i++) total += weightOf(list[i]);
+    var r = Math.random() * total;
+    for(i=0;i<list.length;i++){ r -= weightOf(list[i]); if(r <= 0) return list[i]; }
+    return list[0];
+  }
+
+  function ask(ev){
+    cur = { ev: ev, victim: null };
+    var tn = toneOf(ev.tone), body;
+    try{ body = ev.body() || ''; }catch(e){ body = ''; }
+    var btns = ev.choices.map(function(c, i){
+      return '<button class="btn' + (c.ghost ? ' ghost' : '') + '" onclick="__fate.pick(' + i + ')">' + c.label + '</button>';
+    }).join('');
+    B.panel(
+      '<div class="card notice" style="text-align:left">' +
+        '<div style="font-size:10.5px;letter-spacing:2px;color:' + tn.c + ';margin-bottom:7px">' + tn.n + '</div>' +
+        '<h3 style="margin:0 0 9px">' + ev.title + '</h3>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 14px">' + body + '</p>' +
+        btns +
+      '</div>'
+    );
+  }
+
+  function pick(i){
+    if(busy || !cur) return;
+    var ev = cur.ev, c = ev.choices[i];
+    if(!c) return;
+    if(!st) state();
+    busy = true;
+    var out = '';
+    try{ out = c.run() || ''; }catch(e){ out = '这事最后不了了之。'; console.error('[fate]', e); }
+    try{
+      st.count = (st.count || 0) + 1;
+      st.log.unshift(ev.id); st.log = st.log.slice(0, 4);
+      st.next = B.day + rollGap();
+      B.save();
+    }catch(e){ console.error('[fate:state]', e); }
+    B.refresh();
+    B.panel(
+      '<div class="card notice" style="text-align:left">' +
+        '<div style="font-size:10.5px;letter-spacing:2px;color:' + toneOf(ev.tone).c + ';margin-bottom:7px">' + ev.title + '</div>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 14px">' + out + '</p>' +
+        '<button class="btn" onclick="__fate.done()">知道了</button>' +
+      '</div>'
+    );
+    busy = false;
+  }
+
+  /* 等别的弹窗先说完，再上街上的事 */
+  function later(fn, day){
+    var tries = 0;
+    function check(){
+      var m = document.getElementById('mask');
+      if(m && !m.classList.contains('hide')){
+        if(++tries > 30){ st.next = day; B.save(); return; }
+        setTimeout(check, 500); return;
+      }
+      fn();
+    }
+    setTimeout(check, 700);
+  }
+
+  function maybe(day){
+    if(busy || cur || !B.ready) return;
+    if(B.S.auction) return;               /* 拍卖进行中不打断，等下一场 */
+    state();
+    if(day < st.next) return;
+    var ev = pickOne();
+    if(!ev) return;
+    st.next = day + rollGap();
+    B.save();
+    later(function(){ ask(ev); }, day);
+  }
+
+  window.__fate = {
+    pick: pick,
+    done: function(){ cur = null; B.close(); },
+    force: function(id){
+      var ev = null;
+      for(var i=0;i<POOL.length;i++) if(POOL[i].id === id) ev = POOL[i];
+      if(ev){ state(); cur = null; ask(ev); return true; }
+      return false;
+    },
+    list: function(){ return POOL.map(function(e){ return e.id; }); },
+    dist: function(n){
+      if(!st) state();
+      var c = {}, i, e;
+      for(i=0;i<n;i++){ e = pickOne(); c[e.id] = (c[e.id] || 0) + 1; }
+      return c;
+    },
+    gap: rollGap
+  };
+
+  /* 时间到了才兑现的事：猫叼东西回来、表弟住满走人 */
+  function follow(day){
+    var changed = false;
+    if(st.pet && day - st.pet >= 8){
+      st.pet = day; changed = true;
+      if(Math.random() < 0.5){
+        var it = giveItem(1, false);
+        B.toast('橘猫叼回来一样东西：【' + it.name + '】');
+      }
+    }
+    if(st.cousin && day - st.cousin >= 12){
+      st.cousin = 0; changed = true;
+      var it2 = giveItem(3, false);
+      B.toast('表弟走了，留下一件【' + it2.name + '】');
+    }
+    if(changed) B.save();
+  }
+
+  G.reg('fate', {
+    init: function(){
+      /* 记录最后一次开箱的日子，「多久没开张」要用 */
+      G.on('box', function(){
+        state();
+        st.lastBox = B.day;
+        B.save();
+      });
+    },
+    tick: function(day){ state(); follow(day); maybe(day); },
+    render: function(){}
+  });
+})();
+</script>
+<script>
+/* ============================================================
+   V4.27 整批盲拍 · 拍卖会现场
+   一场两件，拍卖师主持，逐件落槌，你不举牌别人就拍走。
+   落槌后可当场拆、可入盲盒仓、可整批转手。
+   拆出来的真品逐件问去处：卖、存库房、捐博物馆。
+   独立模块：包装 renderAuction，旧函数体 0 行改动。
+   ============================================================ */
+(function(){
+  var G = window.G, B = window.Bridge;
+  if(!G || !B) return;
+
+  var KEY = 'lots';
+
+  /* ================= 配置 ================= */
+  var C = {
+    packRate:  1.36,
+    startRate: 0.6,
+    faceLow:   0.76, faceHigh: 1.06,
+    resell:    0.7,
+    reserve:   [0.68, 0.78, 0.88, 0.97, 1.08],
+    capBase:   4, capStep: 2, capCost: 6000, capGrow: 1.8,
+    unlockNW:  30000,
+    perFair:   2
+  };
+  window.LOT_CFG = C;
+
+  var HOST = '老陈';
+  var AIS = [
+    { n:'老周',     up:['这价还能看。','我加。','再抬一手。'] },
+    { n:'阿珍',     up:['我也来。','跟上。','这个数还行。'] },
+    { n:'戴眼镜的', up:['我再加一点。','不算贵。','我要。'] },
+    { n:'拎布包的', up:['加。','试试。','还没到我的线。'] },
+    { n:'后排那位', up:['举牌。','给我留着。','我再出。'] }
+  ];
+  var HINTS = ['杂物','旧纸','疑似瓷','木器','铁件','布匹'];
+  var SRC   = ['老城区清出来的','城东一户腾房的','拆迁那边收的','巷子深处一户人家端出来的','隔壁县收上来的'];
+  var TAIL  = ['封条没动过','没开过箱','原封的，上头还带着灰','箱子都没翻过'];
+  var CHASE = ['这个数，还有没有？','再加一口就是你的。','没人跟了？','后面那位，看一眼。'];
+
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function ri(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+  function uid(){ return 'L' + Date.now().toString(36) + Math.floor(Math.random()*46656).toString(36); }
+  function m(n){ return money(n); }
+
+  /* ================= 状态 ================= */
+  var st = null;
+  function state(){
+    st = B.state(KEY);
+    if(st.mode !== 'lot') st.mode = 'single';
+    if(typeof st.cap !== 'number') st.cap = C.capBase;
+    if(!Array.isArray(st.batches)) st.batches = [];
+    if(st.unlocked !== true) st.unlocked = false;
+    if(typeof st.won !== 'number') st.won = 0;
+    if(typeof st.idx !== 'number') st.idx = 0;
+    if(st.phase !== 'sold' && st.phase !== 'end') st.phase = 'ready';
+    if(st.deal === undefined) st.deal = null;
+    return st;
+  }
+  function save(){ try{ B.save(); }catch(e){} }
+  function ti(){ var n = B.netWorth(); return n < 150000 ? 0 : (n < 600000 ? 1 : 2); }
+
+  /* ================= 批次 ================= */
+  function rollBatch(){
+    var t = ti(), cc = [[3,4],[4,5],[5,7]][t], n = ri(cc[0], cc[1]);
+    var nw = Math.max(8000, B.netWorth());
+    var face = Math.round(nw * (0.22 + Math.random()*0.08) * (C.faceLow + Math.random()*(C.faceHigh-C.faceLow)) / 10) * 10;
+    face = Math.max(1200, face);
+    var unit = Math.max(60, Math.round(face / (n * C.packRate)));
+    var start = Math.round(face * C.startRate / 10) * 10;
+    var pool = HINTS.slice(), hint = [], left = n, q, j, tmp;
+    for(q=pool.length-1;q>0;q--){ j = Math.floor(Math.random()*(q+1)); tmp = pool[q]; pool[q] = pool[j]; pool[j] = tmp; }
+    while(left > 0 && pool.length){
+      var k = Math.min(left, ri(1,3));
+      hint.push(pool.pop() + ' ' + k);
+      left -= k;
+    }
+    if(left > 0) hint.push('杂物 ' + left);
+    return { id:uid(), n:n, tot:n, unit:unit, face:face, start:start,
+             map:B.S.map, hint:hint.join(' · '), at:B.day };
+  }
+
+  function todayLots(){
+    var s = state(), day = B.day, mp = B.S.map;
+    if(s.day !== day || s.map !== mp || !Array.isArray(s.today) || !s.today.length){
+      s.today = [];
+      for(var i=0;i<C.perFair;i++) s.today.push(rollBatch());
+      s.day = day; s.map = mp; s.idx = 0; s.phase = 'ready'; s.a = null;
+      save();
+    }
+    return s.today;
+  }
+
+  function curLot(){
+    var s = state(), list = todayLots();
+    while(s.idx < list.length && !list[s.idx]) s.idx++;
+    if(s.idx >= list.length){ s.phase = 'end'; save(); return null; }
+    return list[s.idx];
+  }
+
+  /* ================= 拍卖 ================= */
+  function begin(){
+    var s = state();
+    if(s.a) return;
+    var b = curLot(); if(!b) return;
+    var pool = AIS.slice(), i, j, t;
+    for(i=pool.length-1;i>0;i--){ j = Math.floor(Math.random()*(i+1)); t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    var ais = [];
+    for(i=0;i<4;i++){
+      ais.push({ n:pool[i].n, lines:pool[i].up, out:false,
+                 reserve: Math.round(b.face * C.reserve[i] * (0.92 + Math.random()*0.16)) });
+    }
+    s.a = { b:b, price:b.start, base:b.start, aiPrice:0, anyBid:false,
+            leader:-2, ais:ais, busy:false, done:false, won:false, winner:'', lastIdx:-1,
+            log:[], pass:false, playerIn:true,
+            host: pick(SRC) + '一车，' + b.hint + '，' + b.tot + ' 件，' + pick(TAIL) + '。' };
+    save(); paint();
+  }
+
+  function stepOf(a){ return Math.max(20, Math.round(a.price * 0.06 / 10) * 10); }
+
+  function playerBid(){
+    var a = st.a;
+    if(!a || a.busy || a.done || !a.playerIn) return;
+    var nx = a.price + stepOf(a);
+    if(B.S.money < nx){ B.toast('手里的钱不够再加一口'); return; }
+    a.busy = true; a.pass = false;
+    a.price = nx; a.leader = -1; a.anyBid = true;
+    a.log.unshift('你举牌 · ' + m(nx));
+    save(); paint();
+    setTimeout(function(){ aiRespond(a); }, 700);
+  }
+
+  function playerPass(){
+    var a = st.a;
+    if(!a || a.busy || a.done || !a.playerIn) return;
+    a.playerIn = false; a.pass = true; a.busy = true;
+    a.log.unshift(a.leader === -1 ? '你放下牌子，价还挂着' : '你放下牌子');
+    save(); paint();
+    setTimeout(function(){ aiWar(a); }, 620);
+  }
+
+  function aliveCount(a){
+    var n = 0, i;
+    for(i=0;i<a.ais.length;i++) if(!a.ais[i].out) n++;
+    return n;
+  }
+
+  /* 叫价的人：优先换人，其次偏向心理价高的那个 */
+  function whoBids(a, list){
+    var pool = [], i;
+    for(i=0;i<list.length;i++) if(list[i] !== a.lastIdx) pool.push(list[i]);
+    if(!pool.length) pool = list;
+    if(pool.length === 1) return pool[0];
+    var sorted = pool.slice().sort(function(x,y){ return a.ais[y].reserve - a.ais[x].reserve; });
+    return Math.random() < 0.62 ? sorted[0] : pool[Math.floor(Math.random()*pool.length)];
+  }
+
+  /* 玩家出价后，让一个人接一口；偶尔两个人连着抢 */
+  function aiRespond(a){
+    if(!a || a.done) return;
+    function step(){
+      if(!a || a.done) return;
+      var cands = [], i;
+      for(i=0;i<a.ais.length;i++){
+        if(a.ais[i].out) continue;
+        if(a.ais[i].reserve >= a.price + stepOf(a)) cands.push(i);
+      }
+      if(!cands.length){ finish(); return; }
+
+      var idx = whoBids(a, cands);
+      var nx = a.price + stepOf(a);
+      a.price = nx; a.leader = idx; a.aiPrice = nx; a.anyBid = true; a.lastIdx = idx;
+      a.log.unshift(a.ais[idx].n + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx));
+      a.chase = pick(CHASE);
+      save(); paint();
+
+      /* 三成概率另一个人也来抢一口，制造一次小高潮 */
+      if(Math.random() < 0.3){
+        setTimeout(step, 720);
+      } else {
+        a.busy = false; a.chase = ''; save(); paint();
+      }
+    }
+    setTimeout(step, 560);
+  }
+
+  /* 玩家退出后，剩下的人自己抢到底 */
+  function aiWar(a){
+    if(!a || a.done) return;
+    var cands = [], i;
+    for(i=0;i<a.ais.length;i++){
+      if(!a.ais[i].out && a.ais[i].reserve >= a.price + stepOf(a)) cands.push(i);
+    }
+    if(!cands.length){ finish(); return; }
+
+    /* 只剩一个人要，就直接按他的上限收，别自言自语半天 */
+    if(cands.length === 1){
+      var only = cands[0];
+      var px = a.anyBid ? Math.min(a.ais[only].reserve, a.price + stepOf(a)) : a.base;
+      a.price = px; a.leader = only; a.aiPrice = px; a.anyBid = true;
+      a.log.unshift(a.ais[only].n + ' · ' + pick(a.ais[only].lines) + ' ' + m(px));
+      a.chase = '';
+      save(); paint();
+      setTimeout(function(){ finish(); }, 820);
+      return;
+    }
+
+    var idx = whoBids(a, cands);
+    var nx2 = a.anyBid ? a.price + stepOf(a) : a.base;
+    a.price = nx2; a.leader = idx; a.aiPrice = nx2; a.anyBid = true; a.lastIdx = idx;
+    a.log.unshift(a.ais[idx].n + ' · ' + pick(a.ais[idx].lines) + ' ' + m(nx2));
+
+    /* 一次只劝退一个，别一口气全走光 */
+    for(i=0;i<a.ais.length;i++){
+      if(i !== idx && !a.ais[i].out && a.ais[i].reserve < nx2){
+        a.ais[i].out = true;
+        a.log.unshift(a.ais[i].n + ' 摇头，退出');
+        break;
+      }
+    }
+    a.chase = pick(CHASE);
+    save(); paint();
+    setTimeout(function(){ aiWar(a); }, 780 + Math.random()*480);
+  }
+
+  function finish(){
+    var a = st.a; if(!a || a.done) return;
+    var i;
+    for(i=0;i<a.ais.length;i++){
+      if(!a.ais[i].out && a.ais[i].reserve < a.price) a.ais[i].out = true;
+    }
+    a.done = true; a.busy = false; a.chase = '';
+    a.won = (a.leader === -1);
+    a.winner = a.won ? '你' : (a.leader >= 0 ? a.ais[a.leader].n : '没人应价');
+    a.hammer = a.won ? '落槌，归你。' : (a.leader >= 0 ? '落槌，' + a.winner + ' 拿走。' : '没人应价，这批撤了。');
+    st.phase = 'sold';
+    save();
+    try{ sfx && sfx('coin'); }catch(e){}
+    paint();
+  }
+
+  /* ================= 落槌之后 ================= */
+  function take(kind){
+    var s = state(), a = s.a;
+    if(!a || !a.done || !a.won) return;
+    if(B.S.money < a.price){ B.toast('钱不够，这批算你放手了'); s.a = null; s.idx++; s.phase='ready'; save(); paint(); return; }
+
+    if(kind === 'store' && s.batches.length >= s.cap){ B.toast('盲盒仓满了，先腾一批'); return; }
+
+    B.adjust(-a.price);
+    var b = a.b;
+    s.today[s.idx] = null;
+
+    if(kind === 'flip'){
+      var got = Math.round(b.face * C.resell / 10) * 10;
+      B.adjust(got);
+      s.a = null; s.idx++; s.phase = 'ready'; save();
+      B.toast('整批转手，进账 ' + m(got));
+      try{ renderAll(); }catch(e){ paint(); }
+      return;
+    }
+
+    if(kind === 'store'){
+      s.batches.push(b);
+      s.won++;
+      s.a = null; s.idx++; s.phase = 'ready'; save();
+      B.toast(b.n + ' 件拉回盲盒仓');
+      try{ renderAll(); }catch(e){ paint(); }
+      return;
+    }
+
+    /* 当场拆 */
+    s.a = null; s.idx++; s.phase = 'ready';
+    s.won++;
+    save();
+    openWhole(b);
+    try{ renderAll(); }catch(e){ paint(); }
+  }
+
+  function nextLot(){
+    var s = state();
+    s.a = null;
+    s.idx = (s.idx || 0) + 1;
+    s.phase = 'ready';
+    save();
+    try{ renderAll(); }catch(e){ paint(); }
+  }
+
+  /* ================= 拆箱 ================= */
+  function toItem(L, b){
+    var mapName = (MAPS[b.map] || {}).name || '';
+    if(L.type === 'empty') return { kind:'empty', cash:0, line:'空箱，只有几层气泡膜' };
+    if(L.type === 'junk'){
+      var g = Math.round(L.base * sellMultJunk());
+      return { kind:'junk', cash:g, line:'杂物【' + L.name + '】折现 ' + m(g) };
+    }
+    if(L.type === 'broken'){
+      var g2 = Math.round(fakeBaseOf(L.cat, 1, 0.15));
+      return { kind:'broken', cash:g2, line:'磕坏的【' + L.cat.items[0] + '】折现 ' + m(g2) };
+    }
+    if(L.type === 'fake' || L.type === 'print'){
+      var isP = (L.type === 'print');
+      var nm = isP ? L.paint.name : (L.cat.items[0] + ' · 仿品');
+      var bs = isP ? L.paint.v[0] : fakeBaseOf(L.cat, 1, 0.35);
+      var g3 = Math.round(bs * sellMultJunk());
+      return { kind:'fake', cash:g3, line:(isP ? '印刷品' : '仿品') + '【' + nm + '】折现 ' + m(g3) };
+    }
+    var name2, base2, art;
+    if(L.type === 'paint'){
+      var p = L.paint;
+      name2 = p.name + ' · ' + p.painter + (p.status === '真迹' ? ' 真迹' : ' · ' + p.status);
+      base2 = Math.round(int(p.v[0], p.v[1]) * (L.ps || 1));
+      if(L.cap && base2 > L.cap) base2 = Math.round(L.cap * rnd(0.55,1) / 10) * 10;
+      art = itemArt({ a:'fan', photo:'scroll' });
+    } else {
+      name2 = L.name + ' · ' + L.era;
+      base2 = L.base;
+      art = itemArt(L);
+    }
+    try{ dexDiscover(name2); }catch(e){}
+    return { kind:'good', name:name2, base:base2, art:art, map:mapName, act:'', got:0 };
+  }
+
+  function rollInto(b, n){
+    var s = state(), goods = [], cash = 0, junk = [], i;
+    for(i=0;i<n && b.n>0;i++){
+      var r = toItem(genBoxLoot(b.unit, b.map), b);
+      b.n--;
+      if(r.kind === 'good') goods.push(r);
+      else { cash += r.cash || 0; if(r.line) junk.push(r.line); }
+    }
+    if(cash > 0) B.adjust(cash);
+    if(!s.deal) s.deal = { items:[], cash:0, junk:[] };
+    s.deal.items = s.deal.items.concat(goods);
+    s.deal.cash += cash;
+    s.deal.junk = s.deal.junk.concat(junk).slice(-12);
+    return { n:goods.length, cash:cash };
+  }
+
+  function openWhole(b){
+    var r = rollInto(b, b.n);
+    save();
+    dealPanel();
+  }
+
+  function unpackFrom(bi, all){
+    var s = state(), b = s.batches[bi];
+    if(!b || b.n <= 0) return;
+    var n = all ? b.n : 1;
+    rollInto(b, n);
+    if(b.n <= 0) s.batches.splice(bi, 1);
+    save();
+    dealPanel();
+    paint();
+  }
+
+  function dealAll(){
+    var s = state(), d = s.deal;
+    if(!d) return;
+    var i, v = 0;
+    for(i=0;i<d.items.length;i++){
+      if(d.items[i].act) continue;
+      v += Math.round(sellPrice(d.items[i].base));
+      d.items[i].act = 'sold';
+      d.items[i].got = Math.round(sellPrice(d.items[i].base));
+    }
+    if(v > 0) B.adjust(v);
+    save();
+    dealPanel();
+  }
+
+  function dealKeepAll(){
+    var s = state(), d = s.deal;
+    if(!d) return;
+    var i, room = B.S.storeCap - B.S.store.length, kept = 0;
+    for(i=0;i<d.items.length && room>0;i++){
+      if(d.items[i].act) continue;
+      B.S.store.push({ name:d.items[i].name, base:d.items[i].base, art:d.items[i].art, map:d.items[i].map, gift:1 });
+      d.items[i].act = 'stored';
+      room--; kept++;
+    }
+    save();
+    if(kept < d.items.filter(function(x){ return !x.act; }).length) B.toast('库房只放得下 ' + kept + ' 件');
+    dealPanel();
+  }
+
+  function itemSell(i){
+    var s = state(), d = s.deal; if(!d) return;
+    var it = d.items[i]; if(!it || it.act) return;
+    var v = Math.round(sellPrice(it.base));
+    it.act = 'sold'; it.got = v;
+    B.adjust(v); save();
+    dealPanel();
+  }
+
+  function itemKeep(i){
+    var s = state(), d = s.deal; if(!d) return;
+    var it = d.items[i]; if(!it || it.act) return;
+    if(B.S.store.length >= B.S.storeCap){ B.toast('库房满了'); return; }
+    B.S.store.push({ name:it.name, base:it.base, art:it.art, map:it.map, gift:1 });
+    it.act = 'stored'; save();
+    dealPanel();
+  }
+
+  function itemGive(i){
+    var s = state(), d = s.deal; if(!d) return;
+    var it = d.items[i]; if(!it || it.act) return;
+    var ck;
+    try{ ck = museumCheck({ name:it.name, base:it.base }); }catch(e){ ck = { st:'new' }; }
+    if(ck.st !== 'new'){ B.toast('馆里已经有一件同名了'); return; }
+    var tk = museumTicketOf(it.base);
+    B.S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0 });
+    it.act = 'donated'; it.got = tk;
+    try{ commCheck(); }catch(e){}
+    save();
+    dealPanel();
+  }
+
+  function dealPanel(){
+    var s = state(), d = s.deal;
+    if(!d){ return; }
+    var left = d.items.filter(function(x){ return !x.act; }).length;
+    if(!d.items.length && !d.junk.length){ s.deal = null; save(); try{ closeMask(); }catch(e){} return; }
+
+    var rows = d.items.map(function(it, i){
+      if(it.act){
+        var t = it.act === 'sold' ? '已卖 ' + m(it.got)
+              : it.act === 'stored' ? '已存库房'
+              : '已捐博物馆 · 日票 ' + m(it.got);
+        return '<div class="lotrow done"><div class="lotrow-n">' + it.name + '</div><div class="lotrow-t">' + t + '</div></div>';
+      }
+      var full = B.S.store.length >= B.S.storeCap;
+      var mk;
+      try{ mk = museumCheck({ name:it.name, base:it.base }); }catch(e){ mk = { st:'new' }; }
+      var canM = (mk.st === 'new');
+      return '<div class="lotrow">' +
+        '<div class="lotrow-n">' + it.name + '</div>' +
+        '<div class="lotrow-v">估值 ' + m(it.base) + '</div>' +
+        '<div class="lotrow-b">' +
+          '<button class="btn" onclick="__lot.sell(' + i + ')">卖 ' + m(Math.round(sellPrice(it.base))) + '</button>' +
+          '<button class="btn ghost" onclick="__lot.keep(' + i + ')" ' + (full ? 'disabled' : '') + '>' + (full ? '库房满' : '存库房') + '</button>' +
+          '<button class="btn ghost" onclick="__lot.give(' + i + ')" ' + (canM ? '' : 'disabled') + '>' + (canM ? '捐博物馆' : '已有同名') + '</button>' +
+        '</div></div>';
+    }).join('');
+
+    var junk = d.junk.length
+      ? '<div class="lotjunk">另有 ' + d.junk.length + ' 件杂物残件，已折现 ' + m(d.cash) + '</div>'
+      : '';
+
+    var html =
+      '<div class="card notice" style="text-align:left">' +
+        '<div class="lotkick">拆出来的东西</div>' +
+        '<h3 style="margin:0 0 4px">拆出 ' + d.items.length + ' 件像样的</h3>' +
+        '<p class="sub" style="margin:0 0 10px">一件一件定去处。</p>' +
+        junk + rows +
+        (left ? '<div class="lotbar">' +
+          '<button class="btn" onclick="__lot.dealAll()">全卖</button>' +
+          '<button class="btn ghost" onclick="__lot.dealKeep()">全存库房</button>' +
+        '</div>' : '<p class="sub" style="margin-top:10px">都处理完了。</p>') +
+        '<button class="btn ghost" style="margin-top:10px" onclick="__lot.dealClose()">先放着</button>' +
+      '</div>';
+
+    B.panel(html);
+    paint();
+  }
+
+  function dealClose(){
+    st.deal = null;
+    save();
+    try{ closeMask(); }catch(e){}
+    paint();
+  }
+
+  /* ================= 仓库 ================= */
+  function resell(bi){
+    var s = state(), b = s.batches[bi];
+    if(!b) return;
+    var leftRate = b.n / b.tot;
+    var price = Math.round(b.face * leftRate * C.resell / 10) * 10;
+    s.batches.splice(bi, 1);
+    B.adjust(price);
+    save();
+    B.toast('整批转手，进账 ' + m(price));
+    try{ renderAll(); }catch(e){ paint(); }
+  }
+
+  function capCost(){ return Math.round(C.capCost * Math.pow(C.capGrow, (state().cap - C.capBase) / C.capStep)); }
+  function grow(){
+    var s = state(), cost = capCost();
+    if(B.S.money < cost){ B.toast('钱不够扩仓'); return; }
+    B.adjust(-cost); s.cap += C.capStep; save();
+    B.toast('盲盒仓扩到 ' + s.cap + ' 批');
+    paint();
+  }
+
+  /* ================= 样式 ================= */
+  (function injectCSS(){
+    if(document.getElementById('lot-css')) return;
+    var css = document.createElement('style');
+    css.id = 'lot-css';
+    css.textContent =
+      '.lotmode{display:flex;gap:8px;margin:0 0 12px}' +
+      '.lotmode button{flex:1;padding:9px 0;border:1px solid var(--line);background:transparent;' +
+        'color:var(--text2,#b8ab93);font-size:13px;font-family:inherit;letter-spacing:1px;cursor:pointer}' +
+      '.lotmode button.on{background:rgba(160,60,45,.16);border-color:#8a3a2c;color:#e8dcc8}' +
+      '.lotcard{border:1px solid var(--line);padding:12px;margin:0 0 10px;background:rgba(0,0,0,.14)}' +
+      '.lotcard h4{margin:0 0 6px;font-size:14px;font-weight:400;letter-spacing:1px}' +
+      '.lotline{font-size:12px;color:#5a4830;line-height:1.85}' +
+      '.lotcard .lotline{color:#b8ab93}' +
+      '.lotkick{font-size:10.5px;letter-spacing:2px;color:#8a6a3a;margin-bottom:7px}' +
+      '.lotwho{display:flex;align-items:center;gap:7px;font-size:12px;color:#4a3a24;margin-bottom:6px}' +
+      '.lotwho i{font-style:normal;font-size:9.5px;letter-spacing:1px;padding:1px 5px;border:1px solid #b09a70;color:#8a6a3a}' +
+      '.lotquote{font-size:13px;line-height:1.85;color:#4a3a24;margin:0 0 12px}' +
+      '.lotlog{margin:10px 0 12px;border-top:1px solid rgba(120,90,50,.3);padding-top:8px}' +
+      '.lotlog div{font-size:11.5px;line-height:1.85;color:#6a5a40}' +
+      '.lotlog .you{color:#2a1e10;font-weight:600}' +
+      '.lotlog .out{color:#a89880}' +
+      '.lotchase{font-size:11.5px;color:#9a6a3a;margin:6px 0 0;letter-spacing:.5px}' +
+      '.lotrow{border:1px solid rgba(120,90,50,.32);padding:10px;margin:0 0 9px;background:rgba(120,90,50,.06)}' +
+      '.lotrow.done{opacity:.55}' +
+      '.lotrow-n{font-size:13.5px;color:#2e2416;line-height:1.5}' +
+      '.lotrow-v{font-size:12px;color:#8a6a3a;margin-top:2px}' +
+      '.lotrow-t{font-size:11.5px;color:#8a7d67;margin-top:3px}' +
+      '.lotrow-b{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}' +
+      '.lotrow-b .btn{flex:1;min-width:88px;padding:8px 4px;font-size:12px}' +
+      '.lotjunk{font-size:11.5px;color:#8a7d67;padding:6px 0 10px;border-bottom:1px dashed rgba(120,90,50,.3);margin-bottom:10px}' +
+      '.lotbar{display:flex;gap:8px;margin-top:10px}' +
+      '.lotbar .btn{flex:1}' +
+      '.lotflag{display:inline-block;font-size:10px;letter-spacing:1px;padding:1px 6px;border:1px solid #b09a70;color:#8a6a3a;margin-left:6px}' +
+      '.lotdim{opacity:.6}';
+    document.head.appendChild(css);
+  })();
+
+  /* ================= 渲染 ================= */
+  function tabs(){
+    var s = state();
+    return '<div class="lotmode">' +
+      '<button class="' + (s.mode === 'single' ? 'on' : '') + '" onclick="__lot.setMode(\'single\')">单件明拍</button>' +
+      '<button class="' + (s.mode === 'lot' ? 'on' : '') + '" onclick="__lot.setMode(\'lot\')">整批盲拍' +
+        (s.unlocked ? '' : '<span style="font-size:9px;opacity:.75"> · 未开通</span>') + '</button>' +
+      '</div>';
+  }
+
+  function paint(){
+    var el = document.getElementById('scene-auction');
+    if(!el) return;
+    var s = state();
+    if(s.mode !== 'lot') return;
+    el.innerHTML = tabs() + bodyHTML();
+  }
+
+  function bodyHTML(){
+    var s = state();
+    if(!s.unlocked) return lockHTML();
+    var h = '';
+    if(s.a && !s.a.done) h += biddingHTML(s.a);
+    else if(s.a && s.a.done) h += soldHTML(s.a);
+    else if(s.phase === 'end') h += endHTML();
+    else h += fairHTML();
+    h += warehouseHTML();
+    return h;
+  }
+
+  function lockHTML(){
+    return '<div class="card notice" style="text-align:left">' +
+      '<div class="lotkick">整批的货</div>' +
+      '<h3 style="margin:0 0 8px">还没开通</h3>' +
+      '<p class="sub" style="line-height:1.95;margin:0 0 6px">这一场只整批放货，不单卖。拍中自己拉走，拆不拆你说了算。</p>' +
+      '<p class="sub" style="margin:0 0 12px">净资产到 ' + m(C.unlockNW) + ' 才有资格坐下，现 ' + m(B.netWorth()) + '。</p>' +
+      '<button class="btn" onclick="__lot.ask()">看条件</button>' +
+      '</div>';
+  }
+
+  function fairHTML(){
+    if(!isAuctionDay()){
+      return '<div class="card"><h3>今日休市 <span class="tag">还有 ' + daysToAuction() + ' 天</span></h3>' +
+        '<p class="sub">整批的货只在开市日放，平时可以在下面拆上一批。</p></div>';
+    }
+    var s = state(), b = curLot();
+    if(!b) return endHTML();
+    var list = todayLots();
+    return '<div class="card notice" style="text-align:left">' +
+      '<div class="lotwho"><i>拍卖师</i><b>' + HOST + '</b>' +
+        '<span style="margin-left:auto;font-size:11px;color:#8a7d67">第 ' + (s.idx+1) + ' 件 · 共 ' + list.length + ' 件</span></div>' +
+      '<p class="lotquote">「' + pick(SRC) + '一车，' + b.hint + '，' + b.tot + ' 件，' + pick(TAIL) + '。」</p>' +
+      '<h3 style="margin:0 0 6px">' + b.hint + '</h3>' +
+      '<div class="lotline">共 ' + b.tot + ' 件 · 未拆 · ' + ((MAPS[b.map]||{}).name || '') + '</div>' +
+      '<div class="lotline">图录估值 ' + m(b.face) + ' · 起拍 ' + m(b.start) + '</div>' +
+      '<button class="btn" style="margin-top:12px" onclick="__lot.begin()">坐下听价</button>' +
+      '<button class="btn ghost" onclick="__lot.skip()">这件不要</button>' +
+      '</div>';
+  }
+
+  function biddingHTML(a){
+    var b = a.b;
+    var lead = a.leader === -1 ? '你' : (a.leader === -2 ? '还没人出价' : a.ais[a.leader].n);
+    var nx = a.price + stepOf(a);
+    var poor = B.S.money < nx;
+    var logs = a.log.slice(0,6).map(function(t){
+      var cls = t.indexOf('你') === 0 ? 'you' : (t.indexOf('退出') >= 0 ? 'out' : '');
+      return '<div class="' + cls + '">' + t + '</div>';
+    }).join('');
+    return '<div class="card notice" style="text-align:left">' +
+      '<div class="lotwho"><i>拍卖师</i><b>' + HOST + '</b>' +
+        '<span style="margin-left:auto;font-size:11px;color:#8a7d67">' + b.tot + ' 件 · 未拆</span></div>' +
+      '<p class="lotquote">「' + a.host + '」</p>' +
+      '<div class="lotline">' + b.hint + '</div>' +
+      '<div class="lotline">图录 ' + m(b.face) + ' · 起拍 ' + m(b.start) + '</div>' +
+      '<div class="price" style="font-size:28px;margin-top:12px">' + m(a.price) +
+        '<small>' + lead + ' · 场上 ' + aliveCount(a) + ' 人</small></div>' +
+      (a.chase ? '<div class="lotchase">' + HOST + '：' + a.chase + '</div>' : '') +
+      '<div class="lotlog">' + logs + '</div>' +
+      '<button class="btn" onclick="__lot.bid()" ' + (a.busy || poor ? 'disabled' : '') + '>' +
+        (poor ? '手里的钱不够了' : '举牌 · 加到 ' + m(nx)) + '</button>' +
+      '<button class="btn ghost" onclick="__lot.pass()" ' + (a.busy || !a.playerIn ? 'disabled' : '') + '>不要了</button>' +
+      '</div>';
+  }
+
+  function soldHTML(a){
+    var b = a.b;
+    if(!a.won){
+      return '<div class="card notice" style="text-align:left">' +
+        '<div class="lotkick">落槌</div>' +
+        '<h3 style="margin:0 0 8px">' + a.winner + ' 拿走了</h3>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 12px">成交 ' + m(a.price) + '。' + a.hammer + '</p>' +
+        '<div class="lotlog">' + a.log.slice(0,5).map(function(t){ return '<div>' + t + '</div>'; }).join('') + '</div>' +
+        '<button class="btn" onclick="__lot.next()">下一件</button></div>';
+    }
+    var flip = Math.round(b.face * C.resell / 10) * 10;
+    var diff = flip - a.price;
+    var full = state().batches.length >= state().cap;
+    return '<div class="card notice" style="text-align:left">' +
+      '<div class="lotkick">落槌 · 归你</div>' +
+      '<h3 style="margin:0 0 6px">' + b.tot + ' 件，成交 ' + m(a.price) + '</h3>' +
+      '<p class="sub" style="line-height:1.9;margin:0 0 12px">图录估值 ' + m(b.face) + '。现在决定：拆开看，还是先留着。</p>' +
+      '<button class="btn" onclick="__lot.take(\'open\')">当场拆开</button>' +
+      '<button class="btn ghost" onclick="__lot.take(\'store\')" ' + (full ? 'disabled' : '') + '>' +
+        (full ? '盲盒仓满了' : '拉回盲盒仓') + '</button>' +
+      '<button class="btn ghost" onclick="__lot.take(\'flip\')">整批转手 ' + m(flip) +
+        '<span style="font-size:11px;opacity:.8"> ' + (diff >= 0 ? '+' : '') + m(diff) + '</span></button>' +
+      '<p class="sub" style="margin-top:10px;font-size:11px">当场拆不占盲盒仓，拆出来的真品另算；拉回仓里占 1 格，之后可以一件一件拆。</p>' +
+      '</div>';
+  }
+
+  function endHTML(){
+    return '<div class="card"><h3>今日散场 <span class="tag">明天再来</span></h3>' +
+      '<p class="sub">今天的货都放完了。盲盒仓里的还能拆，拆完的可以去藏品仓处理。</p></div>';
+  }
+
+  function warehouseHTML(){
+    var s = state();
+    var cost = capCost();
+    var list = s.batches.map(function(b,i){
+      var leftRate = b.n / b.tot;
+      var price = Math.round(b.face * leftRate * C.resell / 10) * 10;
+      return '<div class="lotcard">' +
+        '<h4>' + ((MAPS[b.map]||{}).name || '') + ' · 还剩 ' + b.n + '/' + b.tot + ' 件' +
+          '<span class="lotflag">占 1 格</span></h4>' +
+        '<div class="lotline">' + b.hint + '</div>' +
+        '<div class="lotline">图录估值 ' + m(b.face) + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:9px">' +
+          '<button class="btn" onclick="__lot.unpack(' + i + ',0)">拆一件</button>' +
+          '<button class="btn ghost" onclick="__lot.unpack(' + i + ',1)">全拆</button>' +
+        '</div>' +
+        '<button class="btn ghost" style="margin-top:8px" onclick="__lot.resell(' + i + ')">整批转手 ' + m(price) + '</button>' +
+        '</div>';
+    }).join('');
+    if(!list) list = '<p class="sub">盲盒仓是空的。</p>';
+
+    var pending = s.deal ? s.deal.items.filter(function(x){ return !x.act; }).length : 0;
+
+    return '<div class="card"><h3>盲盒仓 <span class="tag">' + s.batches.length + '/' + s.cap + ' 批</span></h3>' +
+      '<p class="sub" style="margin:0 0 10px;font-size:11.5px">按批占格，不管里头几件。拆一件格不腾，整批拆空才还回来。</p>' +
+      (pending ? '<button class="btn" onclick="__lot.deal()">还有 ' + pending + ' 件没处置</button>' : '') +
+      list +
+      '<button class="btn ghost" style="margin-top:10px" onclick="__lot.grow()" ' + (B.S.money < cost ? 'disabled' : '') + '>扩仓 +' + C.capStep + ' 批 ' + m(cost) + '</button>' +
+      '</div>';
+  }
+
+  /* ================= 挂载 ================= */
+  function decorate(){
+    var el = document.getElementById('scene-auction');
+    if(!el || el.querySelector('.lotmode')) return;
+    el.insertAdjacentHTML('afterbegin', tabs());
+  }
+
+  function hook(){
+    var orig = window.renderAuction;
+    if(typeof orig !== 'function'){ console.warn('[lot] 找不到 renderAuction'); return false; }
+    window.renderAuction = function(){
+      var s = state();
+      if(s.mode === 'lot' && !B.S.auction){ paint(); return; }
+      var r = orig.apply(this, arguments);
+      if(s.mode !== 'lot' && !B.S.auction) decorate();
+      return r;
+    };
+    window.renderAuction.__lotHooked = true;
+    return true;
+  }
+
+  function setMode(m){
+    var s = state();
+    if(m === 'lot' && !s.unlocked){ ask(); return; }
+    s.mode = m; save();
+    try{ renderAll(); }catch(e){ paint(); }
+  }
+
+  function ask(){
+    var s = state(), nw = B.netWorth(), ok = nw >= C.unlockNW;
+    if(s.unlocked){ setMode('lot'); return; }
+    B.panel(
+      '<div class="card notice" style="text-align:left">' +
+        '<div class="lotkick">' + HOST + ' 把你叫到一边</div>' +
+        '<h3 style="margin:0 0 9px">整批的货</h3>' +
+        '<p class="sub" style="line-height:1.95;margin:0 0 10px">下个月起有整批的货放出来，不单卖。一手交钱一手交货，拍中自己拉走，拆不拆你说了算。</p>' +
+        '<div class="lotline" style="margin-bottom:12px">门槛 · 净资产 ' + m(C.unlockNW) + '　现 ' + m(nw) + '</div>' +
+        '<button class="btn" onclick="__lot.unlock(1)" ' + (ok ? '' : 'disabled') + '>' +
+          (ok ? '接一批试试' : '还差 ' + m(C.unlockNW - nw)) + '</button>' +
+        '<button class="btn ghost" onclick="__lot.unlock(0)">再等等</button>' +
+      '</div>'
+    );
+  }
+
+  window.__lot = {
+    setMode: setMode,
+    ask: ask,
+    begin: function(){ begin(); },
+    bid: playerBid,
+    pass: playerPass,
+    take: take,
+    next: nextLot,
+    skip: function(){
+      var s = state();
+      if(s.a) return;
+      begin();
+      if(s.a) playerPass();
+    },
+    unpack: function(i, all){ unpackFrom(i, !!all); },
+    resell: function(i){ resell(i); },
+    grow: grow,
+    deal: dealPanel,
+    dealAll: dealAll,
+    dealKeep: dealKeepAll,
+    dealClose: dealClose,
+    sell: itemSell,
+    keep: itemKeep,
+    give: itemGive,
+    unlock: function(yes){
+      var s = state();
+      try{ closeMask(); }catch(e){}
+      if(yes){
+        if(B.netWorth() < C.unlockNW){ B.toast('还不够'); return; }
+        s.unlocked = true; s.mode = 'lot'; s.asked = 0; save();
+        B.toast('整批的货，随时可以看');
+      } else {
+        s.asked = B.day; s.mode = 'single'; save();
+      }
+      try{ renderAll(); }catch(e){}
+      paint();
+    },
+    roll: rollBatch,
+    state: function(){ return state(); },
+    paint: paint
+  };
+
+  G.reg('lot', {
+    init: function(){ hook(); },
+    tick: function(day){
+      state();
+      if(st.unlocked) return;
+      if(B.netWorth() < C.unlockNW) return;
+      if(st.asked && day - st.asked < 4) return;
+      st.asked = day; save();
+      setTimeout(ask, 900);
+    },
+    render: function(){}
+  });
+})();
+</script>
+<script>
 /* 静默访问统计：玩家真正动手玩（第一次点按/按键）才记一次，页面不显示任何数字 */
 (function(){
   var NS = 'bbt-87403c87c4ed6421e3d5', HOST = 'https://abacus.jasoncameron.dev';
   /* 只在线上网页访问时计数：本地 file:// 打开、#quick 调试都不算，免得污染真实数据 */
   if(location.protocol !== 'http:' && location.protocol !== 'https:') return;
   if(location.hash === '#quick') return;
+  if(navigator.webdriver) return;                                        /* 无头浏览器自测不计数 */
+  if(/[?&]nolog(=|&|$)/.test(location.search)) return;                   /* 带 ?nolog 的测试访问不计数 */
   try{ if(localStorage.getItem('bbt_optout') === '1') return; }catch(e){}   /* 开发者本机可排除 */
   function bump(k){
     try{ fetch(HOST + '/hit/' + NS + '/' + k, { mode:'no-cors', cache:'no-store' }).catch(function(){}); }catch(e){}
