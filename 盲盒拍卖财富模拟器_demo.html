@@ -7955,10 +7955,8 @@ window.renderMe = function(){
 
     var man = '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
       '<h3 style="margin:0;white-space:nowrap">玩法手册</h3>' +
-      '<button class="btn ghost" id="manual-btn" style="padding:5px 14px;margin:0;flex:none" onclick="__rival.manual()">' +
-        (window.__manualOpen ? '收起' : '翻开看') + '</button></div>' +
-      '<p class="sub" style="margin:0">从拆包裹到整批盲拍，规矩全在里面。卡住了、忘了、想不起来，翻开这一页就够。</p>' +
-      '<div id="manual-slot" style="margin-top:12px">' + (window.__manualOpen ? manualCard() : '') + '</div></div>';
+      '<button class="btn ghost" style="padding:5px 14px;margin:0;flex:none" onclick="__rival.manual()">翻开看</button></div>' +
+      '<p class="sub" style="margin:0">从拆包裹到整批盲拍，规矩全在里面。卡住了、忘了、想不起来，翻开这一页就够。</p></div>';
 
     var led = '<div class="card sec"><div class="sec-h"><b>账房</b></div><div class="sec-b">' +
       '<div class="statgrid">' +
@@ -7978,61 +7976,129 @@ window.renderMe = function(){
   }catch(e){ console.error('[rival:me]', e); }
 };
 
-function manualCard(){
-  return '<div class="card" style="text-align:left">' +
-      '<h3 style="margin:0 0 10px">行里手册</h3>' +
-      manSec('这游戏在玩什么', '你守着园区里一间驿站起家：拆包裹、举牌、囤货、捐博物馆。' +
-        '钱从信息差里来——别人不知道箱子里是什么，你知道一点，敢下手，就赚。' +
-        '没有失败判负，只有越滚越大的净资产，和一路记下的人情与怨。') +
-      manSec('每天做什么', '驿站每天到 9 个包裹，拆开是货，货能卖能囤能捐。' +
-        '行情每天变，卖出价跟着行情走；拍卖行隔几天开一次市。' +
-        '点「打烊」过一天，日更的数都在那晚刷新。') +
-      manSec('拍卖行 · 单件', '单件拍卖看三样：图录价、起拍价、有没有人跟你抢。' +
-        '没人抢就按起拍价拿；有人抢先想清楚这东西值不值。' +
-        '买到手可以自用、转卖、捐博物馆（同名不重复收）。') +
-      manSec('整批盲拍（老陈的门路）', '净资产 3 万后老陈请你上台：一车一车拍，不拆封、不看内容，' +
-        '只知道<b>件数、品类构成、起拍、均价</b>。均价 = 起拍 ÷ 件数，是判断值不值的关键锚点。' +
-        '拍下后三选：<b>当场拆</b>（逐件处置：卖 / 存 / 捐）、<b>拉回盲盒仓</b>（按批占 1 格）、<b>整批转手</b>（七折，稳但薄）。') +
-      manSec('冷场与流拍', '每车货有冷热。冷场（约两成）：对手心理价压不过起拍价，' +
-        '无人出价，老陈数「一次、两次、三次」，三声没人应就<b>流拍</b>——货撤了，不扣钱。' +
-        '冷场是按起拍价捡漏的地方；热场要小心，对手抢着出价，价格容易抬过图录。') +
-      manSec('老陈', '收摊以后在巷口喝茶的那个人。认识他之后：他有时透货（下一场有冷车），' +
-        '能借到钱也能借出去（到日子连本带息还），交情够了他会替你说话。' +
-        '拍场里他偶尔凑过来私语——冷热、真伪，他只提点，不打包票。') +
-      manSec('老周（07号）', '每一场都坐在后排的那个人。你赢他，他记怨；怨深了，' +
-        '他专门跟你抢，抢到你多花一倍才撒手。放风声、抬价、使绊子都干得出来。' +
-        '结怨到头会有个台阶——摆一桌酒，和，或者继续硬碰。不想结怨，第一次见面客气点。') +
-      manSec('人情', '帮过的人记在账上：李姐、老张、小满、沈先生。' +
-        '交情两层以上，你遭难时会有人替你出头（博物馆后窗、假货举报都有用）。' +
-        '受过恩不表示，交情就凉了；装作不知道，直接清零。') +
-      manSec('库房与盲盒仓', '私人库房存单件，扩容每次 +2 格，越扩越贵。' +
-        '盲盒仓存整批，一批一格，拆一件不腾格，拆空才还。' +
-        '两个仓分开算，别指望互相腾地方。') +
-      manSec('博物馆与地图', '捐藏品换日票收入，集齐套装有永久出售加成，同名不重复收。' +
-        '地图按净资产解锁，越贵的图货越好、坑也越多。') +
-      manSec('交易所', '净资产 15 万、开到第 6 张图后解锁：股票（实时价、可做 T）、' +
-        '基金（日更净值、每日一次申赎）、房产（吃租金、会空置）。' +
-        '钱压在里面，净资产照算，但也会蒸发。') +
-      manSec('收山', '净资产滚到 300 万，行里会给你办一桌收山酒。' +
-        '结一张总账，之后想接着干就接着干，想留个档新开一局也随你。') +
-      '<button class="btn ghost" style="margin-top:12px" onclick="__rival.manual()">收起</button>' +
-    '</div>';
-}
-/* 手册不藏弹窗：直接在「我的」页原地展开/收起，翻到哪算哪 */
+/* 手册：书册式弹窗——一页目录、每页两节，翻页看，不用滚 */
+var MAN = [
+  ['这游戏在玩什么', '你守着园区里一间驿站起家：拆包裹、举牌、囤货、捐博物馆。' +
+    '钱从信息差里来——别人不知道箱子里是什么，你知道一点，敢下手，就赚。' +
+    '没有失败判负，只有越滚越大的净资产，和一路记下的人情与怨。'],
+  ['每天做什么', '驿站每天到 9 个包裹，拆开是货，货能卖能囤能捐。' +
+    '行情每天变，卖出价跟着行情走；拍卖行隔几天开一次市。' +
+    '点「打烊」过一天，日更的数都在那晚刷新。'],
+  ['拍卖行 · 单件', '单件拍卖看三样：图录价、起拍价、有没有人跟你抢。' +
+    '没人抢就按起拍价拿；有人抢先想清楚这东西值不值。' +
+    '买到手可以自用、转卖、捐博物馆（同名不重复收）。'],
+  ['整批盲拍（老陈的门路）', '净资产 3 万后老陈请你上台：一车一车拍，不拆封、不看内容，' +
+    '只知道<b>件数、品类构成、起拍、均价</b>。均价 = 起拍 ÷ 件数，是判断值不值的关键锚点。' +
+    '拍下后三选：<b>当场拆</b>（逐件处置：卖 / 存 / 捐）、<b>拉回盲盒仓</b>（按批占 1 格）、<b>整批转手</b>（七折，稳但薄）。'],
+  ['冷场与流拍', '每车货有冷热。冷场（约两成）：对手心理价压不过起拍价，' +
+    '无人出价，老陈数「一次、两次、三次」，三声没人应就<b>流拍</b>——货撤了，不扣钱。' +
+    '冷场是按起拍价捡漏的地方；热场要小心，对手抢着出价，价格容易抬过图录。'],
+  ['老陈', '收摊以后在巷口喝茶的那个人。认识他之后：他有时透货（下一场有冷车），' +
+    '能借到钱也能借出去（到日子连本带息还），交情够了他会替你说话。' +
+    '拍场里他偶尔凑过来私语——冷热、真伪，他只提点，不打包票。'],
+  ['老周（07号）', '每一场都坐在后排的那个人。你赢他，他记怨；怨深了，' +
+    '他专门跟你抢，抢到你多花一倍才撒手。放风声、抬价、使绊子都干得出来。' +
+    '结怨到头会有个台阶——摆一桌酒，和，或者继续硬碰。不想结怨，第一次见面客气点。'],
+  ['人情', '帮过的人记在账上：李姐、老张、小满、沈先生。' +
+    '交情两层以上，你遭难时会有人替你出头（博物馆后窗、假货举报都有用）。' +
+    '受过恩不表示，交情就凉了；装作不知道，直接清零。'],
+  ['库房与盲盒仓', '私人库房存单件，扩容每次 +2 格，越扩越贵。' +
+    '盲盒仓存整批，一批一格，拆一件不腾格，拆空才还。' +
+    '两个仓分开算，别指望互相腾地方。'],
+  ['博物馆与地图', '捐藏品换日票收入，集齐套装有永久出售加成，同名不重复收。' +
+    '地图按净资产解锁，越贵的图货越好、坑也越多。'],
+  ['交易所', '净资产 15 万、开到第 6 张图后解锁：股票（实时价、可做 T）、' +
+    '基金（日更净值、每日一次申赎）、房产（吃租金、会空置）。' +
+    '钱压在里面，净资产照算，但也会蒸发。'],
+  ['收山', '净资产滚到 300 万，行里会给你办一桌收山酒。' +
+    '结一张总账，之后想接着干就接着干，想留个档新开一局也随你。']
+];
+var BOOK_PER = 2;
+
 function manual(){
-  var slot = document.getElementById('manual-slot');
-  if(!slot){ B.panel('<div class="card" style="text-align:left;max-height:70vh;overflow-y:auto">' + manualCard() + '</div>'); return; }
-  window.__manualOpen = !window.__manualOpen;
-  var btn = document.getElementById('manual-btn');
-  if(window.__manualOpen){
-    slot.innerHTML = manualCard();
-    try{ slot.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){}
-  } else {
-    slot.innerHTML = '';
-    try{ slot.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){}
-  }
-  if(btn) btn.textContent = window.__manualOpen ? '收起' : '翻开看';
+  var st = window.__book = window.__book || { page: 0 };
+  st.per = BOOK_PER;
+  st.total = Math.ceil(MAN.length / st.per);
+  st.paint = function(){
+    var body = document.getElementById('book-body');
+    if(!body) return;
+    if(st.page <= 0){
+      body.innerHTML = '<div class="bk-toc">' + MAN.map(function(s, i){
+        return '<button class="bk-mi" onclick="__book.go(' + (Math.floor(i / st.per) + 1) + ')">' +
+          '<i>' + (i + 1) + '</i><span>' + s[0] + '</span></button>';
+      }).join('') + '</div>';
+    } else {
+      var from = (st.page - 1) * st.per;
+      body.innerHTML = MAN.slice(from, from + st.per).map(function(s, i){
+        return '<div class="bk-sec"><div class="bk-h"><i>' + (from + i + 1) + '</i>' + s[0] + '</div>' +
+          '<p>' + s[1] + '</p></div>';
+      }).join('');
+    }
+    var pg = document.getElementById('book-pg');
+    if(pg) pg.textContent = st.page <= 0 ? '目录' : st.page + ' / ' + st.total;
+    var pv = document.getElementById('book-prev'), nx = document.getElementById('book-next');
+    if(pv) pv.disabled = st.page <= 0;
+    if(nx) nx.disabled = st.page >= st.total;
+    body.classList.remove('flip'); void body.offsetWidth; body.classList.add('flip');
+  };
+  st.go = function(p){
+    st.page = Math.max(0, Math.min(p, st.total));
+    st.paint();
+  };
+  st.page = 0;
+  B.panel(
+    '<div class="book">' +
+      '<div class="bk-top"><b>行里手册</b><span>老城西仓 · 内规</span></div>' +
+      '<div class="bk-body" id="book-body"></div>' +
+      '<div class="bk-foot">' +
+        '<button class="bk-nav" id="book-prev" onclick="__book.go(__book.page-1)">‹ 上一页</button>' +
+        '<button class="bk-pg" id="book-pg" onclick="__book.go(0)">目录</button>' +
+        '<button class="bk-nav" id="book-next" onclick="__book.go(__book.page+1)">下一页 ›</button>' +
+      '</div>' +
+    '</div>' +
+    '<button class="btn ghost" style="margin-top:10px" onclick="closeMask()">合上</button>'
+  );
+  st.paint();
 }
+
+/* 书册样式：米绢纸页 + 朱红章节印 + 装订线 */
+(function(){
+  var st = document.createElement('style');
+  st.textContent =
+    '.book{background:#efe5d0;color:#3a3126;border-radius:3px;position:relative;overflow:hidden;' +
+      'border:1px solid #c9b692;text-align:left;box-shadow:0 3px 14px rgba(0,0,0,.4),inset 0 0 56px rgba(150,115,70,.14)}' +
+    '.book::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;pointer-events:none;' +
+      'background:linear-gradient(90deg,rgba(110,80,45,.3),rgba(110,80,45,.05))}' +
+    '.bk-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:12px 15px 8px 18px;' +
+      'border-bottom:1px solid rgba(140,110,70,.32)}' +
+    '.bk-top b{font-size:14px;letter-spacing:2px;color:#5a4326;font-family:"Songti SC","STSong",serif}' +
+    '.bk-top span{font-size:9.5px;color:#9c8764;letter-spacing:1px}' +
+    '.bk-body{min-height:300px;padding:12px 15px 6px 18px}' +
+    '.bk-body.flip{animation:bkf .2s ease-out}' +
+    '@keyframes bkf{from{opacity:.35;transform:translateX(3px)}to{opacity:1;transform:none}}' +
+    '.bk-toc{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}' +
+    '.bk-mi{display:flex;align-items:center;gap:7px;padding:8px 2px;background:none;border:none;' +
+      'border-bottom:1px dashed rgba(140,110,70,.3);color:#4a3a24;font-size:11.5px;text-align:left;' +
+      'cursor:pointer;font-family:inherit;line-height:1.3}' +
+    '.bk-mi i{font-style:normal;flex:none;width:16px;height:16px;border:1px solid #b8452c;color:#b8452c;' +
+      'font-size:9px;display:flex;align-items:center;justify-content:center;border-radius:2px}' +
+    '.bk-mi:active{background:rgba(160,120,70,.12)}' +
+    '.bk-sec{margin:0 0 13px}' +
+    '.bk-h{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#4a3318;margin-bottom:4px}' +
+    '.bk-h i{font-style:normal;flex:none;width:17px;height:17px;border-radius:50%;background:#b8452c;color:#f6efe3;' +
+      'font-size:9.5px;font-weight:400;display:flex;align-items:center;justify-content:center}' +
+    '.bk-sec p{margin:0;font-size:12px;line-height:1.95;color:#4d4132}' +
+    '.bk-sec b{color:#6a4520}' +
+    '.bk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;' +
+      'padding:8px 13px 10px 16px;border-top:1px solid rgba(140,110,70,.32);background:rgba(160,125,75,.07)}' +
+    '.bk-nav{border:none;background:none;color:#7a5a2e;font-size:11.5px;padding:5px 3px;' +
+      'cursor:pointer;font-family:inherit}' +
+    '.bk-nav:disabled{opacity:.28}' +
+    '.bk-pg{border:1px solid rgba(140,110,70,.45);background:rgba(255,250,235,.55);border-radius:3px;' +
+      'color:#7a5a2e;font-size:10px;padding:3px 9px;cursor:pointer;font-family:inherit;letter-spacing:1px}';
+  document.head.appendChild(st);
+})();
+
 function manSec(t, d){
   return '<div style="margin:0 0 12px"><b style="color:#d8b45c;font-size:12.5px">' + t + '</b>' +
          '<p class="sub" style="line-height:1.9;margin:3px 0 0">' + d + '</p></div>';
