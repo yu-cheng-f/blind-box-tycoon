@@ -3217,7 +3217,9 @@ function renderMe(){
     if(k === 'blacker') return [st.black||0, 3];
     return [0, 1];
   };
-  let tal = '<div class="card"><h3>人才班底 <span class="tag">'+team.length+'/2 上阵</span></h3>';
+  /* 人才班底：不再占页面一整卡，抽成函数供小院「正屋 · 人才」弹窗使用 */
+  function talCardHTML(){
+  let tal = '<div class="card" style="text-align:left"><p class="sub center" style="margin:0 0 8px">上阵 '+team.length+'/2 · 最多两人，羁绊共享</p>';
   team.forEach(function(k){
     const t = TALENTS[k], lv = (S.talentLv && S.talentLv[k]) || 1;
     const upCost = talentUpCost(lv);
@@ -3245,6 +3247,9 @@ function renderMe(){
   });
   if(bonds.length) tal += '<p class="sub" style="margin-top:6px;color:#7fbf95">羁绊生效：' + bonds.map(b=>b.n+'（'+b.d+'）').join('；') + '</p>';
   tal += '</div>';
+  return tal;
+  }
+  window.__talCard = talCardHTML;   /* 人才弹窗从这里取最新内容 */
 
   /* 称号卡 → 成就页顶部；限时委托/机遇动态 → 行情页「今日动态」 */
 
@@ -3304,12 +3309,23 @@ function renderMe(){
         '<span>' + sn.n + ' · 第 ' + S.day + ' 天</span></div>' +
       '<div class="hs-doors">' +
         '<button onclick="__rival.manual()">屋里 · 翻手册</button>' +
-        '<button onclick="openWardrobe()">正屋 · 换装</button>' +
-        '<button onclick="openTitles()">门楣 · 称号</button>' +
+        '<button onclick="openTalentPanel()">正屋 · 人才</button>' +
+        '<button onclick="openLedgerPanel()">门楣 · 账房</button>' +
       '</div>' +
     '</div></div>';
 
-  el.innerHTML = card + home + fortuneCard + asset + stat + tal + logCard;
+  el.innerHTML = card + home + fortuneCard + asset + stat + logCard;
+}
+/* 人才班底弹窗：小院「正屋 · 人才」进入；上阵/升级后原地刷新 */
+function openTalentPanel(){
+  window.__talentPanelOpen = true;
+  flash('人才班底', '<div id="talent-body">' + (window.__talCard ? window.__talCard() : '') + '</div>' +
+    '<button class="btn ghost" style="margin-top:10px" onclick="closeMask()">收好</button>');
+}
+function refreshTalentPanel(){
+  if(!window.__talentPanelOpen) return;
+  var b = document.getElementById('talent-body');
+  if(b && window.__talCard) b.innerHTML = window.__talCard();
 }
 function openTitles(){
   const rows = TITLES.map(function(t){
@@ -3337,7 +3353,7 @@ function toggleTalent(k){
     const bondHit = activeBonds().some(b => b.need.indexOf(k) >= 0);  /* 上阵后真正成活的羁绊才播报 */
     say(TALENTS[k].name + ' 上阵！' + (bondHit ? '触发羁绊！' : ''));
   }
-  sfx('click'); renderAll();
+  sfx('click'); renderAll(); refreshTalentPanel();
 }
 function upgradeTalent(k){
   if(!TALENTS[k] || (S.team||[]).indexOf(k) < 0) return;
@@ -3348,7 +3364,7 @@ function upgradeTalent(k){
   S.money -= cost;
   S.talentLv = S.talentLv || {}; S.talentLv[k] = lv + 1;
   say(TALENTS[k].name + ' 升到 Lv.' + (lv+1) + '，花费 ' + money(cost));
-  sfx('receive'); renderAll();
+  sfx('receive'); renderAll(); refreshTalentPanel();
 }
 
 /* ================= 库房 ================= */
@@ -4912,6 +4928,7 @@ function flash(title, html, opts){
 }
 function closeMask(){
   $('#mask').classList.add('hide');
+  window.__talentPanelOpen = false;
   setTimeout(tryGrandShow, 320);   /* 关掉当前弹层后，若还压着全收集大奖，接着上 */
 }
 /* 点遮罩空白处关闭（内容区点击不关） */
@@ -7951,39 +7968,33 @@ function injectTeach(hall, title, text){
   document.head.appendChild(st);
 })();
 
-/* ===================== 说明书 + 账房（挂在「我的」页尾） ===================== */
-var origMe = window.renderMe;
-window.renderMe = function(){
-  origMe.apply(this, arguments);
+/* ===================== 账房弹窗（小院「门楣 · 账房」进入） =====================
+   页面里不再塞「玩法手册」「账房」整卡：手册入口在小院「屋里」，账房在这里。 */
+window.openLedgerPanel = function(){
   try{
-    var el = document.getElementById('scene-me'); if(!el) return;
-    var r = state(), s = lotState() || {}, L = B.state('ledger'), t = tips();
+    var r = state(), s = lotState() || {}, L = B.state('ledger');
     var c = B.state('chen');
     var bonds = (B.state('fate').bonds || {});
     var bl = [], k;
     for(k in bonds){ if((bonds[k].lv||0) >= 1) bl.push(bonds[k].n + '（' + '●'.repeat(Math.min(3, bonds[k].lv)) + '）'); }
 
-    var man = '<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
-      '<h3 style="margin:0;white-space:nowrap">玩法手册</h3>' +
-      '<button class="btn ghost" style="padding:5px 14px;margin:0;flex:none;width:auto" onclick="__rival.manual()">翻开看</button></div>' +
-      '<p class="sub" style="margin:0">从拆包裹到整批盲拍，规矩全在里面。卡住了、忘了、想不起来，翻开这一页就够。</p></div>';
-
-    var led = '<div class="card sec"><div class="sec-h"><b>账房</b></div><div class="sec-b">' +
-      '<div class="statgrid">' +
-        '<div class="sg"><b style="color:#7fbf95">' + money(L.in||0) + '</b><span>累计进账</span></div>' +
-        '<div class="sg"><b style="color:#c46a5a">' + money(L.out||0) + '</b><span>累计支出</span></div>' +
-        '<div class="sg"><b>' + money((L.in||0) - (L.out||0)) + '</b><span>净流水</span></div>' +
-        '<div class="sg"><b>' + (s.won||0) + '</b><span>拍下批次</span></div>' +
-        '<div class="sg"><b>' + (s.pass||0) + '</b><span>流拍让手</span></div>' +
-        '<div class="sg"><b>' + (r.steals||0) + '</b><span>冷场捡漏</span></div>' +
-      '</div>' +
-      '<p class="sub" style="margin:8px 0 0">交情：' + (bl.length ? bl.join('、') : '还没记下谁的人情') + '</p>' +
-      '<p class="sub" style="margin:4px 0 0">老陈：' + (c.met ? '认识了' + (c.lv||0) + ' 分交情' + ((c.lv||0) >= 2 ? '，肯给你递话' : '') : '还没通过姓名') +
-        ' · 老周：' + (r.met ? (r.peace ? '和了，面子上过得去' : '结着' + r.grudge + ' 分怨') + '，你 ' + r.wins + ' 胜 ' + r.losses + ' 负' : '还没照过面') + '</p>' +
-      '</div></div>';
-
-    el.insertAdjacentHTML('beforeend', man + led);
-  }catch(e){ console.error('[rival:me]', e); }
+    B.panel(
+      '<div class="card sec" style="text-align:left"><div class="sec-h"><b>账房</b></div><div class="sec-b">' +
+        '<div class="statgrid">' +
+          '<div class="sg"><b style="color:#7fbf95">' + money(L.in||0) + '</b><span>累计进账</span></div>' +
+          '<div class="sg"><b style="color:#c46a5a">' + money(L.out||0) + '</b><span>累计支出</span></div>' +
+          '<div class="sg"><b>' + money((L.in||0) - (L.out||0)) + '</b><span>净流水</span></div>' +
+          '<div class="sg"><b>' + (s.won||0) + '</b><span>拍下批次</span></div>' +
+          '<div class="sg"><b>' + (s.pass||0) + '</b><span>流拍让手</span></div>' +
+          '<div class="sg"><b>' + (r.steals||0) + '</b><span>冷场捡漏</span></div>' +
+        '</div>' +
+        '<p class="sub" style="margin:8px 0 0">交情：' + (bl.length ? bl.join('、') : '还没记下谁的人情') + '</p>' +
+        '<p class="sub" style="margin:4px 0 0">老陈：' + (c.met ? '认识了' + (c.lv||0) + ' 分交情' + ((c.lv||0) >= 2 ? '，肯给你递话' : '') : '还没通过姓名') +
+          ' · 老周：' + (r.met ? (r.peace ? '和了，面子上过得去' : '结着' + r.grudge + ' 分怨') + '，你 ' + r.wins + ' 胜 ' + r.losses + ' 负' : '还没照过面') + '</p>' +
+      '</div></div>' +
+      '<button class="btn ghost" style="margin-top:10px" onclick="closeMask()">合上</button>'
+    );
+  }catch(e){ console.error('[rival:ledger]', e); }
 };
 
 /* 手册：书册式弹窗——一页目录、每页两节，翻页看，不用滚 */
