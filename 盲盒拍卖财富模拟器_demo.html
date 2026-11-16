@@ -43,7 +43,7 @@
        滚到底就多出一段空背景；改用 dvh 跟随真实可视区，老浏览器回退 100vh */
     min-height:100vh;min-height:100dvh}
   /* 纸质噪点：一层极淡的颗粒，替代渐变发光的抛光感 */
-  body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;
+  body::before{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none;opacity:.05;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
   #app{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:14px 14px calc(62px + env(safe-area-inset-bottom))}
   /* ---- 底部固定导航：一级栏目（园区 / 行情 / 成就 / 我的）
@@ -248,7 +248,7 @@
   .item:last-child{border:none}
   .center{text-align:center}
   .big{font-size:20px;font-weight:700;margin:8px 0;color:var(--gold2);text-align:center}
-  .mask{position:fixed;inset:0;background:rgba(8,7,6,.86);display:flex;align-items:center;
+  .mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(8,7,6,.86);display:flex;align-items:center;
     justify-content:center;padding:22px;z-index:90;backdrop-filter:blur(3px);overflow-y:auto}
   .mask .box{width:100%;max-width:400px;background:var(--panel2);border:1px solid var(--line);
     border-radius:10px;padding:18px 18px 20px;max-height:calc(100dvh - 56px);max-height:calc(100vh - 56px);
@@ -266,7 +266,7 @@
   .banner{position:relative;height:150px;border-radius:13px;overflow:hidden;margin-bottom:12px;
     border:1px solid #34302a;box-shadow:0 4px 14px rgba(0,0,0,.5), inset 0}
   .banner img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.22)}
-  .banner .cap{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,6,4,.88),rgba(8,6,4,.25) 55%,rgba(8,6,4,.5));
+  .banner .cap{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(90deg,rgba(8,6,4,.88),rgba(8,6,4,.25) 55%,rgba(8,6,4,.5));
     display:flex;flex-direction:column;justify-content:center;padding:0 14px}
   .banner .cap b{font-size:19px;color:#e6e1d6;letter-spacing:1px;}
   .banner .cap span{font-size:11px;color:#d8cdb8;margin-top:5px;}
@@ -274,11 +274,11 @@
   .hero{position:relative;height:170px;border-radius:14px;overflow:hidden;margin-bottom:12px;
     border:1px solid #34302a;box-shadow:0 5px 16px rgba(0,0,0,.55)}
   .hero img{width:100%;height:100%;object-fit:cover;display:block}
-  .hero .hero-cap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+  .hero .hero-cap{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;justify-content:flex-end;
     padding:14px;background:linear-gradient(180deg,rgba(8,6,4,.05) 30%,rgba(8,6,4,.88))}
   .hero .hero-cap b{font-size:21px;color:#e6e1d6;letter-spacing:1px;}
   .hero .hero-cap span{font-size:11px;color:#cfc5b4;margin-top:4px;letter-spacing:1px}
-  #fx{position:fixed;inset:0;pointer-events:none;z-index:30}
+  #fx{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:30}
   .snd{background:transparent;border:1px solid var(--line);color:#9d9384;font-size:11px;
     padding:5px 9px;border-radius:20px;cursor:pointer}
   .snd:active{transform:scale(.95)}
@@ -287,7 +287,7 @@
   #mask-box.pop{animation:pop .22s cubic-bezier(.2,1.4,.4,1)}
   @keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
   /* ---- 超级盲盒雨 ---- */
-  .rain-mask{position:fixed;inset:0;background:rgba(8,7,6,.9);z-index:95;display:flex;flex-direction:column;
+  .rain-mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(8,7,6,.9);z-index:95;display:flex;flex-direction:column;
     overflow:hidden;backdrop-filter:blur(3px);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
   .rain-announce{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(320px,86vw);
     background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:20px 18px;text-align:center;
@@ -362,7 +362,7 @@
   .park-wrap{position:relative;overflow:hidden;margin:0 -14px 10px;
     height:calc(100dvh - 300px);min-height:460px;
     box-shadow:0 8px 22px rgba(0,0,0,.5)}
-  .park-wrap::after{content:'';position:absolute;inset:0;pointer-events:none;
+  .park-wrap::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;
     background:linear-gradient(180deg,rgba(10,8,6,.28),transparent 14%,transparent 86%,rgba(10,8,6,.42))}
   .park-img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
   .park-title{position:absolute;left:0;top:0;right:0;padding:8px 12px 10px;font-size:15px;font-weight:800;letter-spacing:1px;
@@ -393,8 +393,8 @@
   /* ---- 我的页：暗金名片 + 档案格子 ---- */
   .me-card{position:relative;border:1px solid #3a2a22;border-radius:14px;overflow:hidden;
     margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
-  .me-card .mc-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;filter:saturate(.8)}
-  .me-card .mc-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,8,5,.88) 30%,rgba(10,8,5,.55))}
+  .me-card .mc-bg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;opacity:.5;filter:saturate(.8)}
+  .me-card .mc-shade{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(90deg,rgba(10,8,5,.88) 30%,rgba(10,8,5,.55))}
   .me-card .mc-body{position:relative;display:flex;align-items:center;gap:13px;padding:14px 14px}
   .me-card .mc-av{height:86px;flex:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));transition:transform .12s}
   .me-card .mc-av:active{transform:scale(.94)}
@@ -441,7 +441,7 @@
   .skillbar .skbtn.probing{border-color:#d8b45c;color:var(--text);background:#241f1a}
   /* ---- 拍卖 UI（对标参考图2） ---- */
   .auc-stage{position:relative;overflow:hidden;background:linear-gradient(175deg,#241d12,#171208);border-color:#3a2a22}
-  .auc-stage .auc-bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;
+  .auc-stage .auc-bgimg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;opacity:.42;
     filter:saturate(.85)}
   .auc-stage .auc-fg{position:relative}
   .auc-title{font-size:17px;font-weight:800;color:#e6e1d6;text-align:center;letter-spacing:1px;}
@@ -488,7 +488,7 @@
   .card.gold-hd h3{border-left:none;padding-left:0;text-align:center;letter-spacing:1px}
 
   /* ---- V4.2 开局立契 / 存档槽位 ---- */
-  .boot{position:fixed;inset:0;z-index:300;background:radial-gradient(130% 90% at 50% 0%,#2a2218 0%,#1d1811 72%);
+  .boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;background:radial-gradient(130% 90% at 50% 0%,#2a2218 0%,#1d1811 72%);
         overflow-y:auto;padding:26px 16px 34px;-webkit-overflow-scrolling:touch}
   .boot.hide{display:none}
   .boot-in{max-width:520px;margin:0 auto}
@@ -1426,7 +1426,7 @@ const TITLES = [
   { k:'gambler',    n:'赌徒之王',   r:3, d:'一趟开出 50 倍',              buff:'出极品的机会多一半，残次也多 4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
   { k:'setmaster',  n:'博物大藏家', r:3, d:'集齐 2 个藏品套装',           buff:'全部套装出售加成再 +5%',             cond:s=>setDoneCount()>=2 },
   { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点多 1 点 · 看货更准',           cond:s=>(s.stats&&s.stats.myth||0)>=1 },
-  { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录 100 种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=100 },
+  { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录全部品种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=dexGoal() },
   /* V4.40 岁月称号：陪店走过年头，靠分红吃饭 */
   { k:'y1',         n:'守店一年',   r:1, d:'陪快递站走过 365 天',         buff:'生日红包翻倍',                       cond:s=>s.day>=365 },
   { k:'y3',         n:'三年老仓',   r:2, d:'三个年头过去，店还在',        buff:'年度分红 +5%',                       cond:s=>s.day>=1095 },
@@ -2364,6 +2364,9 @@ const SCENE_SUBS = {
 };
 function sceneSub(k){ const a = SCENE_SUBS[k]; return a ? a[(S.day - 1) % a.length] : ''; }
 function dexCount(){ return DEX_LIST.filter(function(x){ return S.dex && S.dex[x.n]; }).length; }
+/* 全收集目标跟着图鉴总品种数走：扩池不再让目标卡在 100 */
+function dexGoal(){ return DEX_LIST.length; }
+function dexRw(){ return Math.round(88888 * dexGoal() / 100 / 5000) * 5000; }   /* 目标扩了，大奖等比放大 */
 function dexDiscover(n){
   n = dexKeyOf(n);
   if(!S.dex) S.dex = {};
@@ -2451,7 +2454,7 @@ function grandPrize(d, rw){
   }
   S._grandWin = { rw:rw||0, name:it.name, art:it.art, base:it.base, cash:cash, placed:placed };
   say('全收集达成：旧物集收录 ' + dexCount() + ' 种，大奖已发放');
-  tickerCelebrate('恭喜！旧物集 100 种全收集 · 大奖 ' + money(rw||0) + ' 与彩色传说藏品【' + it.name + '】已入账！');
+  tickerCelebrate('恭喜！旧物集 ' + dexGoal() + ' 种全收集 · 大奖 ' + money(rw||0) + ' 与彩色传说藏品【' + it.name + '】已入账！');
   sfx('rare');
   setTimeout(tryGrandShow, 600);
 }
@@ -2465,8 +2468,8 @@ function tryGrandShow(){
   flash('旧物集 · 全收集大奖',
     '<div class="notice gp">' +
       '<div class="gp-hd"><div class="gp-seal">全<br>收</div>' +
-        '<div class="gp-ttl">图鉴封卷 · 万物通鉴<small>旧物集 ' + dexCount() + ' / 100 种收录达成</small></div></div>' +
-      '<p style="margin:0 0 8px;line-height:1.85">从第一个潮湿的纸箱，到第一百件旧物。你把一间破驿站，收成了一座小博物馆。</p>' +
+        '<div class="gp-ttl">图鉴封卷 · 万物通鉴<small>旧物集 ' + dexCount() + ' / ' + dexGoal() + ' 种收录达成</small></div></div>' +
+      '<p style="margin:0 0 8px;line-height:1.85">从第一个潮湿的纸箱，到收齐的最后一件旧物。你把一间破驿站，收成了一座小博物馆。</p>' +
       '<div class="item"><span>大奖奖金</span><b style="color:#9a4030">' + money(g.rw) + '</b></div>' +
       '<div class="gp-loot">' + g.art +
         '<div><div class="gn">' + g.name + '</div><div class="gv">彩色传说 · 估值 ' + money(g.base) + '</div></div></div>' +
@@ -2485,7 +2488,7 @@ const ACH_DEFS = [
   { k:'net100m',  n:'亿级身家',   d:'净资产满 ¥1 亿',        rw:500000, gift:7 },
   { k:'dex12',    n:'收集新手',   d:'旧物集收录 12 种',      rw:400 },
   { k:'dex25',    n:'见多识广',   d:'旧物集收录 25 种',      rw:1200 },
-  { k:'dexAll',   n:'万物通鉴',   d:'旧物集收录 100 种 · 全收集大奖', rw:88888, grand:1 },
+  { k:'dexAll',   n:'万物通鉴',   d:'旧物集收录全部品种 · 全收集大奖', rw:0, grand:1 },   /* 奖金按 dexRw() 动态发 */
   { k:'mus3',     n:'小有馆藏',   d:'博物馆收藏 3 件',       rw:300 },
   { k:'mus8',     n:'名誉馆长',   d:'博物馆收藏 8 件',       rw:2000 },
   { k:'auc1',     n:'落槌新手',   d:'赢下第一场拍卖',        rw:200 },
@@ -2508,7 +2511,7 @@ function achCheck(){
     net100m:  netWorth() >= 100000000,
     dex12:    dexCount() >= 12,
     dex25:    dexCount() >= 25,
-    dexAll:   dexCount() >= 100,
+    dexAll:   dexCount() >= dexGoal(),
     mus3:     S.museum.length >= 3,
     mus8:     S.museum.length >= 8,
     auc1:     auctionWins() >= 1,
@@ -2522,7 +2525,7 @@ function achCheck(){
   ACH_DEFS.forEach(function(d){
     if(!A[d.k] && cond[d.k]){
       A[d.k] = true;
-      const rw = d.rw || 0;   /* 成就产出游戏资金 */
+      const rw = d.grand ? dexRw() : (d.rw || 0);   /* 全收集大奖按图鉴总品种数动态结算 */
       if(rw) S.money += rw;
       if(d.gift) grantGift(d.gift, '成就【' + d.n + '】达成');   /* V4.18：高难度成就奖励金彩藏品 */
       if(d.grand) grandPrize(d, rw);                          /* V4.21p：全收集大奖走专属仪式 */
@@ -5905,9 +5908,9 @@ function renderMuseum(){
     '</div>' +
     '<div class="card"><h3>旧物集 <span class="tag '+(dexC>=DEX_LIST.length?'y':'')+'">'+dexC+' / '+DEX_LIST.length+' 种</span></h3>' +
       '<div class="pbar"><i style="width:'+Math.round(dexC/DEX_LIST.length*100)+'%"></i></div>' +
-      '<div class="item" style="border-bottom-color:rgba(230,225,214,.14)"><span>全收集大奖 · 收满 100 种</span>' +
-        '<span class="sub" style="color:'+(dexC>=100?'#d8b45c':'#a89b84')+'">' +
-        (dexC>=100 ? '已达成 · 万物通鉴' : '还差 '+(100-dexC)+' 种 · '+money(88888)+' + 彩色传说 + 隐藏称号') +
+      '<div class="item" style="border-bottom-color:rgba(230,225,214,.14)"><span>全收集大奖 · 收满 '+dexGoal()+' 种</span>' +
+        '<span class="sub" style="color:'+(dexC>=dexGoal()?'#d8b45c':'#a89b84')+'">' +
+        (dexC>=dexGoal() ? '已达成 · 万物通鉴' : '还差 '+(dexGoal()-dexC)+' 种 · '+money(dexRw())+' + 彩色传说 + 隐藏称号') +
         '</span></div>' +
       '<div class="dex-grid">' +
         DEX_LIST.map(function(x){
