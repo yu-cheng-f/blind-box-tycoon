@@ -1962,6 +1962,7 @@ function newGame(opts){
     x.fin = int(52, 92); x.risk = 0; x.fraud = 0; x.trLeft = 0; x.vs = 1; x.dayGap = 0;
   });
   rollMarket(true);
+  uniqSync();     /* V4.44：孤品是否还在你手里，卖了/被偷了就回到市面 */
   rollOffers();
   say('继承了社区快递站，手里只剩 ' + money(S.money) + '。');
   say('每天有 1 个免费包裹，其余自己标价买——手气差也亏得慢，余额过低有补贴托底，攒够了去解锁城市仓储地图。');
@@ -2081,6 +2082,134 @@ function tickerCelebrate(t){
 }
 
 /* 房租与开箱收益大体相抵，挂机不赚大钱，想翻身得去拍场 */
+/* ================= V4.44 孤品：世上只有一件 =================
+   普通拍品是「这一类东西」，孤品是「这一件东西」。
+   全服只有一件：被你拍下就进你的库房或博物馆，拍场从此不再挂它；
+   只有你自己把它卖了、或者馆里那件被人撬窗偷走，它才会重新流回市面。
+   每转一手，市面上就多一个故事——下次再挂出来，起拍价跟着抬。 */
+const UNIQUES = [
+  { k:'mirror', n:'双鱼纹铜镜 · 汉', art:{a:'mirror'}, v:[400000,600000],
+    story:'镜背两条鱼首尾相接，中间一道裂，用锡补过。补的人显然舍不得扔。',
+    src:'汉 · 青铜' },
+  { k:'watch', n:'铁路纪念怀表 · 编号 001', art:{a:'mirror'}, v:[550000,800000],
+    story:'表盖内侧刻着「一九三六 · 津浦线通车」，001 号。发条还能走，就是每天慢四分钟。',
+    src:'民国 · 铜镀镍' },
+  { k:'ridge', n:'带铭文的脊兽 · 一只', art:{a:'brick'}, v:[800000,1200000],
+    story:'同一批屋脊兽里只有这一只底座刻了字：「窑户王三，为母祈福」。其余的全是素面。',
+    src:'明 · 琉璃' },
+  { k:'slip', n:'战国木牍 · 一封家书', art:{a:'books'}, v:[1000000,1500000],
+    story:'二十七枚木牍，字迹被水泡过一半。能认出的那句是：粟一石，勿念。',
+    src:'战国 · 木' },
+  { k:'river', n:'《寒江独钓》· 沈砚秋', art:{photo:'fan'}, v:[1600000,2200000],
+    story:'沈砚秋一生只画过三张雪景，这是最后一张。画完第二年，他就瞎了。',
+    src:'民国 · 绢本设色' },
+  { k:'codex', n:'手抄《营造法式》残卷', art:{a:'books'}, v:[2000000,2800000],
+    story:'抄本，不是刻本。抄的人把「材分八等」画成了图，墨线比正文还细。',
+    src:'清 · 抄本' },
+  { k:'censer', n:'錾金铜炉 · 内造款', art:{a:'rustpot'}, v:[2600000,3600000],
+    story:'炉底四个字「内府制造」，錾得很深。香灰没清干净，还带着一点沉香味。',
+    src:'清 · 铜鎏金' },
+  { k:'beads', n:'翡翠朝珠 · 一百零八颗', art:{a:'jade'}, v:[3000000,4200000],
+    story:'一百零八颗，一颗不少。当年被拆散卖过，后来有人一颗一颗又凑了回来。',
+    src:'清 · 翡翠' },
+  { k:'ding', n:'定窑白釉盘口瓶', art:{a:'vase'}, v:[3800000,5200000],
+    story:'釉色像凝住的牛奶，瓶口有一道窑裂。定窑的窑裂，反而是它的身份证。',
+    src:'北宋 · 定窑' },
+  { k:'pine', n:'《万松图》长卷 · 云间老人', art:{photo:'fan'}, v:[5000000,7000000],
+    story:'七米长，画了一万棵松。最后一棵是枯的，题跋只有两个字：画完了。',
+    src:'明 · 纸本水墨' }
+];
+const UNIQ_TIP = '孤品 · 世上仅此一件';
+function uniqOf(k){ return UNIQUES.filter(function(u){ return u.k === k; })[0]; }
+function uniqOfName(n){ return UNIQUES.filter(function(u){ return u.n === n; })[0]; }
+function uniqState(k){
+  S.uniq = S.uniq || {};
+  if(!S.uniq[k]) S.uniq[k] = {};
+  return S.uniq[k];
+}
+/* 现在在谁手里：博物馆 / 库房 / 都不在（= 在市面上流转） */
+function uniqWhere(k){
+  const u = uniqOf(k); if(!u) return null;
+  if((S.museum || []).some(function(m){ return m.name === u.n; })) return 'museum';
+  if((S.store || []).some(function(m){ return m.name === u.n; })) return 'store';
+  return null;
+}
+/* 转过几手就抬高几成，最多 +60% */
+function uniqMul(k){ return 1 + Math.min(0.6, (uniqState(k).fame || 0) * 0.12); }
+function uniqEst(u){
+  return Math.round((u.v[0] + (u.v[1] - u.v[0]) * 0.35) * uniqMul(u.k) / 10000) * 10000;
+}
+/* 能挂上拍场的：不在你手里、也没被别的藏家收走 */
+function uniqPool(){
+  return UNIQUES.filter(function(u){
+    const m = uniqState(u.k);
+    return !m.gone && !uniqWhere(u.k);
+  });
+}
+/* 孤品直售按估值九折：行里认这件，但不会让你拍下转身就套利 */
+function uniqCashOf(o){
+  return Math.round(((o && o.base) || 0) * 0.9 / 100) * 100;
+}
+function uniqOffer(u){
+  const est = uniqEst(u), st = uniqState(u.k);
+  st.seen = st.seen || S.day;
+  return {
+    name:u.n, base:est, art:itemArt(u.art), paint:null, uniq:u.k, est:est, used:false,
+    gtag:'<span class="tag y">' + UNIQ_TIP + '</span>',
+    tier:{ name:u.n, base:Math.max(1000, Math.round(est * 0.55 / 1000) * 1000), est:[est, est] }
+  };
+}
+/* 每日校准：东西从你手里消失了（卖了 / 被偷 / 被泡了），就记一次转手，回到市面 */
+function uniqSync(){
+  UNIQUES.forEach(function(u){
+    const m = uniqState(u.k);
+    if(m.gone) return;
+    const here = !!uniqWhere(u.k);
+    if(m.inhand && !here){ m.fame = (m.fame || 0) + 1; m.back = S.day; }
+    m.inhand = here;
+    if(m.hold && S.day - m.hold > 1) m.hold = 0;
+  });
+}
+/* 明确丢了一件孤品：记转手、记失窃，之后它会重新出现在拍场上 */
+function uniqLose(name, why){
+  const u = uniqOfName(name); if(!u) return;
+  const m = uniqState(u.k);
+  m.fame = (m.fame || 0) + 1; m.back = S.day; m.hold = 0;
+  if(why === 'stolen') m.stolen = S.day;
+}
+/* 孤品名录：博物馆页那张表 */
+function uniqCardHTML(){
+  const mine = UNIQUES.filter(function(u){ return uniqWhere(u.k); }).length;
+  const rows = UNIQUES.map(function(u){
+    const m = uniqState(u.k), w = uniqWhere(u.k);
+    let st, c = '#a89b84', note = '';
+    if(w === 'museum'){
+      const it = (S.museum || []).filter(function(x){ return x.name === u.n; })[0] || {};
+      st = '馆藏'; c = '#d8b45c'; note = '日票 +' + money(uniqTicketOf(it.value || uniqEst(u)));
+    } else if(w === 'store'){
+      st = '库房'; c = '#d8b45c'; note = '估值 ' + money(uniqEst(u));
+    } else if(m.gone){
+      st = '被收走'; c = '#6f665a'; note = '第 ' + m.gone + ' 天，某位藏家拍下后再没露面';
+    } else if(m.stolen){
+      st = '失窃'; c = '#c8543f'; note = '第 ' + m.stolen + ' 天失窃 · 坊间或有流转';
+    } else if(m.seen){
+      st = '流转在外'; c = '#9a8f7c'; note = '第 ' + m.seen + ' 天曾挂上拍场 · 估值 ' + money(uniqEst(u));
+    } else {
+      st = '未现世'; c = '#7d7466'; note = '还没人见过它';
+    }
+    return '<div class="item"><span><b style="color:' + (w ? '#e8dcc0' : '#c2b8a4') + '">' + u.n + '</b>' +
+      '<br><span class="sub">' + u.src + ' · ' + u.story + '</span></span>' +
+      '<span class="sub" style="text-align:right;color:' + c + ';min-width:76px">' + st +
+      '<br><span style="font-size:10px">' + note + '</span></span></div>';
+  }).join('');
+  return '<div class="card"><h3>孤品名录 <span class="tag ' + (mine ? 'y' : '') + '">' + mine + ' / ' + UNIQUES.length + ' 件在手</span></h3>' +
+    '<p class="sub" style="margin:0 0 6px;line-height:1.8">世上只有一件。拍下来就是你的，拍场从此不再挂它；' +
+    '只有你把它卖了、或者馆里那件被人撬窗偷走，它才会重新流回市面——而且每转一手，价钱就抬一档。</p>' +
+    rows + '</div>';
+}
+/* 孤品门票封顶：镇馆之宝能带人流，但不该变成印钞机 */
+function uniqTicketOf(v){ return Math.min(8000, Math.max(2, Math.round((v || 0) / 15))); }   /* 孤品门票封顶 */
+
 /* ================= V4.41 博物馆主题展 =================
    跟「套装」不是一个东西：套装看的是你手上有什么，展看的是你馆里摆着什么。
    主动办展要花布展费、占 30 天，期间门票涨，闭展后永久加一点。 */
@@ -2130,9 +2259,12 @@ function rent(){
                      (S.street && S.street.rentUp ? 1.2 : 1));
 }
 /* 日票只认一条规则：估值 ÷15（≈6.7%/天），任何存量旧值一律无效；馆长称号 +15% */
-function museumTicketOf(value){ return Math.max(2, Math.round((value||0)/15)); }
+function museumTicketOf(value, name){
+  const t = Math.max(2, Math.round((value || 0) / 15));
+  return (name && uniqOfName(name)) ? Math.min(8000, t) : t;   /* V4.44 孤品日票封顶，别让镇馆之宝变印钞机 */
+}
 function ticketPay(){
-  const raw = S.museum.reduce((a,b)=>a+museumTicketOf(b.value),0);
+  const raw = S.museum.reduce((a,b)=>a+museumTicketOf(b.value, b.name),0);
   const run = exhRun();
   return Math.round(raw * (eq('curator') ? 1.15 : 1) * (1 + (S.exhPerm || 0)) * (run ? run.def.boost : 1));
 }
@@ -2234,6 +2366,8 @@ function isPaintObj(o){
   return !!(o && (o.paint || (typeof o.name === 'string' && o.name.indexOf('《') >= 0)));
 }
 function sellVal(o, bonus){
+  /* V4.44 孤品：行里认这件，但只按估值九折收——拍下转身就卖套不出利 */
+  if(o && uniqOfName(o.name)) return uniqCashOf(o);
   return Math.round(sellPrice(o.base) * (bonus == null ? 1 : bonus) * (isPaintObj(o) ? PAINT_DIRECT : 1));
 }
 
@@ -2544,8 +2678,9 @@ function achCheck(){
 
 /* 藏品三向处理：直接出售 / 私人库房 / 捐赠博物馆 */
 function collectModal(o){
-  const tp = sellPrice(o.base);
-  const tk = museumTicketOf(o.base);
+  const uq = o.uniq ? uniqOf(o.uniq) : uniqOfName(o.name);
+  const tp = uq ? uniqCashOf(o) : sellPrice(o.base);
+  const tk = uq ? uniqTicketOf(o.base) : museumTicketOf(o.base, o.name);
   const full = S.store.length >= S.storeCap;
   const mck = museumCheck(o);
   S._pending = o;
@@ -2556,13 +2691,16 @@ function collectModal(o){
     (o.meta || '') +
     '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' +
       (DEX_STORY[o.name] || '来历不明，但摸着有年头。') + '」</p>' +
-    '<div class="center sub" style="margin-top:4px">基准价值 ' + money(o.base) + ' · 今日行情 ×' + S.market.toFixed(2) + '</div>' +
-    '<button class="btn" onclick="collectSell()">直接出售 +' + money(tp) + ' · 随行情波动</button>' +
+    (uq
+      ? '<div class="center sub" style="margin-top:4px;color:#d8b45c">孤品 · 世上仅此一件 · 估 ' + money(o.base) + '</div>' +
+        '<p class="sub" style="text-align:center;margin:2px 4px 0">留进库房或馆里，它是你一个人的；当场出手，它就重新流回市面。</p>'
+      : '<div class="center sub" style="margin-top:4px">基准价值 ' + money(o.base) + ' · 今日行情 ×' + S.market.toFixed(2) + '</div>') +
+    '<button class="btn" onclick="collectSell()">直接出售 +' + money(tp) + (uq ? ' · 估值九折' : ' · 随行情波动') + '</button>' +
     '<button class="btn ghost" onclick="collectStore()" '+(full?'disabled':'')+'>' +
       (full ? '库房已满 · ' + S.storeCap + ' 格' : '存入私人库房 · 点亮图鉴，可囤货等牛市') + '</button>' +
     '<button class="btn ghost" onclick="collectDonate()" '+((mck.st==='low'||mck.st==='used')?'disabled':'')+'>' +
       (mck.st === 'new'  ? '捐赠博物馆（日票 +' + money(tk) + '，永久）'
-       : mck.st === 'swap' ? '升级馆藏（日票 ' + money(museumTicketOf(mck.m.value)) + ' → ' + money(tk) + '，每件限一次）'
+       : mck.st === 'swap' ? '升级馆藏（日票 ' + money(museumTicketOf(mck.m.value, mck.m.name)) + ' → ' + money(tk) + '，每件限一次）'
        : mck.st === 'low'  ? '馆里那件同款更值钱（' + money(mck.m.value) + '）'
        : '馆里同款已用过唯一的替换机会') + '</button>' +
     (full ? '<p class="sub center" style="margin-top:6px">库房满了：可以当场出售，或先去库房处理一件</p>' : ''), {noClose:true});
@@ -2575,6 +2713,8 @@ function collectSell(){
   if(!S._pending){ closeMask(); return; }
   const o = S._pending;
   const v = sellVal(o, setBonusOf(o.name) * (o.src === 'courier' && eq('station') ? 1.15 : 1));
+  const uq0 = uniqOfName(o.name);
+  if(uq0){ const um = uniqState(uq0.k); um.fame = (um.fame || 0) + 1; um.back = S.day; um.hold = 0; }
   S.money += v;
   if(o.src === 'courier') S.dayCourier = (S.dayCourier || 0) + v;
   if(o.src === 'auction') S.dayAuction = (S.dayAuction || 0) + v;
@@ -2584,7 +2724,9 @@ function collectSell(){
 }
 function collectStore(){
   const o = S._pending;
-  S.store.push({ name:o.name, base:o.base, art:o.art, map:MAPS[S.map].name });
+  const uqs = uniqOfName(o.name);
+  if(uqs){ const um = uniqState(uqs.k); um.hold = 0; um.inhand = true; }
+  S.store.push({ name:o.name, base:o.base, art:o.art, map:MAPS[S.map].name, uniq:!!uqs });
   say('【' + o.name + '】存入库房（' + S.store.length + '/' + S.storeCap + '）');
   auctionCleanup();
   S._pending = null; closeMask(); renderAll();
@@ -2601,8 +2743,8 @@ function collectDonate(){
   const ck = museumCheck(o);
   if(ck.st === 'swap'){
     /* 同款但更值钱：升级馆藏，替换不返现金（换钱那是「出售」的事） */
-    const oldT = museumTicketOf(ck.m.value);
-    ck.m.value = o.base; ck.m.ticket = museumTicketOf(o.base); ck.m.art = o.art || ck.m.art; ck.m.swap = 1;
+    const oldT = museumTicketOf(ck.m.value, ck.m.name);
+    ck.m.value = o.base; ck.m.ticket = museumTicketOf(o.base, o.name); ck.m.art = o.art || ck.m.art; ck.m.swap = 1;
     say('馆藏升级：【' + o.name + '】换成估值 ' + money(o.base) + ' 的那件，日票 ' + money(oldT) + ' → ' + money(ck.m.ticket) + ' · 不返现');
     auctionCleanup(); S._pending = null; closeMask(); renderAll();
     return;
@@ -2621,8 +2763,10 @@ function collectDonate(){
         (S.store.length>=S.storeCap?'库房已满':'存入私人库房') + '</button>', {noClose:true});
     return;
   }
-  const tk = museumTicketOf(o.base);
-  S.museum.push({ name:o.name, value:o.base, ticket:tk, art:o.art, swap:0 });
+  const uqd = uniqOfName(o.name);
+  const tk = uqd ? uniqTicketOf(o.base) : museumTicketOf(o.base, o.name);
+  if(uqd){ const um = uniqState(uqd.k); um.hold = 0; um.inhand = true; }
+  S.museum.push({ name:o.name, value:o.base, ticket:tk, art:o.art, swap:0, uniq:!!uqd });
   say('【' + o.name + '】捐赠博物馆，日票 +' + money(tk));
   const sd = setCheckAnnounce(o.name);
   if(sd) say('套装【' + sd.n + '】集齐！对应藏品出售价 ×' + sd.b + ' 永久生效');
@@ -2943,6 +3087,14 @@ function rollOffers(){
     }
     S.offers.push(lot);
   }
+  /* V4.44 孤品：中后期的大场才有资格挂上来，一场最多一件，位置在压轴前 */
+  if(MAP_ORDER.indexOf(S.map) >= 2 && S.day >= 20 && Math.random() < 0.16){
+    const pool = uniqPool();
+    if(pool.length){
+      const u = pick(pool);
+      S.offers[9] = uniqOffer(u);
+    }
+  }
 }
 
 function startAuction(offer){
@@ -2989,14 +3141,15 @@ function startAuction(offer){
 
   S.auction = {
     map:S.map, tier:t, est:offer.est, price:base, leader:'none', fee:0, trap:!!offer.trap, hot:!!offer.hot, big:!!offer.big,
-    art:offer.art, gtag:offer.gtag, paint:offer.paint,
+    art:offer.art, gtag:offer.gtag, paint:offer.paint, uniq:offer.uniq || null,
     passed: ais.map(function(){ return false; }), out: ais.map(function(){ return false; }),
     usedSkills:{},
     ais: ais,
     round:0, phase:'open', duelCalls:0,
     done:false, busy:false, reveal:false, accurate:false
   };
-  if(offer.big) say('这件标的比别的大一圈：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
+  if(offer.uniq) say('孤品：【' + offer.tier.name + '】· 世上仅此一件，图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
+  else if(offer.big) say('这件标的比别的大一圈：图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
   say((offer.trap ? '传闻【' + t.name + '】是做局的局中局，便宜有诈，也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
     ' · 落槌才付款 · 战术点 ' + (S.ptsBank||0) + '/' + ptsCap());
   switchTab('auction'); renderAll();
@@ -3236,6 +3389,7 @@ function winAuction(){
     S.dayAuction = (S.dayAuction || 0) - A.price;
     S.winsByMap[A.map] = (S.winsByMap[A.map]||0) + 1;
     if(A.price <= A.est * 0.7){ S.stats.bargainWins = (S.stats.bargainWins||0) + 1; }  /* 议价高手称号进度 */
+    if(A.uniq){ const um = uniqState(A.uniq); um.hold = S.day; um.win = (um.win || 0) + 1; um.day = S.day; }
     say('落槌：【' + A.tier.name + '】' + money(A.price) + ' 成交，专家当场鉴定…');
     sfx('win');
     renderAll();
@@ -3281,13 +3435,15 @@ function rollLotMult(forPlayer){
 function revealLot(){
   const A = S.auction;
   const _lm = rollLotMult(true);
-  const mult = A.big ? rollBigMult() : (1 + (_lm - 1) * mapLotK());
+  /* 孤品是「这一件东西」，不是赌货：真实价值就按图录价算，抢高了才亏 */
+  const mult = A.uniq ? 1 : (A.big ? rollBigMult() : (1 + (_lm - 1) * mapLotK()));
   /* 老友班底：老师傅掌眼 + 经纪人谈价，鉴定出的真实价值更体面 */
   const value = Math.max(5, Math.round(A.est * mult * (hasBond('friends') ? 1.05 : 1)));
   const profit = value - A.price;
   const prevStreak = S.streak || 0;
   let kind, tag;
-  if(mult < 0.5){ kind = '看走眼'; tag = 'r'; }
+  if(A.uniq){ kind = '孤品'; tag = 'y'; }
+  else if(mult < 0.5){ kind = '看走眼'; tag = 'r'; }
   else if(mult < 2.5){ kind = '名副其实'; tag = ''; }
   else if(mult < 25){ kind = '捡漏珍品'; tag = 'b'; }
   else if(mult < 60){ kind = '惊天漏儿'; tag = 'p'; }
@@ -3310,15 +3466,17 @@ function revealLot(){
   }
   say('鉴定：【' + A.tier.name + '】' + kind + '，真实价值 ' + money(value));
   const intro = '<p class="sub" style="font-style:italic;color:#8c8578;text-align:center;margin:0 0 4px">' +
-      (mult < 0.5 ? '专家摇头：这东西不对劲，图录把它捧太高了。' :
+      (A.uniq ? '拍卖师把话筒凑近了些：各位，这件东西，全世界只有这一件。' :
+       mult < 0.5 ? '专家摇头：这东西不对劲，图录把它捧太高了。' :
        mult >= 25 ? '全场哗然——这是真家伙！图录定价的人该被开除。' :
        '专家仔细端详，给出了结论。') + '</p>' +
     '<div class="center"><span class="tag '+tag+'">'+kind+' ×'+mult.toFixed(1)+'</span></div>' +
     '<div class="price">'+money(value)+'<small>真实价值 · 成交价 '+money(A.price)+' · 盈亏 '+(profit>=0?'+':'-')+money(Math.abs(profit))+'</small></div>';
-  if(mult >= 2.5){
-    /* 珍品：三向处置 */
-    collectModal({ name:A.tier.name, base:value, art:A.art, from:'拍卖落槌', src:'auction', paint:A.paint,
-      gradeTag:'<span class="tag '+tag+'">'+kind+' ×'+mult.toFixed(1)+'</span>', meta:'' });
+  if(A.uniq || mult >= 2.5){
+    /* 珍品 / 孤品：三向处置 */
+    collectModal({ name:A.tier.name, base:value, art:A.art, from:A.uniq ? '孤品落槌' : '拍卖落槌', src:'auction', paint:A.paint, uniq:A.uniq,
+      gradeTag:(A.uniq ? '<span class="tag y">孤品 · 世上仅此一件</span>'
+                     : '<span class="tag '+tag+'">'+kind+' ×'+mult.toFixed(1)+'</span>'), meta:'' });
     const box = $('#mask-box');
     box.innerHTML = intro + box.innerHTML;
   } else {
@@ -3361,14 +3519,22 @@ function endAuction(who){
   const value = Math.max(5, Math.round(A.est * mult));
   const profit = value - A.price;
   S.auction = null;
+  if(A.uniq){
+    const um = uniqState(A.uniq);
+    um.gone = S.day; um.hold = 0; um.buyer = ai.name;
+    tickerCelebrate('孤品易主：【' + A.tier.name + '】被' + ai.name + '以 ' + money(A.price) + ' 收走，此生多半再难见到。');
+  }
   say(ai.name + ' 以 ' + money(A.price) + ' 拍下【' + A.tier.name + '】，鉴定' + (profit >= 0 ? '赚了' : '亏了'));
   sfx(profit >= 0 ? 'lose' : 'win');
   flash(ai.name + ' 拍下了',
     (A.art || '') +
-    '<div class="center"><span class="tag">'+A.tier.name+'</span></div>' +
+    '<div class="center"><span class="tag">'+A.tier.name+'</span>' +
+      (A.uniq ? ' <span class="tag y">孤品易主</span>' : '') + '</div>' +
     '<div class="price">'+money(value)+'<small>鉴定价值 · 成交价 '+money(A.price)+' · '+
       (profit>=0 ? '他赚了 ' : '他亏了 ') + money(Math.abs(profit))+'</small></div>' +
-    '<p class="sub center">'+(profit >= 0 ? '他赌对了，这件东西没白抢。' : '他看走眼了，这件东西砸手里了。')+'</p>' +
+    '<p class="sub center">'+(A.uniq
+      ? '孤品易主。拍场从此不再挂它——除非哪天它自己流回来。'
+      : (profit >= 0 ? '他赌对了，这件东西没白抢。' : '他看走眼了，这件东西砸手里了。'))+'</p>' +
     '<button class="btn" onclick="closeMask();switchTab(\'auction\')">收起</button>');
   renderAll();
 }
@@ -3777,7 +3943,7 @@ function donateStore(i){
     say('【' + it.name + '】在馆里已经升级过一次，博物馆每件只收一件'); return;
   }
   if(ck.st === 'swap'){
-    const oldT = museumTicketOf(ck.m.value), newT = museumTicketOf(it.base);
+    const oldT = museumTicketOf(ck.m.value, ck.m.name), newT = museumTicketOf(it.base, it.name);
     flash('升级馆藏 · ' + it.name,
       '<div class="center" style="margin:4px 0"><b>' + it.name + '</b></div>' +
       '<p class="sub center">馆里那件：估值 ' + money(ck.m.value) + ' · 日票 ' + money(oldT) + '</p>' +
@@ -3788,8 +3954,8 @@ function donateStore(i){
       '<button class="btn ghost" onclick="closeMask()">再想想</button>');
     return;
   }
-  const tk = museumTicketOf(it.base);
-  S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0 });
+  const tk = museumTicketOf(it.base, it.name);
+  S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0, uniq:!!uniqOfName(it.name) });
   S.store.splice(i,1);
   say('【' + it.name + '】捐赠博物馆，日票 +' + money(tk));
   const sd = setCheckAnnounce(it.name);
@@ -3801,8 +3967,8 @@ function donateSwap(i){
   const it = S.store[i]; if(!it) return;
   const m = S.museum.find(function(x){ return x.name === it.name; });
   if(!m) return;
-  const oldT = museumTicketOf(m.value);
-  m.value = it.base; m.ticket = museumTicketOf(it.base); m.art = it.art || m.art; m.swap = 1;
+  const oldT = museumTicketOf(m.value, m.name);
+  m.value = it.base; m.ticket = museumTicketOf(it.base, it.name); m.art = it.art || m.art; m.swap = 1;
   S.store.splice(i,1);
   say('馆藏升级：【' + it.name + '】日票 ' + money(oldT) + ' → ' + money(m.ticket) + ' · 不返现，替换机会已用');
   commCheck();
@@ -3922,6 +4088,7 @@ function secInit(){
   if(!S.story) S.story = {};
   if(!S.exh) S.exh = {};
   if(typeof S.exhPerm !== 'number') S.exhPerm = 0;
+  if(!S.uniq) S.uniq = {};   /* V4.44 孤品状态 */
   S.ms = S.ms || {}; S.msMiss = S.msMiss || {}; S.lifeCD = S.lifeCD || {};
   Object.keys(S.hold || {}).forEach(function(c){
     const h = S.hold[c];
@@ -5878,8 +6045,9 @@ function renderMuseum(){
       '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天</p>' +
       (S.museum.length ? S.museum.map(m =>
         '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
+          (uniqOfName(m.name) ? ' <span class="tag y" style="font-size:10px">孤品</span>' : '') +
           ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
-          '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
+          '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value, m.name))+'</span></div>').join('')
         : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
     (function(){
@@ -5899,6 +6067,7 @@ function renderMuseum(){
         }).join('') +
         '<p class="sub" style="margin:8px 0 0">展品得先捐进馆里。布展 30 天，期间门票涨，闭展后永久加一点。</p></div>';
     })() +
+    uniqCardHTML() +
     '<div class="card"><h3>套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
       SET_DEFS.map(d => {
         const c = Math.min(setCountOf(d), setNeed(d)), nd = setNeed(d), done = setDone(d);
@@ -5933,6 +6102,7 @@ function renderStore(){
       '<button class="btn ghost" onclick="expandStore()" '+(S.money<cost?'disabled':'')+'>扩容 +2 格 '+money(cost)+'</button>' +
       (S.store.length ? S.store.map((it,i) =>
         '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
+          (uniqOfName(it.name) ? ' <span class="tag y" style="font-size:10px">孤品</span>' : '') +
           '<br><span class="sub">'+(it.map||'')+'</span></span>' +
           '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
         '<div class="row"><button class="btn" onclick="sellStore('+i+')">出售 '+money(sellPrice(it.base))+'</button>' +
@@ -6606,7 +6776,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     var it = genGiftLoot(g), s = B.S;
     try{ dexDiscover(it.name); }catch(e){}
     if(toMuseum && s.museum.length < 40){
-      s.museum.push({ name:it.name, value:it.base, ticket:museumTicketOf(it.base), art:it.art, swap:0 });
+      s.museum.push({ name:it.name, value:it.base, ticket:museumTicketOf(it.base, it.name), art:it.art, swap:0, uniq:!!uniqOfName(it.name) });
       it.where = 'museum';
     } else if(s.store.length < s.storeCap){
       s.store.push({ name:it.name, base:it.base, art:it.art, map:MAPS[s.map].name, gift:1 });
@@ -6665,7 +6835,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       body: function(){ return '早上开门，台阶上放着一只木箱，钉得严严实实。盖子上用粉笔写了两个字：送你。'; },
       choices: [{ label:'撬开', run: function(){
         var it = giveItem(6, true);
-        return '箱子里垫着稻草，中间卧着一件【' + it.name + '】，估值 ' + money(it.base) + '。<br><br>日票 +' + money(museumTicketOf(it.base)) + ' · ' + where(it);
+        return '箱子里垫着稻草，中间卧着一件【' + it.name + '】，估值 ' + money(it.base) + '。<br><br>日票 +' + money(museumTicketOf(it.base, it.name)) + ' · ' + where(it);
       }}]},
 
     { id:'boxes', tone:'good', w:9, title:'门口堆着三个包裹',
@@ -6769,8 +6939,12 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
         if(!s.museum.length){ cur.victim = null; return '后窗的插销被剪断，玻璃碎了一地。展柜是空的，你还没什么可偷的。'; }
         var idx = 0;
         for(var i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[idx].value) idx = i;
+        /* 识货的人不挑最贵的，挑最难得的：馆里有孤品就先偷孤品 */
+        for(var j=0;j<s.museum.length;j++) if(uniqOfName(s.museum[j].name)){ idx = j; break; }
         cur.victim = idx;
-        return '后窗的插销被剪断，玻璃碎了一地。展柜空了一格——丢的是【' + s.museum[idx].name + '】，估值 ' + money(s.museum[idx].value) + '。';
+        var vn = s.museum[idx].name, isU = !!uniqOfName(vn);
+        return '后窗的插销被剪断，玻璃碎了一地。展柜空了一格——丢的是【' + vn + '】，估值 ' + money(s.museum[idx].value) + '。' +
+          (isU ? '<br><br>那是馆里唯一的孤品。偷的人显然识货，别的东西一件没动。' : '');
       },
       choices: [
         { label:'悬赏追回', run: function(){
@@ -6779,17 +6953,21 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
             var v = s.museum[cur.victim], fee = Math.max(200, Math.round(v.value * 0.3 / 10) * 10);
             B.adjust(-fee);
             if(Math.random() < 0.65) return '钱递出去第三天，东西被送了回来，包在旧毛巾里，一样没少。<br><br>悬赏花了 ' + money(fee) + '，藏品已归位。';
+            uniqLose(v.name, 'stolen');
             s.museum.splice(cur.victim, 1);
             st.lost = true; B.save();
-            return '钱花了，人没找到。那件东西再也没回来。<br><br>损失 ' + money(v.value) + '，另付悬赏 ' + money(fee);
+            return '钱花了，人没找到。那件东西再也没回来。<br><br>损失 ' + money(v.value) + '，另付悬赏 ' + money(fee) +
+              (uniqOfName(v.name) ? '<br><br>它会重新流回市面——只是下一次挂出来，价钱就不是这个数了。' : '');
           }},
         { label:'不追了', run: function(){
             var s = B.S;
             if(cur.victim === null || !s.museum[cur.victim]) return '你把碎玻璃扫了，换了把新锁，没再提这件事。';
             var v = s.museum[cur.victim];
+            uniqLose(v.name, 'stolen');
             s.museum.splice(cur.victim, 1);
             st.lost = true; B.save();
-            return '你把碎玻璃扫了，换了把新锁，没再提这件事。<br><br>【' + v.name + '】永久失去，估值 ' + money(v.value);
+            return '你把碎玻璃扫了，换了把新锁，没再提这件事。<br><br>【' + v.name + '】永久失去，估值 ' + money(v.value) +
+              (uniqOfName(v.name) ? '<br><br>世上唯一的那件，从此不在你手上了。' : '');
           }}
       ]},
 
@@ -6888,7 +7066,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
             if(Math.random() < 0.25 && s.museum.length){
               var k = Math.floor(Math.random() * s.museum.length), it = s.museum[k], before = it.value;
               it.value = Math.max(50, Math.round(before * 0.6 / 10) * 10);
-              it.ticket = museumTicketOf(it.value);
+              it.ticket = museumTicketOf(it.value, it.name);
               return '两天下来收了 ' + money(g) + '。人走了以后你在展柜前站了一会儿才看出来，【' + it.name + '】的边沿磕掉一小块。<br><br>场地费 +' + money(g) + '，估值 ' + money(before) + ' 变成 ' + money(it.value);
             }
             return '两天下来收了 ' + money(g) + '。走的时候学生把画架收得整整齐齐，还把门槛扫了。<br><br>场地费 +' + money(g);
@@ -8235,8 +8413,8 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
     var ck;
     try{ ck = museumCheck({ name:it.name, base:it.base }); }catch(e){ ck = { st:'new' }; }
     if(ck.st !== 'new'){ B.toast('馆里已经有一件同名了'); return; }
-    var tk = museumTicketOf(it.base);
-    B.S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0 });
+    var tk = museumTicketOf(it.base, it.name);
+    B.S.museum.push({ name:it.name, value:it.base, ticket:tk, art:it.art, swap:0, uniq:!!uniqOfName(it.name) });
     it.act = 'donated'; it.got = tk;
     try{ commCheck(); }catch(e){}
     save();
