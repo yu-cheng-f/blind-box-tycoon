@@ -1580,7 +1580,7 @@ function slotWorth(o){
 function secSnapshot(){
   return (typeof ALL_SEC !== 'undefined' ? ALL_SEC : []).map(function(x){
     return { c:x.code, p:x.price, b:(x.base0 == null ? x.price : x.base0), h:(x.hist || []).slice(-40),
-             a:x.alpha, t:x.alphaT, o:x.dayOpen };   /* 基金经理超额、任期、今日开盘锚点一并存档 */
+             a:x.alpha, t:x.alphaT, o:x.dayOpen, hi:x.dayHi, lo:x.dayLo };   /* 基金经理超额、任期、当日开高低一并存档 */
   });
 }
 function secRestore(o){
@@ -1594,6 +1594,8 @@ function secRestore(o){
     if(typeof r.a === 'number') x.alpha = r.a;
     if(typeof r.t === 'number') x.alphaT = r.t;
     if(typeof r.o === 'number' && r.o > 0) x.dayOpen = r.o;
+    if(typeof r.hi === 'number' && r.hi > 0) x.dayHi = r.hi;
+    if(typeof r.lo === 'number' && r.lo > 0) x.dayLo = r.lo;
   });
   delete o._sec;   /* 不留在存档里，避免层层套娃 */
 }
@@ -1674,7 +1676,9 @@ function resumeGame(){
   /* V4.14 旧档补齐：昨收基准（没有就用当前价，今日涨跌先归零，不凭空跳一下） */
   if(!S.secPrev || typeof S.secPrev !== 'object'){
     S.secPrev = {};
-    if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){ S.secPrev[x.code] = x.price; x.dayOpen = x.price; });
+    if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
+      S.secPrev[x.code] = x.price; x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price;
+    });
   }
   if(!S.pity) S.pity = { miss:0 };
   /* V4.17 旧档补齐：馆藏升级次数（老档一律视为还没用过） */
@@ -3866,6 +3870,12 @@ function renderInvest(){
   const totHold = invHoldValue();
   const dayChg = holdDayChg();   /* 按「昨收价 × 持仓」加权，只反映价格变动；买卖本身不算涨跌 */
   const hotList = SECTORS.map(function(s){ return { n:s.n, m:secMom(s, 5) }; }).sort(function(a,b){ return b.m - a.m; });
+  /* 当日开高低兜底：新开局或旧存档没有这两项时按开盘价补齐，避免列表显示「高 — 低 —」 */
+  ALL_SEC.forEach(function(x){
+    if(x.kind !== 'stock') return;
+    if(!(x.dayHi > 0)) x.dayHi = x.dayOpen || x.price;
+    if(!(x.dayLo > 0)) x.dayLo = x.dayHi;
+  });
   let html =
     '<div class="disclaim">免责提示：本模块所有标的、行情、新闻均为程序算法虚构生成，仅游戏娱乐模拟，不对应现实证券市场，不构成任何现实投资建议。</div>' +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">' +
@@ -3895,11 +3905,18 @@ function renderInvest(){
         [['stock','股票'],['fund','基金'],['estate','房产']].map(t =>
           '<button class="skbtn' + (INV_TAB===t[0] ? ' probing' : '') + '" onclick="INV_TAB=\'' + t[0] + '\'; INV_SEL=null; renderAll()">' + t[1] + '</button>').join('') +
       '</div>' +
-      '<p class="sub">' + (INV_TAB === 'estate'
+      '<div class="mktline">' +
+        (INV_TAB === 'estate'
+          ? '<span class="mdot off"></span><b>日租结算</b>'
+          : (INV_TAB === 'fund'
+            ? '<span class="mdot off"></span><b>日终净值</b>'
+            : '<span class="mdot"></span><b>盘中</b>')) +
+        '<span class="mday">第 ' + S.day + ' 个交易日</span></div>' +
+      '<p class="sub" style="margin:0 0 6px">' + (INV_TAB === 'estate'
         ? '随时买卖 · 收益 = 日租 + 涨跌'
         : (INV_TAB === 'fund'
-          ? '每日结算 · 今日剩 ' + fundOpLeft() + ' 次申赎'
-          : '实时价 · 每 10 秒跳动 · 不限次数')) + '</p>';
+          ? '每日一次申赎 · 净值日终更新 · 今日剩 ' + fundOpLeft() + ' 次'
+          : '实时价每 10 秒跳动 · 打烊即收市，收盘价按当日最后成交计')) + '</p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -3930,6 +3947,7 @@ function renderInvest(){
                 (hpl>=0?'+':'') + hpl.toFixed(1) + '%)</span>' : '') +
               (fk ? ' · 近30日 <span style="color:' + (d30>=0?'#e05a4a':'#4a9a68') + '">' +
                 (d30>=0?'+':'') + d30.toFixed(1) + '%</span>' : '') +
+              (x.kind === 'stock' ? ' · <span data-hl="' + x.code + '">' + hlTxt(x) + '</span>' : '') +
             '</span></span>' +
             '<span style="text-align:right"><b style="color:' + cc + '" data-chg="' + x.code + '">' + (chg>=0?'+':'') + chg.toFixed(2) + '%</b><br>' +
             '<span class="row" style="gap:4px;justify-content:flex-end;margin-top:3px">' +
@@ -4060,6 +4078,13 @@ const FLASH_POOL = [
 (function(){
   const st = document.createElement('style');
   st.textContent =
+    '.mktline{display:flex;align-items:center;gap:7px;margin:2px 0 3px;font-size:11.5px;color:var(--gold2)}' +
+    '.mktline b{font-weight:600;letter-spacing:1px}' +
+    '.mktline .mdot{flex:none;width:6px;height:6px;border-radius:50%;background:#c8543f;' +
+      'box-shadow:0 0 0 0 rgba(200,84,63,.5);animation:mdot 1.8s infinite}' +
+    '.mktline .mdot.off{background:#8a8272;animation:none;box-shadow:none}' +
+    '.mktline .mday{margin-left:auto;font-size:10.5px;color:var(--dim,#8a8272);letter-spacing:.5px}' +
+    '@keyframes mdot{0%{box-shadow:0 0 0 0 rgba(200,84,63,.45)}70%{box-shadow:0 0 0 5px rgba(200,84,63,0)}100%{box-shadow:0 0 0 0 rgba(200,84,63,0)}}' +
     '.newsrow{display:flex;align-items:flex-start;gap:7px;padding:7px 0;border-bottom:1px solid var(--line)}' +
     '.newsrow:last-child{border-bottom:0}' +
     '.ntag{flex:none;font-size:9.5px;padding:1px 5px;border:1px solid;letter-spacing:1px;margin-top:1px}' +
@@ -4083,6 +4108,10 @@ function stockTick(){
     const dev = anchor > 0 ? (x.price/anchor - 1) : 0;
     if(Math.abs(dev) > 0.010) c -= (dev > 0 ? 1 : -1) * 0.0022 * Math.min(2, Math.abs(dev)/0.010);
     x.price = Math.max(0.3, x.price * (1 + c));
+    if(!(x.dayHi > 0)) x.dayHi = x.dayOpen || x.price;
+    if(!(x.dayLo > 0)) x.dayLo = x.dayOpen || x.price;
+    if(x.price > x.dayHi) x.dayHi = x.price;
+    if(x.price < x.dayLo) x.dayLo = x.price;
     moved = true;
   });
   if(!moved) return;
@@ -4102,11 +4131,17 @@ function stockTick(){
   const now = Date.now();
   if(now - _tickSaveAt > 25000){ _tickSaveAt = now; saveGame(); }   /* 盘中价定期落盘，刷新不回滚 */
 }
+function hlTxt(x){
+  if(!(x.dayHi > 0)) return '高 — 低 —';
+  return '高 ' + x.dayHi.toFixed(2) + ' 低 ' + x.dayLo.toFixed(2);
+}
 function paintPrices(){
   document.querySelectorAll('[data-px]').forEach(function(el){
     const x = ALL_SEC.find(s => s.code === el.dataset.px); if(!x) return;
     el.textContent = x.price.toFixed(2);
     const p0 = secPrevOf(x), chg = p0 > 0 ? (x.price/p0 - 1) * 100 : 0;
+    const hle = document.querySelector('[data-hl="' + x.code + '"]');
+    if(hle) hle.textContent = hlTxt(x);
     const ce = document.querySelector('[data-chg="' + x.code + '"]');
     if(ce){ ce.textContent = (chg>=0?'+':'') + chg.toFixed(2) + '%'; ce.style.color = chg>=0?'#e05a4a':'#4a9a68'; }
     const h = (S.hold||{})[x.code];
@@ -4402,6 +4437,32 @@ function acceptBlackGo(){
   achCheck(); renderAll();
 }
 
+/* 收盘小结：股票与基金按「昨收 → 收盘」结算当日浮动，随打烊弹窗给出，让一天有个明确的边界 */
+function closeSummary(){
+  let sP = 0, fP = 0, n = 0, hasS = false, hasF = false, best = null, worst = null;
+  Object.keys(S.hold || {}).forEach(function(code){
+    const x = ALL_SEC.find(s => s.code === code), h = S.hold[code];
+    if(!x || !h || !h.shares) return;
+    /* 与顶部「今日」同口径：当日买入的用买入价做基准，隔夜持仓用昨收 */
+    const p0 = (typeof h.db === 'number' && h.db > 0) ? h.db : secPrevOf(x);
+    const v = h.shares * (x.price - p0);
+    if(x.kind === 'fund'){ fP += v; hasF = true; } else { sP += v; hasS = true; }
+    n++;
+    if(!best || v > best.v) best = { v:v, n:x.name };
+    if(!worst || v < worst.v) worst = { v:v, n:x.name };
+  });
+  if(!n) return '';
+  const tot = sP + fP, c = tot >= 0 ? '#e05a4a' : '#4a9a68';
+  const sg = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
+  return '<div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line)">' +
+    '<div class="row" style="justify-content:space-between;align-items:baseline">' +
+      '<span class="sub">收盘 · 持仓浮动（未落袋）</span>' +
+      '<b style="color:' + c + ';font-size:15px">' + sg(tot) + '</b></div>' +
+    '<p class="sub" style="margin:5px 0 0">' +
+      [hasS ? '股票 ' + sg(sP) : '', hasF ? '基金 ' + sg(fP) : ''].filter(Boolean).join('　') +
+      (best && worst && best.n !== worst.n ? '　最好 ' + best.n + '，最差 ' + worst.n : '') + '</p></div>';
+}
+
 function nextDay(){
   if(!S.didWork) return;
   const rentV = rent(), payV = ticketPay(), courierV = S.dayCourier || 0;
@@ -4419,6 +4480,7 @@ function nextDay(){
     '<div class="item"><span>房租 / 人工</span><span class="sub" style="color:#d98a76">-'+money(rentV)+'</span></div>' +
     '<div class="item"><span>当日净变化</span><span style="font-weight:700;color:'+(net>=0?'#7fbf95':'#d98a76')+'">'+
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
+    closeSummary() +
     (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +¥80</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
       (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
@@ -4458,7 +4520,7 @@ function settleDay(){
   S.invYest = invHoldValue();
   rollMarket();
   rollMarketDay();   /* 股票/基金/房产行情每日凌晨刷新 */
-  ALL_SEC.forEach(function(x){ x.dayOpen = x.price; });   /* 今日开盘价=盘中跳动的锚点 */
+  ALL_SEC.forEach(function(x){ x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price; });   /* 今日开盘价=盘中跳动的锚点；高低价当日重记 */
   /* 持仓的当日收益基准同步到新收盘价，昨天赚的归昨天 */
   Object.keys(S.hold || {}).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code);
