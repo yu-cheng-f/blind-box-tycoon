@@ -1209,7 +1209,17 @@ const COURIER_POOL = [
     {n:'旧邮票册', v:[200,360],  photo:'stamps'},
     {n:'民国铜章', v:[240,400],  photo:'bronze'},
     {n:'手绘扇面', v:[280,480],  photo:'fan'},
-    {n:'民国银元', v:[220,380],  photo:'coin'} ]},
+    {n:'民国银元', v:[220,380],  photo:'coin'},
+    /* V4.41 补漏：套装里的青花瓷瓶、翡翠镯、民国怀表等此前没有任何产出来源，永远集不齐；
+       统一挂进稀有档（0.8%/件），让「青花雅集 / 翡翠良缘 / 墨宝春秋 / 光阴絮语」真正可完成 */
+    {n:'青花瓷瓶',   v:[420,780],  photo:'vase'},
+    {n:'绝版青花瓶', v:[600,1100], photo:'vase'},
+    {n:'真品翡翠镯', v:[500,900],  photo:'jewelry'},
+    {n:'出口翡翠料镯', v:[380,700], photo:'jade'},
+    {n:'民国怀表',   v:[300,520],  photo:'watch'},
+    {n:'定版怀表',   v:[320,560],  photo:'watch'},
+    {n:'民国字画',   v:[350,620],  photo:'scroll'},
+    {n:'工厂档案字画', v:[260,480], photo:'scroll'} ]},
 ];
 
 
@@ -1389,7 +1399,7 @@ const SET_DEFS = [
   { k:'paint',     n:'墨宝春秋', names:['手绘扇面','民国字画','工厂档案字画'],             b:1.2 },
   { k:'time',      n:'光阴絮语', names:['民国怀表','定版怀表','民国铜章'],                 b:1.2 },
   { k:'paper',     n:'纸上千金', names:['旧邮票册','民国银元','老银锁'],                   b:1.2 },
-  { k:'folk',      n:'民俗旧物', names:['老缝纫机','黑胶唱机','旧打字机','落地穿衣镜'],     b:1.15 },
+  { k:'folk',      n:'民俗旧物', names:['旧工具箱','木雕摆件 · 近代','根雕 · 近代','黑胶唱片 · 近代'], b:1.15 },
   { k:'tech',      n:'声光时代', names:['蓝牙耳机','机械键盘','胶片相机','品牌墨镜','限量球鞋'], b:1.15 },
   /*  画作套装：按结果名前缀匹配 */
   { k:'pmod',    n:'近代书画集', prefix:['近代画家作品'],            need:3, b:1.2 },
@@ -1529,13 +1539,20 @@ function birthday(){
     redHtml = '<div class="item"><span>家里打来的生日红包' + (eq('y1') ? '（守店一年 · 翻倍）' : '') + '</span><b style="color:#7fbf95">+' + money(redAmt) + '</b></div>'; }
   else if(S.age >= 30){ redAmt = 1688; S.money = Math.max(0, S.money - redAmt);
     redHtml = '<div class="item"><span>给家里包的生日红包</span><b style="color:#d98a76">-' + money(redAmt) + '</b></div>'; }
+  /* 独家片区的年度承包费，生日当天一起结 */
+  let feeHtml = '';
+  if(S.dist && S.dist.own && S.day > (S.dist.since || 0)){
+    const fee = 60000;
+    S.money = Math.max(0, S.money - fee);
+    feeHtml = '<div class="item"><span>片区承包费 · 一年一交</span><b style="color:#d98a76">-' + money(fee) + '</b></div>';
+  }
   flash('生日快乐 · ' + S.age + ' 岁',
     '<p class="center" style="font-size:15px;margin:2px 0 10px">今天是你 ' + S.age + ' 岁生日——接手快递站那天起，一年就这么过去了。</p>' +
     (tot > 0
       ? '<div class="item"><span>年度分红（持股发息' + (divBonus() ? ' · 称号加成 +' + Math.round(divBonus()*100) + '%' : '') + '）</span><b style="color:#7fbf95">+' + money(tot) + '</b></div>' +
         rows.map(function(r){ return '<div class="item" style="padding:5px 0"><span class="sub">' + r.n + ' · 股息 ' + (r.r*100).toFixed(1) + '%</span><b style="color:#7fbf95">+' + money(r.got) + '</b></div>'; }).join('')
       : '<p class="sub center">今年没有持仓分红——股票要拿满一年才领得到息。</p>') +
-    redHtml +
+    redHtml + feeHtml +
     '<p class="sub center">许个愿：明年这个时候，想站在哪里？</p>' +
     '<button class="btn" onclick="closeMask()">吹蜡烛</button>');
   say(S.age + ' 岁生日' + (tot ? '，领年度分红 ' + money(tot) : '') +
@@ -1588,6 +1605,165 @@ function lifeGo(k){
   }
   renderAll(); saveGame();
 }
+/* ================= V4.41 支线：片区承包 / 老街改造 / 老周终局 =================
+   这三条都是「选了就回不去」的：信息不全的时候做决定，过一百天才知道对错。 */
+function distPay(){ return 400 + (S.lv || 1) * 100; }      /* 独家片区每天落袋的派件费 */
+function storyTick(){
+  if(S.brokeLock) return;
+  if(S.day % 365 === 0) return;          /* 生日那天不抢屏 */
+  S.story = S.story || {};
+  const d = S.day;
+
+  /* ⓪ 主题展到点收展：先于其它支线，避免弹窗叠着 */
+  if(exhCloseTick()) return;
+
+  /* ① 片区承包：第 90 天，三年一签，这回有人跟你争 */
+  if(!S.dist && !S.story.dist && d >= 90){
+    S.story.dist = d;
+    flash('片区要重新招投标',
+      '<p class="sub" style="line-height:1.9">快递这片的承包权三年一签。通知贴出来那天，站长在门口抽烟，' +
+      '说这回不止你一个人报名。</p>' +
+      '<p class="sub" style="line-height:1.9">独家片区每天有派件费落袋（现在约 ' + money(distPay()) +
+      '/天），代价是每年生日那天交 6 万承包费。报不上，这片往后谁爱接谁接。</p>' +
+      '<button class="btn" onclick="distGo(1)">加价拿下（¥60,000）</button>' +
+      '<button class="btn ghost" onclick="distGo(0)">不报了，钱留着周转</button>');
+    return;
+  }
+
+  /* ② 老街改造：第 120 天，唯一能永久改动客流的事 */
+  if(!S.street && !S.story.street && d >= 120){
+    S.story.street = d;
+    flash('老街要动一动了',
+      '<p class="sub" style="line-height:1.9">街道办贴了张通知，说是「微更新」。方案有三个，' +
+      '愿意牵头的那家能拿主导权——但施工这一个月，街上人得少一半。</p>' +
+      '<p class="sub" style="line-height:1.9">牵头要出 8 万。做完之后整条街会不一样，租子也得跟着涨。</p>' +
+      '<button class="btn" onclick="streetGo(\'lead\')">牵头（¥80,000）</button>' +
+      '<button class="btn" onclick="streetGo(\'cash\')">领补偿搬走（+¥150,000）</button>' +
+      '<button class="btn ghost" onclick="streetGo(\'none\')">不掺和，看他们弄</button>');
+    return;
+  }
+
+  /* ③ 老周终局：认识他、有积怨或已经和解，过了一百天才轮到你做决定 */
+  const R = (S.mods && S.mods.rival) || {};
+  if(!S.zhou && !S.story.zhou && d >= 100 && R.met && !R.ending){
+    S.story.zhou = d;
+    flash('老周住院了',
+      '<p class="sub" style="line-height:1.9">医院打来的电话，说老周在拍场晕过去了。他爱人说，' +
+      '住院押金还差一些，店里这个月也快撑不下去。</p>' +
+      '<p class="sub" style="line-height:1.9">你跟他斗了小半年。</p>' +
+      '<button class="btn" onclick="zhouGo(\'help\')">垫三万医药费</button>' +
+      '<button class="btn" onclick="zhouGo(\'buy\')">盘下他的店（¥120,000）</button>' +
+      '<button class="btn ghost" onclick="zhouGo(\'raid\')">只收他的库房（¥40,000）</button>');
+    return;
+  }
+
+  /* ④ 改造完工 / 施工中的人气，按天推进 */
+  if(S.street && S.street.phase === 'work' && d >= S.street.end){
+    S.street.phase = 'done';
+    S.traffic = S.street.after;
+    flash('老街完工了',
+      '<p class="sub center" style="line-height:1.9">脚手架拆下来那天，整条街的招牌都换过了。' +
+      '路灯亮起来的时候，有人在路口放了一串鞭。</p>' +
+      '<p class="center" style="margin:8px 0">街区人气 <b>' + S.traffic.toFixed(2) + '×</b>　' +
+      (S.street.rentUp ? '房租 <b>+20%</b>' : '房租不变') + '</p>' +
+      '<p class="sub center">往后卖东西，价钱随人气走。</p>' +
+      '<button class="btn" onclick="closeMask(); saveGame(); renderAll()">知道了</button>');
+    saveGame(); renderAll();
+  }
+}
+function distGo(take){
+  closeMask();
+  if(!take){
+    S.story.distSkip = true;
+    say('你没报名。一个月后新牌照挂上去，是个外区来的公司，卷帘门刷成了蓝色。');
+  } else if(S.money < 60000){
+    say('报名要交 6 万保证金，你手头的钱不够——这片就这么过去了。');
+    S.story.distSkip = true;
+  } else {
+    S.money -= 60000;
+    S.dist = { own:true, since:S.day };
+    say('拿下了。独家片区每天派件费 ' + money(distPay()) + '，每年生日那天交 6 万承包费。');
+    sfx('rare');
+  }
+  saveGame(); renderAll();
+}
+function streetGo(k){
+  closeMask();
+  if(k === 'lead'){
+    if(S.money < 80000){ say('八万拿不出来——你站在通知前看了很久，最后没签字。'); S.street = { phase:'done', after:0.96, rentUp:false }; }
+    else{
+      S.money -= 80000;
+      S.street = { phase:'work', end:S.day + 30, after:1.26, rentUp:true };
+      S.traffic = 0.62;
+      say('签了字。施工队下周进场，这一个月街上人得少一半。');
+    }
+  } else if(k === 'cash'){
+    S.money += 150000;
+    S.traffic = 0.86;
+    S.street = { phase:'done', after:0.86, rentUp:false, left:true };
+    say('补偿款到账 15 万。老街往后不是原来那条街了——你把招牌摘下来，搬去了三条街外。');
+  } else {
+    const up = Math.random() < 0.5;
+    S.street = { phase:'work', end:S.day + 30, after: up ? 1.08 : 0.96, rentUp:false };
+    say('你没掺和。施工队照样进场，只是你家门口那段排在最后。');
+  }
+  saveGame(); renderAll();
+}
+function zhouGo(k){
+  closeMask();
+  const R = (S.mods && S.mods.rival) || {};
+  if(k === 'help'){
+    if(S.money < 30000){ say('三万块你拿不出来。后来听说他儿子把车卖了。'); S.zhou = { k:'none' }; }
+    else{
+      S.money -= 30000;
+      S.zhou = { k:'help' };
+      S.traffic = Math.min(1.6, hood() + 0.08);
+      say('你把押金垫了。老周出院那天，他爱人提了一篮鸡蛋站在店门口，什么也没说。');
+      say('街上的人开始愿意把东西往你这儿送——人气 +0.08。');
+    }
+    R.peace = true; R.ending = 'help';
+  } else if(k === 'buy'){
+    if(S.money < 120000){ say('十二万盘不下来。他的店后来被一个做餐饮的租走了。'); S.zhou = { k:'none' }; }
+    else{
+      S.money -= 120000;
+      S.zhou = { k:'buy' };
+      S.traffic = Math.min(1.6, hood() + 0.12);
+      const got = zhouLoot(3);
+      S.store = S.store || [];
+      got.forEach(function(it){ if(S.store.length < S.storeCap) S.store.push(it); else S.money += Math.round(it.base * 1.2); });
+      say('店盘下来了。他的老客跟着过来，人气 +0.12；库房里剩下 ' + got.length + ' 件货，都归你。');
+      sfx('rare');
+    }
+    R.ending = 'buy';
+  } else {
+    if(S.money < 40000){ say('四万也拿不出来。你在他店门口站了会儿，走了。'); S.zhou = { k:'none' }; }
+    else{
+      S.money -= 40000;
+      S.zhou = { k:'raid' };
+      S.traffic = Math.max(0.7, hood() - 0.10);
+      const got = zhouLoot(3);
+      S.store = S.store || [];
+      got.forEach(function(it){ if(S.store.length < S.storeCap) S.store.push(it); else S.money += Math.round(it.base * 1.2); });
+      say('库房清了，三件货装上车。钱是省下来了，街上有人背后说：这时候还去扒人家的底。');
+      say('人气 -0.10。');
+    }
+    R.hard = true; R.ending = 'raid';
+  }
+  if(S.mods) S.mods.rival = R;
+  saveGame(); renderAll();
+}
+/* 老周库房里的货：珍品池随机，按当前行情折一成 */
+function zhouLoot(n){
+  const pool = (COURIER_POOL.find(function(r){ return r.tier === '珍品' || r.tier === 'treasure'; }) || {}).items || [];
+  const out = [];
+  for(let i = 0; i < n; i++){
+    const it = pool.length ? pick(pool) : { n:'旧木匣', v:[1200, 3000], a:'brick', photo:'wood' };
+    const base = Math.round(rnd(it.v[0], it.v[1]) * 1.9);
+    out.push({ name:it.n, base:base, art:it.a, map:'旧货街' });
+  }
+  return out;
+}
+
 function lifeTick(){
   if(S.brokeLock) return;
   S.lifeCD = S.lifeCD || {};
@@ -1693,6 +1869,9 @@ function freshState(){
     stats:{bad:0, black:0, recover:0, bargainWins:0, bestMult:0, myth:0, commDone:0},
     commission:null, freeRepo:false, discount:null,
     age:22, divGot:0, ms:{}, msMiss:{}, lifeCD:{},
+    /* V4.41 街区与支线：traffic 是整条老街的人气系数（影响卖价），
+       dist 片区承包、street 老街改造、zhou 老周终局、exh 主题展 */
+    traffic:1, dist:null, street:null, zhou:null, exh:{}, exhPerm:0, story:{},
     log:[]
   };
 }
@@ -1902,15 +2081,57 @@ function tickerCelebrate(t){
 }
 
 /* 房租与开箱收益大体相抵，挂机不赚大钱，想翻身得去拍场 */
+/* ================= V4.41 博物馆主题展 =================
+   跟「套装」不是一个东西：套装看的是你手上有什么，展看的是你馆里摆着什么。
+   主动办展要花布展费、占 30 天，期间门票涨，闭展后永久加一点。 */
+const EXHIBITS = [
+  { k:'luggage', n:'一九九八年的行李', fee:8000,  boost:1.6, perm:0.05,
+    need:['旧书三本','保温杯','折叠雨伞','毛绒玩偶'],
+    tip:'一个要去南方打工的人，把家当打包寄回老家。包裹在站里放了二十年，收件人没来取。',
+    story:'布展那天下了雨。你在展签最后写了一句：他一直没来取。第二天有人在留言本上写，"我哥那年也是这么走的"。' },
+  { k:'factory', n:'厂里的最后一批', fee:12000, boost:1.65, perm:0.06,
+    need:['老式台灯','旧工具箱','旧自行车','掉漆柜子'],
+    tip:'国营厂改制，车间主任把最后几样东西托人寄走。收件地址是一片现在已经拆掉的宿舍区。',
+    story:'来了个头发花白的老人，在展柜前站了很久。他说那台灯的开关是他亲手装的，型号他还记得。走的时候他没留名字。' },
+  { k:'family', n:'一桌人的体面', fee:20000, boost:1.7, perm:0.08,
+    need:['银元 · 清代','玉佩 · 近代','铜香炉 · 近代','瓷盘 · 清代'],
+    tip:'老宅分家，四房各拿一件。东西后来陆续流到市面上，隔了几十年，又凑回一个柜子里。',
+    story:'开展第三天，来了兄弟俩，站在柜子两头，谁也不说话。临走时年长的那个问：这几件，卖不卖？你说不卖。他点点头，说那就好。' },
+  { k:'left', n:'没人要的东西', fee:30000, boost:1.8, perm:0.10,
+    need:['老银锁','民国铜章','手绘扇面','青花小罐'],
+    tip:'一个老太太把老伴留下的东西全卖了。她说，孩子们都不要，放着也是放着。',
+    story:'闭展那天她来了一趟，隔着玻璃看了一圈，说摆得比在家里好看。走前问门票多少钱，你说不用。她说那不行，掏了张皱巴巴的十块。' }
+];
+function exhOf(k){ return EXHIBITS.find(function(e){ return e.k === k; }); }
+function exhRun(){
+  if(!S.exh || !S.exh.run) return null;
+  const e = exhOf(S.exh.run.k);
+  if(!e) return null;
+  if(S.day > S.exh.run.until){ return null; }
+  return { def:e, until:S.exh.run.until, left:Math.max(0, S.exh.run.until - S.day + 1) };
+}
+/* 馆里有没有这件（按名字精确匹配，年代也算名字的一部分） */
+function museumHas(name){
+  return (S.museum || []).some(function(m){ return m.name === name; });
+}
+function exhReady(e){
+  return e.need.every(function(n){ return museumHas(n); });
+}
+function exhDone(e){ return !!(S.exh && S.exh.done && S.exh.done[e.k]); }
+/* 街区人气：老街改造、老周的事都会改这个数 */
+function hood(){ return (typeof S.traffic === 'number' && S.traffic > 0) ? S.traffic : 1; }
+
 function rent(){
   const base = [0,35,55,75][S.lv];
-  return Math.round(base * (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 0.7 : 1));
+  return Math.round(base * (fortActive() && fortuneDef() && fortuneDef().k === 'steady' ? 0.7 : 1) *
+                     (S.street && S.street.rentUp ? 1.2 : 1));
 }
 /* 日票只认一条规则：估值 ÷15（≈6.7%/天），任何存量旧值一律无效；馆长称号 +15% */
 function museumTicketOf(value){ return Math.max(2, Math.round((value||0)/15)); }
 function ticketPay(){
   const raw = S.museum.reduce((a,b)=>a+museumTicketOf(b.value),0);
-  return Math.round(raw * (eq('curator') ? 1.15 : 1));
+  const run = exhRun();
+  return Math.round(raw * (eq('curator') ? 1.15 : 1) * (1 + (S.exhPerm || 0)) * (run ? run.def.boost : 1));
 }
 function museumHasSame(name){ return S.museum.some(m => m.name === name); }
 /* 馆藏同款规则：一件同名只收一件；但允许用「更值钱的同款」升级一次（每件仅一次，不返现金）。
@@ -2003,7 +2224,7 @@ function rollMarket(first){
   if(!first) say('市场刷新：' + S.marketCat + ' ' + marketWord() + ' · 行情 ×' + S.market.toFixed(2));
 }
 function marketWord(){ return S.market >= 1.3 ? '牛市' : (S.market <= 0.9 ? '熊市' : '平盘'); }
-function sellPrice(base){ return Math.round(base * S.market * 1.6 * (eq('omnibus') ? 1.08 : 1)); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感；V4.21p 全收集称号再 +8% */
+function sellPrice(base){ return Math.round(base * S.market * 1.6 * (eq('omnibus') ? 1.08 : 1) * hood()); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感；V4.21p 全收集称号再 +8% */
 /* V4.18 PRD 第 15 章：名画直接出售会折价（5.5 折），更适合送拍卖；门票与馆藏价值不受影响 */
 const PAINT_DIRECT = 0.55;
 function isPaintObj(o){
@@ -3691,6 +3912,10 @@ function secInit(){
   /* V4.40 岁月字段：老档按天数推年龄，新档从 22 岁接手 */
   if(typeof S.age !== 'number') S.age = 22 + Math.floor(Math.max(0, (S.day || 1) - 1) / 365);
   if(typeof S.divGot !== 'number') S.divGot = 0;
+  if(typeof S.traffic !== 'number' || !(S.traffic > 0)) S.traffic = 1;
+  if(!S.story) S.story = {};
+  if(!S.exh) S.exh = {};
+  if(typeof S.exhPerm !== 'number') S.exhPerm = 0;
   S.ms = S.ms || {}; S.msMiss = S.msMiss || {}; S.lifeCD = S.lifeCD || {};
   Object.keys(S.hold || {}).forEach(function(c){
     const h = S.hold[c];
@@ -5149,7 +5374,8 @@ function nextDay(){
   const rentV = rent(), payV = ticketPay(), courierV = S.dayCourier || 0;
   const aucV = S.dayAuction || 0;
   const othV = S.dayOther || 0;
-  const net = courierV + payV - rentV + aucV + othV;
+  const distV = (S.dist && S.dist.own) ? distPay() : 0;
+  const net = courierV + payV - rentV + aucV + othV + distV;
   const nextAucDay = S.day + (AUCTION_EVERY - ((S.day - 1) % AUCTION_EVERY));
   const waitDays = nextAucDay - S.day;
   flash('打烊结算',
@@ -5158,6 +5384,7 @@ function nextDay(){
     (aucV !== 0 ? '<div class="item"><span>拍卖收支 · 成交与开箱</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
       (aucV>=0?'+':'-')+money(Math.abs(aucV))+'</span></div>' : '') +
     (othV !== 0 ? '<div class="item"><span>买家上门收购</span><span class="sub" style="color:#7fbf95">+'+money(othV)+'</span></div>' : '') +
+    (distV ? '<div class="item"><span>独家片区派件</span><span class="sub" style="color:#7fbf95">+'+money(distV)+'</span></div>' : '') +
     '<div class="item"><span>房租 / 人工</span><span class="sub" style="color:#d98a76">-'+money(rentV)+'</span></div>' +
     '<div class="item"><span>当日净变化</span><span style="font-weight:700;color:'+(net>=0?'#7fbf95':'#d98a76')+'">'+
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
@@ -5337,6 +5564,7 @@ function settleDay(){
   /* 生日（含年度分红）/ 生活事件：错峰弹窗，别跟收盘公告抢屏 */
   if(S.day % 365 === 0) setTimeout(birthday, 320);
   else setTimeout(lifeTick, 320);
+  setTimeout(storyTick, 620);   /* 支线：片区 / 老街 / 老周，错到后面弹 */
   renderAll();
 }
 
@@ -5442,6 +5670,46 @@ function renderAch(){
       '</div></div>';
 }
 
+/* ---- 主题展：把馆藏按一条线串起来，布展 30 天，期间门票涨，闭展永久加一点 ---- */
+function exhGo(k){
+  const e = exhOf(k); if(!e) return;
+  if(exhDone(e)){ say('【' + e.n + '】已经办过了'); return; }
+  const run = exhRun();
+  if(run){ say('【' + run.def.n + '】还在展期，剩下 ' + run.left + ' 天'); return; }
+  if(!exhReady(e)){
+    const miss = e.need.filter(function(n){ return !museumHas(n); });
+    say('还差 ' + miss.length + ' 件：' + miss.join('、'));
+    return;
+  }
+  if(S.money < e.fee){ say('布展要 ' + money(e.fee) + '，钱不够'); return; }
+  S.money -= e.fee;
+  S.exh = S.exh || {}; S.exh.done = S.exh.done || {};
+  S.exh.run = { k:k, until:S.day + 30 };
+  say('【' + e.n + '】布展完成，展期 30 天，期间门票 ×' + e.boost + '。');
+  saveGame(); renderAll(); closeMask();
+  flash('开展 · ' + e.n,
+    '<p class="sub" style="line-height:1.9">' + e.tip + '</p>' +
+    '<p class="center" style="margin:10px 0">展期 <b>30 天</b>　门票 <b>×' + e.boost + '</b></p>' +
+    '<p class="sub center">闭展后门票永久 +' + Math.round(e.perm * 100) + '%</p>' +
+    '<button class="btn" onclick="closeMask()">挂上展签</button>');
+  sfx('rare');
+}
+function exhCloseTick(){
+  if(!S.exh || !S.exh.run) return false;
+  if(S.day <= S.exh.run.until) return false;
+  const e = exhOf(S.exh.run.k);
+  S.exh.done = S.exh.done || {};
+  if(e){ S.exh.done[e.k] = S.day; S.exhPerm = (S.exhPerm || 0) + e.perm; }
+  S.exh.run = null;
+  if(!e) return true;
+  flash('闭展 · ' + e.n,
+    '<p class="sub" style="line-height:1.9">' + e.story + '</p>' +
+    '<p class="center" style="margin:10px 0">门票永久 <b>+' + Math.round(e.perm * 100) + '%</b>' +
+    '（累计 +' + Math.round((S.exhPerm || 0) * 100) + '%）</p>' +
+    '<button class="btn" onclick="closeMask(); saveGame(); renderAll()">收展签</button>');
+  saveGame(); renderAll();
+  return true;
+}
 function renderMuseum(){
   const t = ticketPay();
   const dexC = dexCount();
@@ -5455,6 +5723,23 @@ function renderMuseum(){
           '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(museumTicketOf(m.value))+'</span></div>').join('')
         : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
+    (function(){
+      const run = exhRun();
+      const doneN = EXHIBITS.filter(exhDone).length;
+      return '<div class="card"><h3>主题展 <span class="tag '+(doneN?'y':'')+'">'+doneN+' / '+EXHIBITS.length+' 办过</span></h3>' +
+        (run ? '<p class="sub" style="margin:0 0 8px">正在办展：<b style="color:#d8b45c">'+run.def.n+'</b> · 还剩 '+run.left+' 天 · 门票 ×'+run.def.boost+'</p>' : '') +
+        EXHIBITS.map(function(e){
+          const have = e.need.filter(museumHas).length, ready = have >= e.need.length;
+          const done = exhDone(e), mine = run && run.def.k === e.k;
+          const bt = done ? '<span class="sub" style="color:#7fbf95">已办过</span>'
+            : mine ? '<span class="sub" style="color:#d8b45c">展期中</span>'
+            : '<button class="skbtn" '+(ready && !run && S.money >= e.fee ? '' : 'disabled') + ' onclick="exhGo(\''+e.k+'\')">布展 '+money(e.fee)+'</button>';
+          return '<div class="item"><span><b>'+e.n+'</b><br><span class="sub">'+
+            e.need.map(function(n){ return museumHas(n) ? '<span style="color:#7fbf95">'+n+'</span>' : n; }).join(' · ') +
+            '</span></span><span class="sub" style="text-align:right">'+have+'/'+e.need.length+' 件<br>'+bt+'</span></div>';
+        }).join('') +
+        '<p class="sub" style="margin:8px 0 0">展品得先捐进馆里。布展 30 天，期间门票涨，闭展后永久加一点。</p></div>';
+    })() +
     '<div class="card"><h3>套装陈列 <span class="tag '+(setDoneCount()?'y':'')+'">'+setDoneCount()+' / '+SET_DEFS.length+' 套生效</span></h3>' +
       SET_DEFS.map(d => {
         const c = Math.min(setCountOf(d), setNeed(d)), nd = setNeed(d), done = setDone(d);
@@ -8848,6 +9133,13 @@ var MAN = [
   ['岁月 · 纪念册', '主角 22 岁接手快递站，每 365 天过一次生日：年岁涨一岁，年轻时收家里的红包，立业之后轮到你给家里包。' +
     '小院「偏房 · 纪念」开纪念册：八档一次性纪念，各有截止日，错过就永远错过，只有重开新档才有第二次机会。' +
     '陪店走过整年还有称号：守店一年、三年老仓、五年守望。生活里也有零碎事：妈妈来电、老同学婚礼、相亲、体检——过什么年纪，遇什么事。'],
+  ['主题展', '博物馆页可以办「主题展」：把馆里四件有来路的东西凑成一条线，花一笔布展费，展期 30 天。' +
+    '展期内门票最高涨八成，闭展后门票永久加 5%~10%，还会留下一段故事。四个展：一九九八年的行李、厂里的最后一批、一桌人的体面、没人要的东西。' +
+    '跟「套装」不是一回事——套装看的是你手上有什么，展看的是你馆里摆着什么。'],
+  ['街区 · 片区', '街区人气会变：卖东西的价钱跟着乘。人气由老街改造、老周的事和别人对你的看法决定，不是固定值。' +
+    '第 90 天有片区承包竞标，6 万保证金换独家，之后每天落一笔派件费，每年生日交 6 万承包费。' +
+    '第 120 天老街要「微更新」：牵头出 8 万，施工一个月人气掉到六成，完工后长期涨两成多、房租也涨；' +
+    '领 15 万补偿搬走，这条街往后就不是原来那条了。老周要是出了事，你还有一次机会决定怎么对他。'],
   ['收山', '净资产滚到一亿，行里会给你办一桌收山酒。' +
     '结一张总账，之后想接着干就接着干，想留个档新开一局也随你。']
 ];
