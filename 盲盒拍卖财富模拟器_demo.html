@@ -3767,60 +3767,103 @@ function useFundOp(){
   S.invOpUsed = (S.invOpUsed || 0) + 1;
 }
 function invOpLeft(){ return fundOpLeft(); }   /* 兼容旧引用 */
+function holdSharesOf(code){ const h = (S.hold||{})[code]; return h && h.shares ? h.shares : 0; }
+function holdValueOf(code){ const x = ALL_SEC.find(s => s.code === code); return x ? holdSharesOf(code) * x.price : 0; }
+function fmtSh(v){ return v >= 100 ? String(Math.round(v)) : v.toFixed(2); }
+
+/* 交易弹窗：金额自己填，下方实时算「能买多少股 / 成交后现金剩多少」 */
 function tradeSec(code, act, pct){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   const isFund = x.kind === 'fund';
-  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新、T+1 节奏，明天再来'); return; }
-  S.hold = S.hold || {};
-  const h = S.hold[code];
-  /* 卖出按「持仓市值」算，不能拿现金乘比例——之前这里显示的是现金金额，跟实际到账对不上 */
-  const amt = act === 'buy' ? Math.round(S.money * pct)
-            : Math.round((h && h.shares ? h.shares * x.price : 0) * pct);
-  if(act === 'buy' && amt < 100){ say('少于 ¥100 就别折腾了'); return; }
-  if(act === 'buy' && S.money < amt){ say('钱不够'); return; }
-  if(act === 'sell' && amt < 1){ say('没有可卖出的持仓'); return; }
-  const warn = act === 'buy' && pct >= 0.3;
-  const costPx = (h && h.shares) ? h.cost : 0;
-  flash((act==='buy'?'买入':'卖出') + ' · ' + x.name,
-    '<div class="price">' + money(amt) + '<small>现价 ' + x.price.toFixed(2) + ' · ' + SECTORS.find(s=>s.k===x.sec).n + '</small></div>' +
+  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
+  if(x.kind === 'stock' && isClosed()){ say('今日已收盘，明天开盘再来'); return; }
+  const isBuy = act === 'buy';
+  const maxAmt = Math.floor(isBuy ? S.money : holdValueOf(code));
+  if(maxAmt < 100){ say(isBuy ? '资金不足，至少 ¥100' : '没有可卖出的持仓'); return; }
+  let amt = Math.round(maxAmt * (pct || 0.25));
+  if(amt < 100) amt = Math.min(maxAmt, 100);
+  const warn = isBuy && amt > S.money * 0.3;
+  flash((isBuy ? '买入' : '卖出') + ' · ' + x.name,
+    '<div class="price">' + x.price.toFixed(2) + '<small>现价 · ' + SECTORS.find(s => s.k === x.sec).n + '</small></div>' +
+    '<div class="tr-wrap">' +
+      '<div class="tr-kv"><span>' + (isBuy ? '可用现金' : '持仓市值') + '</span><b>' + money(maxAmt) + '</b></div>' +
+      '<div class="tr-inline"><span>¥</span><input id="tr-amt" type="number" inputmode="decimal" step="100" value="' + amt +
+        '" oninput="tradePreview(\'' + code + '\',\'' + act + '\')"></div>' +
+      '<div class="tr-quick">' +
+        [['¼', 0.25], ['半', 0.5], ['全', 1]].map(function(q){
+          return '<button onclick="tradeSetAmt(\'' + code + '\',\'' + act + '\',' + q[1] + ')">' + q[0] + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="tr-prev" id="tr-prev"></div>' +
+    '</div>' +
     (warn ? '<p class="center"><span class="risk">投入超过现金 30%</span></p>' : '') +
-    (act === 'sell' && costPx
-      ? '<p class="sub center">持仓成本 ' + costPx.toFixed(2) + ' → 现价 ' + x.price.toFixed(2) +
-        '（' + (x.price>=costPx?'浮盈 +':'浮亏 -') + Math.abs((x.price/costPx-1)*100).toFixed(1) + '%）</p>' : '') +
-    '<p class="sub center">' + (act === 'buy'
-      ? (isFund ? '按今日净值成交，净值每日日终更新一次，反应比股票慢一拍。'
-                : '按实时价成交，股价每 10 秒跳动一次，随时可卖，单日反复做 T 也可以。')
+    '<p class="sub center">' + (isBuy
+      ? (isFund ? '按今日净值成交，净值每日日终更新一次。' : '按实时价成交，股价每 10 秒跳动一次。')
       : (isFund ? '按今日净值赎回，当日只能申赎 1 次。' : '按实时价卖出，成交后现金立即到账。')) + '</p>' +
-    '<button class="btn" onclick="tradeGo(\'' + code + '\',\'' + act + '\',' + pct + ')">确认</button>' +
+    '<button class="btn" onclick="tradeGoAmt(\'' + code + '\',\'' + act + '\')">确认' + (isBuy ? '买入' : '卖出') + '</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
+  tradePreview(code, act);
 }
-function tradeGo(code, act, pct){
+function tradeSetAmt(code, act, k){
+  const max = Math.floor(act === 'buy' ? S.money : holdValueOf(code));
+  const inp = document.getElementById('tr-amt');
+  if(inp){ inp.value = Math.max(1, Math.round(max * k)); tradePreview(code, act); }
+}
+function tradePreview(code, act){
+  const x = ALL_SEC.find(s => s.code === code); if(!x) return;
+  const inp = document.getElementById('tr-amt'), el = document.getElementById('tr-prev');
+  if(!inp || !el) return;
+  const isBuy = act === 'buy';
+  const max = Math.floor(isBuy ? S.money : holdValueOf(code));
+  let amt = Math.round(Number(inp.value) || 0);
+  if(!(amt > 0)) amt = 0;
+  if(amt > max) amt = max;
+  const sh = amt / x.price;
+  const after = isBuy ? S.money - amt : S.money + amt;
+  el.innerHTML = isBuy
+    ? '可买 <b>' + fmtSh(sh) + '</b> 股　成交后现金 <b>' + money(Math.max(0, after)) + '</b>' +
+      (amt >= max ? '　<span style="color:#c8a24a">已到上限</span>' : '')
+    : '卖出 <b>' + fmtSh(sh) + '</b> 股　到账 <b>' + money(amt) + '</b>　成交后现金 <b>' + money(after) + '</b>';
+}
+function tradeGoAmt(code, act){
+  const inp = document.getElementById('tr-amt');
+  const amt = Math.round(Number(inp && inp.value) || 0);
+  if(!(amt > 0)){ say('金额不能为零'); return; }
+  tradeGo(code, act, 0, amt);
+}
+/* absAmt：弹窗里填的绝对金额；不传则按 pct 比例算（旧调用点仍可用） */
+function tradeGo(code, act, pct, absAmt){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   const isFund = x.kind === 'fund';
-  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新、T+1 节奏，明天再来'); return; }
+  if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
   S.hold = S.hold || {};
-  const h = S.hold[code] = S.hold[code] || { shares:0, cost:0 };
   if(act === 'buy'){
-    const amt = Math.round(S.money * pct);
-    if(amt < 100 || S.money < amt){ closeMask(); return; }
-    const sh = amt / x.price;
-    const oldSh = h.shares;
+    const cash = S.money;
+    const amt = Math.min(Math.round(absAmt > 0 ? absAmt : cash * pct), Math.floor(cash));
+    if(amt < 100 || cash < amt){ say('资金不足，至少 ¥100'); closeMask(); return; }
+    const h = S.hold[code] = S.hold[code] || { shares:0, cost:0 };
+    const sh = amt / x.price, oldSh = h.shares;
     h.cost = (h.cost * oldSh + amt) / (oldSh + sh);
     /* db = 当日收益基准：新买的份额从买入价起算，买入动作本身不制造「今日涨跌」 */
     h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + x.price * sh) / (oldSh + sh) : x.price;
     h.shares += sh;
     S.money -= amt;
-    say('买入 ' + x.name + ' ' + money(amt) + '（成交价 ' + x.price.toFixed(2) + '）');
+    say('买入 ' + x.name + ' ' + money(amt) + '，现金 ' + money(cash) + ' → ' + money(S.money));
   } else {
-    const sellSh = h.shares * pct;
-    if(sellSh <= 0 || !h.shares){ closeMask(); return; }
+    const h = S.hold[code];
+    if(!h || !h.shares){ closeMask(); return; }
+    const hv = h.shares * x.price;
+    const amt = Math.min(Math.round(absAmt > 0 ? absAmt : hv * pct), Math.floor(hv));
+    if(amt < 1){ closeMask(); return; }
+    const sellSh = Math.min(h.shares, amt / x.price);
     const get = Math.round(sellSh * x.price);
     const pf = get - h.cost * sellSh;
+    const cash = S.money;
     h.shares -= sellSh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
     S.money += get;
-    say('卖出 ' + x.name + ' ' + money(get) + '（成交价 ' + x.price.toFixed(2) + '，' +
-      (pf>=0?'盈利 +':'亏损 -') + money(Math.abs(pf)) + '）');
+    say('卖出 ' + x.name + ' ' + money(get) + '（' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) +
+      '），现金 ' + money(cash) + ' → ' + money(S.money));
   }
   if(isFund) useFundOp();
   closeMask(); renderAll();
@@ -3862,6 +3905,53 @@ function drawKline(cv, hist, up, down){
 }
 /* ---- 投资页渲染（独立子模块界面，参考图1） ---- */
 let INV_TAB = 'stock', INV_SEL = null;
+/* ---- 今日看板：涨跌家数、板块当日涨跌、涨跌幅榜 —— 一眼看清今天盘面 */
+function secDayChg(k){
+  const arr = ALL_SEC.filter(function(x){ return x.sec === k && x.kind === 'stock'; });
+  if(!arr.length) return 0;
+  let sum = 0;
+  arr.forEach(function(x){ const p0 = secPrevOf(x); sum += p0 > 0 ? (x.price/p0 - 1) : 0; });
+  return sum / arr.length * 100;
+}
+function boardData(){
+  const stocks = ALL_SEC.filter(function(x){ return x.kind === 'stock'; });
+  let up = 0, dn = 0, flat = 0, sum = 0;
+  const rows = stocks.map(function(x){
+    const p0 = secPrevOf(x), c = p0 > 0 ? (x.price/p0 - 1) * 100 : 0;
+    sum += c;
+    if(c > 0.05) up++; else if(c < -0.05) dn++; else flat++;
+    return { n:x.name, code:x.code, c:c };
+  });
+  rows.sort(function(a,b){ return b.c - a.c; });
+  const secs = SECTORS.map(function(k){ return { n:k.n, c:secDayChg(k.k) }; }).sort(function(a,b){ return b.c - a.c; });
+  return { idx: stocks.length ? sum/stocks.length : 0, up:up, dn:dn, flat:flat,
+           top:rows.slice(0,2), bot:rows.slice(-2).reverse(), secTop:secs[0], secBot:secs[secs.length-1] };
+}
+function boardHTML(d){
+  const col = function(v){ return v >= 0 ? '#e05a4a' : '#4a9a68'; };
+  const sg = function(v, fix){ return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(fix == null ? 2 : fix) + '%'; };
+  const row = function(label, arr){
+    return '<div class="bd-row">' + arr.map(function(x){
+      return '<span class="bd-it" onclick="INV_PICK=\'' + x.code + '\'; tradeSec(\'' + x.code + '\',\'buy\',0.25)">' +
+        x.n + ' <b style="color:' + col(x.c) + '">' + sg(x.c) + '</b></span>';
+    }).join('') + '</div>';
+  };
+  return '<div class="card"><div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:8px">' +
+      '<h3 style="margin:0">今日看板</h3>' +
+      '<span class="tag" style="color:' + col(d.idx) + ';border-color:' + col(d.idx) + '">大盘 ' + sg(d.idx) + '</span></div>' +
+    '<div class="bd-num"><span><b style="color:#e05a4a">' + d.up + '</b>上涨</span>' +
+      '<span><b style="color:#4a9a68">' + d.dn + '</b>下跌</span>' +
+      '<span><b>' + d.flat + '</b>平盘</span></div>' +
+    '<div class="bd-sec">领涨 <b>' + d.secTop.n + '</b> <span style="color:' + col(d.secTop.c) + '">' + sg(d.secTop.c, 1) + '</span>' +
+      '　领跌 <b>' + d.secBot.n + '</b> <span style="color:' + col(d.secBot.c) + '">' + sg(d.secBot.c, 1) + '</span></div>' +
+    row('涨', d.top) + row('跌', d.bot) + '</div>';
+}
+function updateBoard(){
+  const el = document.getElementById('board-slot');
+  if(!el) return;
+  el.innerHTML = boardHTML(boardData());
+}
+
 function renderInvest(){
   const el = $('#scene-invest'); if(!el) return;
   const ph = S.mktPhase || { type:'side' };
@@ -3869,6 +3959,7 @@ function renderInvest(){
   const phC = ph.type === 'bull' ? '#c8543f' : (ph.type === 'bear' ? '#5d8a6b' : '#c8b88a');
   const totHold = invHoldValue();
   const dayChg = holdDayChg();   /* 按「昨收价 × 持仓」加权，只反映价格变动；买卖本身不算涨跌 */
+  const sp = sessPhase();
   const hotList = SECTORS.map(function(s){ return { n:s.n, m:secMom(s, 5) }; }).sort(function(a,b){ return b.m - a.m; });
   /* 当日开高低兜底：新开局或旧存档没有这两项时按开盘价补齐，避免列表显示「高 — 低 —」 */
   ALL_SEC.forEach(function(x){
@@ -3895,6 +3986,7 @@ function renderInvest(){
         }).join('') +
       '</div>' +
     '</div></div>' +
+    '<div id="board-slot">' + boardHTML(boardData()) + '</div>' +
     '<div class="card"><h3>消息面 <span class="tag" style="font-size:10px">盘中也会更新</span></h3>' +
       '<div id="newsfeed">' +
         ((S.newsFeed && S.newsFeed.length) ? '' : '<p class="sub">今天还没有消息。快讯随时蹦，砸到谁头上谁动。</p>') +
@@ -3910,13 +4002,16 @@ function renderInvest(){
           ? '<span class="mdot off"></span><b>日租结算</b>'
           : (INV_TAB === 'fund'
             ? '<span class="mdot off"></span><b>日终净值</b>'
-            : '<span class="mdot"></span><b>盘中</b>')) +
-        '<span class="mday">第 ' + S.day + ' 个交易日</span></div>' +
-      '<p class="sub" style="margin:0 0 6px">' + (INV_TAB === 'estate'
+            : '<span class="mdot' + (sp.k === 'closed' ? ' off' : '') + '" id="mkt-dot"></span><b id="mkt-ph">' + sp.n + '</b>')) +
+        '<span class="mday" id="mkt-day">第 ' + S.day + ' 个交易日' +
+          (INV_TAB === 'stock' ? (sp.k === 'closed' ? ' · 已封盘' : ' · 剩 ' + sp.left + ' 盘') : '') + '</span></div>' +
+      '<p class="sub" id="mkt-sub" style="margin:0 0 6px">' + (INV_TAB === 'estate'
         ? '随时买卖 · 收益 = 日租 + 涨跌'
         : (INV_TAB === 'fund'
           ? '每日一次申赎 · 净值日终更新 · 今日剩 ' + fundOpLeft() + ' 次'
-          : '实时价每 10 秒跳动 · 打烊即收市，收盘价按当日最后成交计')) + '</p>';
+          : (sp.k === 'closed'
+            ? '今日已收盘 · 回园区打烊，进下一个交易日'
+            : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘'))) + '</p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -3938,6 +4033,7 @@ function renderInvest(){
           const fk = x.kind === 'fund' ? (FUND_KINDS.find(function(k){ return k.ftype === x.ftype; }) || null) : null;
           const d30 = (fk && hist.length > 1) ? (x.price / hist[0] - 1) * 100 : 0;
           const held = h && h.shares ? Math.round(h.shares*x.price) : 0;
+          const closedNow = x.kind === 'stock' && sp.k === 'closed';
           const hpl = (h && h.shares) ? (x.price/h.cost - 1) * 100 : 0;
           return '<div class="item"><span><b>' + x.name + '</b>' +
             (fk ? ' <span class="tag" style="font-size:10.5px;padding:0 4px">' + fk.suf.slice(0,2) + '</span>' : '') +
@@ -3951,9 +4047,8 @@ function renderInvest(){
             '</span></span>' +
             '<span style="text-align:right"><b style="color:' + cc + '" data-chg="' + x.code + '">' + (chg>=0?'+':'') + chg.toFixed(2) + '%</b><br>' +
             '<span class="row" style="gap:4px;justify-content:flex-end;margin-top:3px">' +
-            '<button class="skbtn" onclick="INV_PICK=\'' + x.code + '\'; tradeSec(\'' + x.code + '\',\'buy\',0.25)">买¼</button>' +
-            (held ? ' <button class="skbtn" onclick="tradeSec(\'' + x.code + '\',\'sell\',0.5)">卖半</button>' : '') +
-            (held ? ' <button class="skbtn" onclick="tradeSec(\'' + x.code + '\',\'sell\',1)">清仓</button>' : '') +
+            '<button class="skbtn" ' + (closedNow ? 'disabled' : '') + ' onclick="INV_PICK=\'' + x.code + '\'; tradeSec(\'' + x.code + '\',\'buy\',0.25)">买入</button>' +
+            (held ? ' <button class="skbtn" ' + (closedNow ? 'disabled' : '') + ' onclick="tradeSec(\'' + x.code + '\',\'sell\',0.5)">卖出</button>' : '') +
             '</span></span></div>';
         }).join('');
     }).join('');
@@ -4078,6 +4173,29 @@ const FLASH_POOL = [
 (function(){
   const st = document.createElement('style');
   st.textContent =
+    '.skbtn[disabled]{opacity:.3;pointer-events:none}' +
+    '.tr-wrap{margin:12px 0 4px;text-align:left}' +
+    '.tr-kv{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim,#8a8272);margin-bottom:6px}' +
+    '.tr-kv b{color:#e8dcc0;font-weight:600}' +
+    '.tr-inline{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:6px;' +
+      'padding:7px 11px;background:rgba(0,0,0,.22)}' +
+    '.tr-inline span{color:#8a8272;font-size:14px}' +
+    '.tr-inline input{flex:1;min-width:0;width:100%;background:none;border:none;color:#f2ead8;' +
+      'font-size:18px;font-family:inherit;outline:none;text-align:right;letter-spacing:.5px}' +
+    '.tr-quick{display:flex;gap:6px;margin-top:7px}' +
+    '.tr-quick button{flex:1;padding:6px 0;border:1px solid var(--line);background:none;color:#c8b88a;' +
+      'font-size:11.5px;border-radius:5px;font-family:inherit;cursor:pointer}' +
+    '.tr-quick button:active{background:rgba(200,160,90,.16)}' +
+    '.tr-prev{font-size:11.5px;color:var(--dim,#8a8272);line-height:1.9;margin-top:8px;min-height:21px}' +
+    '.tr-prev b{color:#e8dcc0;font-weight:600}' +
+    '.bd-num{display:flex;gap:14px;margin-bottom:7px}' +
+    '.bd-num span{font-size:11.5px;color:var(--dim,#8a8272)}' +
+    '.bd-num b{font-size:13px;margin-right:2px}' +
+    '.bd-sec{font-size:11.5px;color:#b9ae99;padding-bottom:7px;border-bottom:1px solid var(--line);margin-bottom:7px}' +
+    '.bd-sec b{color:#e8dcc0;font-weight:600}' +
+    '.bd-row{display:flex;gap:12px;font-size:11.5px;color:#b9ae99;padding:2px 0}' +
+    '.bd-it{cursor:pointer}' +
+    '.bd-it:active{opacity:.6}' +
     '.mktline{display:flex;align-items:center;gap:7px;margin:2px 0 3px;font-size:11.5px;color:var(--gold2)}' +
     '.mktline b{font-weight:600;letter-spacing:1px}' +
     '.mktline .mdot{flex:none;width:6px;height:6px;border-radius:50%;background:#c8543f;' +
@@ -4093,13 +4211,39 @@ const FLASH_POOL = [
   document.head.appendChild(st);
 })();
 
-function stockTickOn(){
-  if(_tickTimer) return;
-  _tickTimer = setInterval(stockTick, 10000);   /* 10 秒一跳：给够看盘与下单的时间 */
+/* ===================== 盘口时段：一天 12 个盘口，早/午/尾各 4 =====================
+   收盘是个真事件：盘口走完就封盘，当天不能再交易；想打烊必须先把盘口走完，
+   所以「看到跌就跳天」逃不掉——剩余盘口照样按收盘价结算。 */
+var TICKS_PER_DAY = 12, TICKS_PER_PHASE = 4;
+function sessOf(){
+  if(!S.sess || S.sess.d !== S.day) S.sess = { d: S.day, t: 0 };
+  if(typeof S.sess.t !== 'number') S.sess.t = 0;
+  return S.sess;
 }
-function stockTick(){
-  const view = document.getElementById('scene-invest');
-  if(!view || view.classList.contains('hide') || document.hidden) return;
+function sessPhase(){
+  const t = sessOf().t;
+  if(t >= TICKS_PER_DAY) return { k:'closed', n:'已收盘', left:0 };
+  const left = TICKS_PER_DAY - t;
+  if(t < TICKS_PER_PHASE) return { k:'am', n:'早盘', left:left };
+  if(t < TICKS_PER_PHASE * 2) return { k:'pm', n:'午盘', left:left };
+  return { k:'tail', n:'尾盘', left:left };
+}
+function isClosed(){ return sessOf().t >= TICKS_PER_DAY; }
+/* 盘口条只改文本，不重建整块 DOM，避免每跳一次闪一下 */
+function paintSessBar(){
+  if(typeof INV_TAB === 'undefined' || INV_TAB !== 'stock') return;
+  const sp = sessPhase();
+  const ph = document.getElementById('mkt-ph'), dy = document.getElementById('mkt-day'),
+        dot = document.getElementById('mkt-dot'), sub = document.getElementById('mkt-sub');
+  if(ph) ph.textContent = sp.n;
+  if(dy) dy.textContent = '第 ' + S.day + ' 个交易日 · ' + (sp.k === 'closed' ? '已封盘' : '剩 ' + sp.left + ' 盘');
+  if(dot) dot.className = 'mdot' + (sp.k === 'closed' ? ' off' : '');
+  if(sub) sub.textContent = sp.k === 'closed'
+    ? '今日已收盘 · 回园区打烊，进下一个交易日'
+    : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘';
+}
+/* 只推价格，不管时段的调度 */
+function advanceStocks(){
   let moved = false;
   ALL_SEC.forEach(function(x){
     if(x.kind !== 'stock') return;            /* 基金净值日更，不参与盘中跳动 */
@@ -4114,7 +4258,39 @@ function stockTick(){
     if(x.price < x.dayLo) x.dayLo = x.price;
     moved = true;
   });
+  return moved;
+}
+/* 走完当天剩余盘口：打烊前强制收盘，玩家的离场时间点无法截断当日行情 */
+function closeOutDay(){
+  const st = sessOf();
+  let guard = 0;
+  while(st.t < TICKS_PER_DAY && guard++ < TICKS_PER_DAY){
+    advanceStocks();
+    st.t++;
+  }
+}
+function stockTickOn(){
+  if(_tickTimer) return;
+  _tickTimer = setInterval(stockTick, 10000);   /* 10 秒一个盘口：给够看盘与下单的时间 */
+}
+function stockTick(){
+  const view = document.getElementById('scene-invest');
+  if(!view || view.classList.contains('hide') || document.hidden) return;
+  const st = sessOf();
+  if(st.t >= TICKS_PER_DAY) return;              /* 已封盘：价格冻结，不再跳 */
+  const moved = advanceStocks();
   if(!moved) return;
+  const before = sessPhase().n;
+  st.t++;
+  const after = sessPhase();
+  if(after.k === 'closed'){
+    say('收盘。第 ' + S.day + ' 个交易日到此为止，打烊进下一天。');
+    paintSessBar();
+    try{ renderInvest(); }catch(e){}      /* 收盘重绘一次：买入/卖出按钮置灰 */
+  } else {
+    if(after.n !== before) say(after.n + '开始，还剩 ' + after.left + ' 个盘口。');
+    paintSessBar();
+  }
   /* 盘中快讯：约 40~70 秒蹦一条，立刻砸到对应板块的价上 */
   const nowF = Date.now();
   if(nowF - (_flashAt || 0) > 42000 && Math.random() < 0.16){
@@ -4153,6 +4329,7 @@ function paintPrices(){
     }
   });
   const tv = document.getElementById('hold-val'); if(tv) tv.textContent = money(invHoldValue());
+  updateBoard();
   const dc = document.getElementById('day-chg');
   if(dc){ const v = holdDayChg(); dc.textContent = (v>=0?'+':'') + v.toFixed(2) + '%'; dc.style.color = v>=0?'#e05a4a':'#4a9a68'; }
 }
@@ -4465,6 +4642,11 @@ function closeSummary(){
 
 function nextDay(){
   if(!S.didWork) return;
+  /* 打烊必须先收盘：剩余盘口一次性走完，玩家的离场时间点截不断当日行情 */
+  const wasTick = sessOf().t;
+  closeOutDay();
+  const forcedEarly = wasTick < TICKS_PER_DAY;
+  const leftAt = wasTick < TICKS_PER_PHASE ? '早盘' : (wasTick < TICKS_PER_PHASE * 2 ? '午盘' : '尾盘');
   const rentV = rent(), payV = ticketPay(), courierV = S.dayCourier || 0;
   const aucV = S.dayAuction || 0;
   const othV = S.dayOther || 0;
@@ -4481,6 +4663,8 @@ function nextDay(){
     '<div class="item"><span>当日净变化</span><span style="font-weight:700;color:'+(net>=0?'#7fbf95':'#d98a76')+'">'+
       (net>=0?'+':'-')+money(Math.abs(net))+'</span></div>' +
     closeSummary() +
+    (forcedEarly ? '<p class="sub center" style="margin:8px 0 0;color:#c8a24a">你在' + leftAt +
+      '就离场，剩下的盘口按收盘价一次性走完——当天该走的行情一步没少。</p>' : '') +
     (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +¥80</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
       (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
@@ -8090,10 +8274,11 @@ var MAN = [
     '两个仓分开算，别指望互相腾地方。'],
   ['博物馆与地图', '捐藏品换日票收入，集齐套装有永久出售加成，同名不重复收。' +
     '地图按净资产解锁，越贵的图货越好、坑也越多。'],
-  ['交易所', '净资产 15 万、开到第 6 张图后解锁：股票（实时价、可做 T）、' +
-    '基金（日更净值、每日一次申赎）、房产（吃租金、会空置）。' +
-    '钱压在里面，净资产照算，但也会蒸发。'],
-  ['收山', '净资产滚到 300 万，行里会给你办一桌收山酒。' +
+  ['交易所', '净资产 15 万、开到第 6 张图后解锁。股票：一天 ' + '12 个盘口（早/午/尾各 4），走完自动收盘，' +
+    '收盘后不能交易；想提前打烊，剩下的盘口也会按收盘价一次性走完，躲不掉。' +
+    '基金：净值日终更新，每日一次申赎。房产：吃租金，会空置。' +
+    '「今日看板」看大盘、涨跌家数和涨跌幅榜。钱压在里面，净资产照算，但也会蒸发。'],
+  ['收山', '净资产滚到一亿，行里会给你办一桌收山酒。' +
     '结一张总账，之后想接着干就接着干，想留个档新开一局也随你。']
 ];
 var BOOK_PER = 2;
@@ -8188,7 +8373,7 @@ function manSec(t, d){
 }
 
 /* ===================== 收山结算 ===================== */
-var NW_END = 3000000;
+var NW_END = 100000000;   /* 收山线：一亿。利滚利比体感快，三百万太早收摊 */
 function endcheck(){
   var s = B.S; if(!s || s.mods && s.mods.endgame) return;
   if(B.netWorth() < NW_END) return;
