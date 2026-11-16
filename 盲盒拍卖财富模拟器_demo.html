@@ -1416,7 +1416,12 @@ const TITLES = [
   { k:'gambler',    n:'赌徒之王',   r:3, d:'一趟开出 50 倍',              buff:'出极品的机会多一半，残次也多 4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
   { k:'setmaster',  n:'博物大藏家', r:3, d:'集齐 2 个藏品套装',           buff:'全部套装出售加成再 +5%',             cond:s=>setDoneCount()>=2 },
   { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点多 1 点 · 看货更准',           cond:s=>(s.stats&&s.stats.myth||0)>=1 },
-  { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录 100 种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=100 }
+  { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录 100 种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=100 },
+  /* V4.40 岁月称号：陪店走过年头，靠分红吃饭 */
+  { k:'y1',         n:'守店一年',   r:1, d:'陪快递站走过 365 天',         buff:'生日红包翻倍',                       cond:s=>s.day>=365 },
+  { k:'y3',         n:'三年老仓',   r:2, d:'三个年头过去，店还在',        buff:'年度分红 +5%',                       cond:s=>s.day>=1095 },
+  { k:'y5',         n:'五年守望',   r:4, d:'五个年头 · 隐藏绝版',         buff:'年度分红 +10%',                      cond:s=>s.day>=1825 },
+  { k:'diver',      n:'吃息一族',   r:2, d:'累计领到 5 万股息',           buff:'港美股交易费 8 折',                  cond:s=>(s.divGot||0)>=50000 }
 ];
 
 const COMM_POOL = [
@@ -1456,6 +1461,145 @@ function checkTitles(){
   TITLES.forEach(function(t){
     if(!S.titles[t.k] && t.cond(S)){ S.titles[t.k] = true; say('获得称号【' + t.n + '】，去「我的」页佩戴'); sfx('rare'); }
   });
+}
+
+/* ================= V4.40 岁月系统：生日 / 年度分红 / 纪念册（错过即失）/ 生活事件 ================= */
+function ageOf(){ return S.age || 22; }
+/* 纪念册：一次性里程碑。截止日一过没达成，就永远错过——只有重开新档才有第二次机会 */
+const MILESTONES = [
+  { k:'nw30',   n:'首桶金',   dl:60,   d:'第 60 天前，净资产攒到 30 万', rw:20000,   cond:()=>netWorth() >= 300000 },
+  { k:'nw100',  n:'少年得志', dl:120,  d:'第 120 天前，净资产破 100 万', rw:80000,   cond:()=>netWorth() >= 1000000 },
+  { k:'tal4',   n:'满堂人才', dl:365,  d:'一周年前，收齐 4 名人才班底',  rw:50000,   cond:()=>Object.keys(S.unlockedTalents||{}).filter(k=>S.unlockedTalents[k]).length >= 4 },
+  { k:'mus10',  n:'藏家之年', dl:365,  d:'一周年前，博物馆收藏 10 件',   rw:100000,  cond:()=>S.museum.length >= 10 },
+  { k:'nw500',  n:'周年大考', dl:365,  d:'一周年时，净资产站上 500 万',  rw:300000,  cond:()=>netWorth() >= 5000000 },
+  { k:'div10',  n:'吃息两年', dl:730,  d:'两周年前，累计股息 10 万',     rw:60000,   cond:()=>(S.divGot||0) >= 100000 },
+  { k:'nw2000', n:'三年之约', dl:1095, d:'三周年时，净资产破 2000 万',   rw:2000000, cond:()=>netWorth() >= 20000000 },
+  { k:'nw1e8',  n:'五年传奇', dl:1825, d:'五周年时，净资产过亿',         rw:8888888, cond:()=>netWorth() >= 100000000 }
+];
+function checkMilestones(){
+  S.ms = S.ms || {}; S.msMiss = S.msMiss || {};
+  MILESTONES.forEach(function(m){
+    if(S.ms[m.k] || S.msMiss[m.k]) return;
+    if(S.day <= m.dl && m.cond()){
+      S.ms[m.k] = S.day;
+      if(m.rw) S.money += m.rw;
+      say('纪念达成【' + m.n + '】' + (m.rw ? '，奖励 ' + money(m.rw) : ''));
+      sfx('rare');
+    } else if(S.day > m.dl){
+      S.msMiss[m.k] = true;
+      say('错过了纪念【' + m.n + '】（' + m.d + '）——这一档只有重开新档才有了');
+    }
+  });
+}
+/* 纪念册弹窗：小院「偏房 · 纪念」进 */
+function openAlbum(){
+  S.ms = S.ms || {}; S.msMiss = S.msMiss || {};
+  const yr = Math.floor((S.day - 1) / 365) + 1;
+  let h = '<p class="sub center">年龄 ' + ageOf() + ' 岁 · 经营第 ' + yr + ' 个年头 · 纪念错过即失，只有新开一局才有第二次机会</p>';
+  h += MILESTONES.map(function(m){
+    const got = S.ms[m.k], miss = S.msMiss[m.k];
+    const left = Math.max(0, m.dl - S.day);
+    const st = got ? '<span class="tag y">第 ' + got + ' 天达成</span>'
+      : miss ? '<span class="tag" style="color:#8a8272;border-color:#6a6255">已错过</span>'
+      : '<span class="tag">还剩 ' + left + ' 天</span>';
+    return '<div class="item"' + (miss ? ' style="opacity:.55"' : '') + '><span><b style="color:' +
+      (got ? 'var(--gold2)' : (miss ? '#8a8272' : '#c8b88a')) + '">' + m.n + '</b>' +
+      '<br><span class="sub">' + m.d + (m.rw ? ' · 赏 ' + money(m.rw) : '') + '</span></span>' + st + '</div>';
+  }).join('');
+  flash('纪念册', h + '<button class="btn ghost" onclick="closeMask()">合上</button>');
+}
+/* 生日与年度分红：每 365 天一次，生日当天结算 */
+function divBonus(){ return (eq('y3') ? 0.05 : 0) + (eq('y5') ? 0.10 : 0); }
+function birthday(){
+  S.age = (S.age || 22) + 1;
+  /* 年度分红：持有到分红日的股票按持股发息；港股红利最厚，绩差股没有 */
+  const rows = [];
+  Object.keys(S.hold || {}).forEach(function(code){
+    const x = ALL_SEC.find(s => s.code === code), h = S.hold[code];
+    if(!x || x.kind !== 'stock' || x.delist || !(x.div > 0) || !(h.shares > 0)) return;
+    const got = Math.round(h.shares * x.price * x.div * (1 + divBonus()));
+    if(got <= 0) return;
+    S.money += got; S.divGot = (S.divGot || 0) + got;
+    rows.push({ n:x.name, got:got, r:x.div });
+  });
+  const tot = rows.reduce((a,b)=>a+b.got, 0);
+  /* 红包：年轻收家里的，立业之后轮到你给家里包 */
+  let redHtml = '', redAmt = 0;
+  if(S.age <= 27){ redAmt = eq('y1') ? 2576 : 1288; S.money += redAmt;
+    redHtml = '<div class="item"><span>家里打来的生日红包' + (eq('y1') ? '（守店一年 · 翻倍）' : '') + '</span><b style="color:#7fbf95">+' + money(redAmt) + '</b></div>'; }
+  else if(S.age >= 30){ redAmt = 1688; S.money = Math.max(0, S.money - redAmt);
+    redHtml = '<div class="item"><span>给家里包的生日红包</span><b style="color:#d98a76">-' + money(redAmt) + '</b></div>'; }
+  flash('生日快乐 · ' + S.age + ' 岁',
+    '<p class="center" style="font-size:15px;margin:2px 0 10px">今天是你 ' + S.age + ' 岁生日——接手快递站那天起，一年就这么过去了。</p>' +
+    (tot > 0
+      ? '<div class="item"><span>年度分红（持股发息' + (divBonus() ? ' · 称号加成 +' + Math.round(divBonus()*100) + '%' : '') + '）</span><b style="color:#7fbf95">+' + money(tot) + '</b></div>' +
+        rows.map(function(r){ return '<div class="item" style="padding:5px 0"><span class="sub">' + r.n + ' · 股息 ' + (r.r*100).toFixed(1) + '%</span><b style="color:#7fbf95">+' + money(r.got) + '</b></div>'; }).join('')
+      : '<p class="sub center">今年没有持仓分红——股票要拿满一年才领得到息。</p>') +
+    redHtml +
+    '<p class="sub center">许个愿：明年这个时候，想站在哪里？</p>' +
+    '<button class="btn" onclick="closeMask()">吹蜡烛</button>');
+  say(S.age + ' 岁生日' + (tot ? '，领年度分红 ' + money(tot) : '') +
+    (redAmt ? (S.age <= 27 ? '，收红包 ' : '，给家里包了 ') + money(redAmt) : ''));
+  checkTitles();   /* 守店一年等岁月称号，生日当天就该到手 */
+  achCheck();
+}
+/* 年龄向生活事件：每类 90 天最多来一次，错过没有惩罚也没有奖励 */
+const LIFE_EVENTS = [
+  { k:'mom', minA:22, maxA:29, w:2, run:function(){
+      say('妈妈来电：店里忙归忙，饭要吃，觉要睡。挂电话前，又说寄了箱吃的过来。'); } },
+  { k:'classmate', minA:22, maxA:35, w:2, run:function(){
+      say('老同学路过，在店里坐了一下午。临走留了句：最近「' + S.marketCat + '」的货走得不错。');
+      S.marketForce = 1.25 + rnd(0, 0.3); } },
+  { k:'blind', minA:26, w:3, run:function(){
+      flash('有人介绍了个对象',
+        '<p class="sub center" style="line-height:1.9">据说不油腻，约在周六。' +
+        '可你这天本来就忙——去，还是不去？</p>' +
+        '<button class="btn" onclick="lifeGo(\'blind_yes\')">去见见（花 ¥588）</button>' +
+        '<button class="btn ghost" onclick="lifeGo(\'blind_no\')">改天吧，店里走不开</button>'); } },
+  { k:'wed', minA:28, w:3, run:function(){
+      flash('婚礼请柬',
+        '<p class="sub center">老同学结婚，请你喝喜酒。红包怎么包？</p>' +
+        '<button class="btn" onclick="lifeGo(\'wed_yes\')">去喝喜酒，随 ¥888</button>' +
+        '<button class="btn ghost" onclick="lifeGo(\'wed_no\')">人不到，礼让人带到（¥600）</button>'); } },
+  { k:'check', minA:30, w:2, run:function(){
+      flash('社区体检通知',
+        '<p class="sub center">社区医院提醒：这个年纪，该做次全面体检了。</p>' +
+        '<button class="btn" onclick="lifeGo(\'check_yes\')">去查（¥380）</button>' +
+        '<button class="btn ghost" onclick="lifeGo(\'check_no\')">最近没空，再等等</button>'); } }
+];
+function lifeGo(k){
+  closeMask();
+  if(k === 'blind_yes'){
+    S.money = Math.max(0, S.money - 588);
+    say(Math.random() < 0.5 ? '见面聊得还行，加了联系方式。成不成另说，至少这顿饭吃得值。'
+                            : '见面聊了几句就散了。缘这东西，急不来。');
+  } else if(k === 'blind_no'){
+    say('你在店里拆了一晚上包裹。店是顾上了，人也没耽误——大概吧。');
+  } else if(k === 'wed_yes'){
+    S.money = Math.max(0, S.money - 888);
+    say('喜酒喝到很晚。敬酒的时候对方说：一直记得你当年帮过忙。');
+  } else if(k === 'wed_no'){
+    S.money = Math.max(0, S.money - 600);
+    say('礼到了人没到。席间有人问起你，说是开了家快递站，日子过得不错。');
+  } else if(k === 'check_yes'){
+    S.money = Math.max(0, S.money - 380);
+    if(Math.random() < 0.85) say('体检结果：各项基本正常。医生嘱咐少熬夜、多喝水。');
+    else { S.money = Math.max(0, S.money - 600); say('体检查出个小毛病，复查花了些钱。医生说，早发现是好事。'); }
+  }
+  renderAll(); saveGame();
+}
+function lifeTick(){
+  if(S.brokeLock) return;
+  S.lifeCD = S.lifeCD || {};
+  const cands = LIFE_EVENTS.filter(function(e){
+    return ageOf() >= e.minA && (!e.maxA || ageOf() <= e.maxA) && (S.lifeCD[e.k] || 0) <= S.day - 90;
+  });
+  if(!cands.length || Math.random() > 0.085) return;
+  let sum = 0; cands.forEach(function(e){ sum += e.w; });
+  let r = Math.random() * sum, ev = cands[0];
+  for(const e of cands){ r -= e.w; if(r <= 0){ ev = e; break; } }
+  S.lifeCD[ev.k] = S.day;
+  ev.run();
 }
 function checkTalentUnlocks(){
   S.unlockedTalents = S.unlockedTalents || {};
@@ -1548,6 +1692,7 @@ function freshState(){
     titles:{}, title:null, team:null, unlockedTalents:{}, talentLv:{},
     stats:{bad:0, black:0, recover:0, bargainWins:0, bestMult:0, myth:0, commDone:0},
     commission:null, freeRepo:false, discount:null,
+    age:22, divGot:0, ms:{}, msMiss:{}, lifeCD:{},
     log:[]
   };
 }
@@ -2163,6 +2308,7 @@ function achCheck(){
   });
   checkTalentUnlocks();
   checkTitles();
+  checkMilestones();
 }
 
 
@@ -3210,7 +3356,7 @@ function renderMe(){
       '<span class="mc-info">' +
         '<b>' + (S.name||'无名仓主') + '</b>' +
         '<span class="tag" style="margin-left:6px">' + esc(S.repo||'老城西仓') + '</span>' +
-        '<div class="sub">' + (ttNow ? '<span style="color:'+TITLE_RAR[ttNow.r].c+'">「'+ttNow.n+'」</span>' : '尚无称号') + ' · 第 ' + S.day + ' 天</div>' +
+        '<div class="sub">' + (ttNow ? '<span style="color:'+TITLE_RAR[ttNow.r].c+'">「'+ttNow.n+'」</span>' : '尚无称号') + ' · ' + ageOf() + ' 岁 · 第 ' + S.day + ' 天</div>' +
         '<div class="sub">' + MAPS[S.map].name + ' · 净资产 ' + money(netWorth()) + '</div>' +
         '<div class="sub">手气 <span style="color:' + (fortuneDef() ? fortuneDef().c : '#c8b88a') + '">「' + fortuneName() + '」</span>' +
           (fortActive() ? ' · 剩 ' + Math.max(0, FORT_DAYS - S.day + 1) + ' 天' : ' · 已过期') + '</div>' +
@@ -3322,6 +3468,7 @@ function renderMe(){
         '<button onclick="__rival.manual()">屋里 · 翻手册</button>' +
         '<button onclick="openTalentPanel()">正屋 · 人才</button>' +
         '<button onclick="openLedgerPanel()">门楣 · 账房</button>' +
+        '<button onclick="openAlbum()">偏房 · 纪念</button>' +
       '</div>' +
     '</div></div>';
 
@@ -3455,13 +3602,21 @@ const SECTORS = [
   { k:'ener', n:'能源材料', vol:0.08, st:'周期轮动 · 阶段大涨' },
   { k:'tech', n:'高新科创', vol:0.12, st:'利好爆发 · 利空回撤' },
   { k:'bio',  n:'医药生物', vol:0.08, st:'中等波动 · 事件驱动' },
-  { k:'tour', n:'文旅服务', vol:0.06, st:'中等波动 · 季节明显' }
+  { k:'tour', n:'文旅服务', vol:0.06, st:'中等波动 · 季节明显' },
+  { k:'hk',   n:'港股红利', vol:0.045, st:'低波动 · 年度分红厚' },
+  { k:'us',   n:'美股科技', vol:0.13, st:'高波动 · 长牛成长' }
 ];
-/* 30 只虚构股票（程序化原创名）+ 18 只虚构基金 */
+/* 40 只虚构股票（程序化原创名）+ 24 只虚构基金 */
 const SEC_WORDS = {
   net:['云际','数联','星流','码上','极光'], cons:['家悦','味邦','安居','乐买','鲜达'],
   ener:['磐石','地火','风原','潮光','储能'], tech:['量子','芯程','智衍','天工','界外'],
-  bio:['济世','百草','歧黄','青囊','康源'], tour:['山水','行迹','宿集','漫游','揽胜']
+  bio:['济世','百草','歧黄','青囊','康源'], tour:['山水','行迹','宿集','漫游','揽胜'],
+  hk:['恒运','南湾','银港','灯岛','维港'], us:['云帆','跃迁','矩阵','星弦','霓虹']
+};
+/* 海外板块的底子：港股是收息蓝筹（不暴雷、股息 5%~7.8%），美股高价成长（几乎不发息） */
+const SEC_META = {
+  hk:{ jp:0,    pmin:4,  pmax:30,  div:[0.048, 0.078] },
+  us:{ jp:0.10, pmin:40, pmax:260, div:[0.003, 0.008] }
 };
 const STOCK_SUF = ['科技','集团','股份','控股','新材'];
 /* 三类基金各有真实性格（V4.13d）：
@@ -3480,10 +3635,19 @@ const FUND_KINDS = [
 function buildStocks(){
   const all = [];
   SECTORS.forEach(function(sec, si){
+    const m = SEC_META[sec.k] || {};
     SEC_WORDS[sec.k].forEach(function(w, i){
-      const junk = Math.random() < 0.22;
+      const junk = Math.random() < (m.jp == null ? 0.22 : m.jp);
+      const pr = m.pmin ? rnd(m.pmin, m.pmax) : (junk ? rnd(3.2, 9) : rnd(8, 80));
+      /* 股息：港股红利全发，消费板块六成发，其余两成意思一下；绩差股不发 */
+      let div = 0;
+      if(!junk){
+        if(m.div) div = rnd(m.div[0], m.div[1]);
+        else if(sec.k === 'cons' && Math.random() < 0.6) div = rnd(0.014, 0.032);
+        else if(Math.random() < 0.18) div = rnd(0.008, 0.02);
+      }
       all.push({ code:sec.k + i, name:w + STOCK_SUF[i], sec:sec.k, kind:'stock',
-                 price: junk ? rnd(3.2, 9) : rnd(8,80), vol:sec.vol*rnd(0.85,1.2), hist:[],
+                 price: pr, vol:sec.vol*rnd(0.85,1.2), hist:[], div:div,
                  fin: junk ? int(26, 42) : int(52, 92),
                  fin0: junk ? int(28, 42) : int(58, 90),
                  mv: junk ? rnd(1.1e8, 4.5e8) : rnd(3e8, 2.6e9),
@@ -3516,7 +3680,18 @@ function secInit(){
     if(typeof x.dayGap !== 'number') x.dayGap = 0;
     if(typeof x.fraud !== 'number') x.fraud = 0;
     if(!(x.price > 0)) x.price = rnd(8, 40);
+    /* V4.40 旧档补股息：港股/美股按板块底子补，主板按原规则重摇 */
+    if(typeof x.div !== 'number'){
+      const m = SEC_META[x.sec] || {};
+      x.div = (m.div && !x.junkLike) ? rnd(m.div[0], m.div[1])
+            : (x.sec === 'cons' && Math.random() < 0.6 ? rnd(0.014, 0.032)
+            : (Math.random() < 0.18 ? rnd(0.008, 0.02) : 0));
+    }
   });
+  /* V4.40 岁月字段：老档按天数推年龄，新档从 22 岁接手 */
+  if(typeof S.age !== 'number') S.age = 22 + Math.floor(Math.max(0, (S.day || 1) - 1) / 365);
+  if(typeof S.divGot !== 'number') S.divGot = 0;
+  S.ms = S.ms || {}; S.msMiss = S.msMiss || {}; S.lifeCD = S.lifeCD || {};
   Object.keys(S.hold || {}).forEach(function(c){
     const h = S.hold[c];
     if(h && typeof h.t1 !== 'number') h.t1 = 0;
@@ -3565,6 +3740,12 @@ function investUnlocked(){
   const n = Object.keys(S.unlocked || {}).filter(function(k){ return MAPS[k]; }).length;
   return n >= 6 && netWorth() >= 150000 && !S.brokeLock;
 }
+/* V4.40 海外通：港通 100 万、美通 500 万——先在主板把本金滚起来，再谈出海 */
+function unlockHK(){ return investUnlocked() && netWorth() >= 1000000; }
+function unlockUS(){ return investUnlocked() && netWorth() >= 5000000; }
+function secLocked(x){
+  return x.kind === 'stock' && ((x.sec === 'hk' && !unlockHK()) || (x.sec === 'us' && !unlockUS()));
+}
 /* ---- 板块轮动（V4.13）：约一个月换一次主线，主线领涨、退潮板块阴跌 ----
    轮动是「结构性」的：指数可能横着走，但钱在板块之间搬家。 */
 const ROLE_META = {
@@ -3583,7 +3764,8 @@ function rollSecRegime(first){
     wt[s.k] = x;
   });
   const take = function(exclude){
-    const pool = SECTORS.filter(s => exclude.indexOf(s.k) < 0);
+    /* 港股红利/美股科技不参与 A 股式轮动：它们走自己的长牛节奏 */
+    const pool = SECTORS.filter(s => exclude.indexOf(s.k) < 0 && s.k !== 'hk' && s.k !== 'us');
     let sum = 0; pool.forEach(s => sum += wt[s.k]);
     let r = Math.random() * sum;
     for(const s of pool){ r -= wt[s.k]; if(r <= 0) return s.k; }
@@ -3614,6 +3796,8 @@ function secDrift(sec){
   const ph = S.mktPhase || { type:'side' };
   const role = (S.secRole && S.secRole[sec.k]) || 'flat';
   let d = 0;
+  if(sec.k === 'hk') d += 0.0006;        /* 港股红利：低波动慢牛，靠分红吃饭 */
+  else if(sec.k === 'us') d += 0.0016;   /* 美股科技：波动大，长期向上 */
   if(role === 'main') d += 0.0048;
   else if(role === 'hot') d += 0.0022;
   else if(role === 'cold') d -= 0.0034;
@@ -3845,16 +4029,18 @@ function tradeQuote(x, act, amt){
   const slip = slipOf(x, amt);
   const px = isFund ? x.price : (buy ? x.price * (1 + slip) : x.price * (1 - slip));
   if(buy){
-    const fee = isFund ? Math.max(1, amt * FUND_FEE_BUY)
-                       : Math.max(FEE_MIN, amt * FEE_COMM) + amt * FEE_TRANS;
+    let fee = isFund ? Math.max(1, amt * FUND_FEE_BUY)
+                     : Math.max(FEE_MIN, amt * FEE_COMM) + amt * FEE_TRANS;
+    if(!isFund && eq('diver')) fee *= 0.8;   /* 吃息一族：港美股交易费 8 折 */
     return { px:px, slip:slip, fee:fee, sh:Math.max(0, (amt - fee) / px), pay:amt, get:0 };
   }
   const avail = isFund ? holdSharesOf(x.code) : holdSellable(x.code);
   let sh = amt / px;
   if(sh > avail) sh = avail;
   const gross = sh * px;
-  const fee = isFund ? Math.max(1, gross * FUND_FEE_SELL)
-                     : Math.max(FEE_MIN, gross * FEE_COMM) + gross * FEE_STAMP + gross * FEE_TRANS;
+  let fee = isFund ? Math.max(1, gross * FUND_FEE_SELL)
+                   : Math.max(FEE_MIN, gross * FEE_COMM) + gross * FEE_STAMP + gross * FEE_TRANS;
+  if(!isFund && eq('diver')) fee *= 0.8;   /* 吃息一族：港美股交易费 8 折 */
   return { px:px, slip:slip, fee:fee, sh:sh, pay:0, get:Math.max(0, gross - fee) };
 }
 function tradeMaxAmt(x, act){
@@ -3867,6 +4053,7 @@ function tradeSec(code, act, pct){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   if(x.delist){ say(x.name + ' 已经退市摘牌，不能再交易'); return; }
   if(x.halt){ say(x.name + ' 停牌中，等复牌才能买卖'); return; }
+  if(secLocked(x)){ say(x.sec === 'hk' ? '港通没开：净资产到 100 万才能买港股红利' : '美通没开：净资产到 500 万才能买美股科技'); return; }
   const isFund = x.kind === 'fund';
   if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
   if(!isFund && isClosed()){ say('今日已收盘，明天开盘再来'); return; }
@@ -3898,7 +4085,8 @@ function tradeSec(code, act, pct){
     (warn ? '<p class="center"><span class="risk">投入超过现金 30%</span></p>' : '') +
     '<p class="sub center">' + (isBuy
       ? (isFund ? '按今日净值成交，收 0.15% 申购费，净值每日日终更新一次。'
-                : '按实时价成交，另收佣金与过户费；今天买的，明天才能卖（T+1）。')
+                : '按实时价成交，另收佣金与过户费；今天买的，明天才能卖（T+1）。' +
+                  (x.div > 0 ? '持有到分红日（每 365 天生日当天）按 ' + (x.div*100).toFixed(1) + '% 发息。' : ''))
       : (isFund ? '按今日净值赎回，收 0.5% 赎回费，当日只能申赎 1 次。'
                 : '按实时价卖出，另收佣金与印花税，成交后现金立即到账。')) + '</p>' +
     '<button class="btn" onclick="tradeGoAmt(\'' + code + '\',\'' + act + '\')">确认' + (isBuy ? '买入' : '卖出') + '</button>' +
@@ -3940,6 +4128,7 @@ function tradeGoAmt(code, act){
 function tradeGo(code, act, pct, absAmt){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
   if(x.delist || x.halt){ say(x.name + ' 现在不能交易'); closeMask(); return; }
+  if(secLocked(x)){ say(x.sec === 'hk' ? '港通没开：净资产到 100 万才能买港股红利' : '美通没开：净资产到 500 万才能买美股科技'); closeMask(); return; }
   const isFund = x.kind === 'fund';
   if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
   if(!isFund && isClosed()){ say('今日已收盘，明天开盘再来'); closeMask(); return; }
@@ -4144,8 +4333,11 @@ function renderInvest(){
       const items = ALL_SEC.filter(x => x.kind === kind && x.sec === sec.k);
       if(!items.length) return '';
       const mm = secMom(sec, 5), mo = secMood(mm);
+      const secLock = (sec.k === 'hk' && !unlockHK()) || (sec.k === 'us' && !unlockUS());
       return '<div class="item" style="border-bottom:1px solid var(--line);padding:7px 0"><b style="color:var(--gold2)">' + sec.n + '</b> ' +
         '<span class="tag" style="color:' + mo.c + ';border-color:' + mo.c + ';font-size:11px">' + mo.n + '</span> ' +
+        (secLock ? '<span class="tag" style="color:#c8a24a;border-color:#c8a24a;font-size:11px">未解锁 · 净资产 ' +
+          (sec.k === 'hk' ? '100 万开港通' : '500 万开美通') + '</span>' : '') + ' ' +
         '<span class="sub">' + sec.st + ' · 近5日 <span style="color:' + (mm>=0?'#e05a4a':'#4a9a68') + '">' +
           (mm>=0?'+':'') + (mm*100).toFixed(1) + '%</span></span></div>' +
         items.map(function(x){
@@ -4159,7 +4351,7 @@ function renderInvest(){
           const d30 = (fk && hist.length > 1) ? (x.price / hist[0] - 1) * 100 : 0;
           const held = h && h.shares ? Math.round(h.shares*x.price) : 0;
           const closedNow = x.kind === 'stock' && sp.k === 'closed';
-          const frozen = closedNow || x.halt || x.delist;      /* 收盘 / 停牌 / 退市：按钮一律置灰 */
+          const frozen = closedNow || x.halt || x.delist || secLocked(x);   /* 收盘/停牌/退市/海外未通：按钮一律置灰 */
           const hpl = (h && h.shares) ? (x.price/h.cost - 1) * 100 : 0;
           const nm = (x.st ? '*ST ' : '') + x.name;
           const flag = x.delist
@@ -4178,6 +4370,7 @@ function renderInvest(){
               (fk ? ' · 近30日 <span style="color:' + (d30>=0?'#e05a4a':'#4a9a68') + '">' +
                 (d30>=0?'+':'') + d30.toFixed(1) + '%</span>' : '') +
               (x.kind === 'stock' && !x.delist ? ' · <span data-hl="' + x.code + '">' + hlTxt(x) + '</span>' : '') +
+              (x.div > 0 ? ' · 股息 ' + (x.div*100).toFixed(1) + '%' : '') +
             '</span></span>' +
             '<span style="text-align:right"><b style="color:' + (x.delist ? '#8a8272' : cc) + '" data-chg="' + x.code + '">' +
               (x.delist ? '退市' : ((chg>=0?'+':'') + chg.toFixed(2) + '%')) + '</b><br>' +
@@ -4402,11 +4595,15 @@ function rollStockTrend(x){
   else if(role === 'cold') bias -= 0.0012;     /* 三个偏多、两个偏空，整体接近零漂移 */
   if(ph.type === 'bull') bias += 0.0004;
   else if(ph.type === 'bear') bias -= 0.0006;
-  /* 财务差的票天生偏空——越亏越没人要，阴跌就是这么来的；60 分是中性线 */
+  /* 财务差的票天生偏空——越亏越没人要，阴跌就是这么来的。
+     V4.40 校准：这项按盘口施加，两年八千多个盘口会复利。旧版「好公司对称偏多」
+     实测两年能滚出 8~25 倍（印钞机），改成单边制——只有绩差股往下拖，
+     好公司不再因为财务分高就年年起飞；市场整体与海外斜率大致对冲，长期接近零漂移 */
   const fin = Math.min(100, Math.max(0, x.fin == null ? 60 : x.fin));
-  /* 以「全场平均财务分」为零点：好公司偏多、烂公司偏空，整个市场不会因为财务项而单边漂 */
-  const finRef = (S.finAvg > 0) ? S.finAvg : 64;
-  bias -= (finRef - fin) / 100 * 0.0032;
+  if(fin < 50) bias -= (50 - fin) / 100 * 0.0022;
+  /* 海外板块的结构性斜率（V4.40）：美股长牛、港股慢牛吃息，这是它们的行情性格 */
+  if(x.sec === 'hk') bias += 0.00012;
+  else if(x.sec === 'us') bias += 0.00025;
   /* 跌太狠有抄底资金、涨太贵有兑现盘，但都只是很弱的一股力，压不住趋势 */
   const b = x.base0 > 0 ? x.base0 : x.price;
   const dev = b > 0 ? x.price / b - 1 : 0;
@@ -5137,6 +5334,9 @@ function settleDay(){
       setTimeout(showBlack, 100);
     }
   }
+  /* 生日（含年度分红）/ 生活事件：错峰弹窗，别跟收盘公告抢屏 */
+  if(S.day % 365 === 0) setTimeout(birthday, 320);
+  else setTimeout(lifeTick, 320);
   renderAll();
 }
 
@@ -8642,7 +8842,12 @@ var MAN = [
     '买卖按实时价成交，另有佣金、印花税和冲击滑点；今天买的要等明天才能卖（T+1）。' +
     '主板涨跌停 ±10%，戴 *ST 帽的只有 ±5%；收盘价连续三天低于 1 元会被停牌、终止上市，清算只按最后价格的 12% 兑付。' +
     '基金：净值日终更新，每日一次申赎。房产：吃租金，会空置。' +
-    '「今日看板」看大盘、涨跌家数和涨跌幅榜。钱压在里面，净资产照算，但也会蒸发。'],
+    '「今日看板」看大盘、涨跌家数和涨跌幅榜。钱压在里面，净资产照算，但也会蒸发。' +
+    '海外通：净资产 100 万开港通买港股红利——波动小，每年分红日按持股发息；净资产 500 万开美通买美股科技——波动大，长期向上。' +
+    '分红日就是每 365 天的生日当天，拿满一年才领得到息；「吃息一族」称号港美股手续费 8 折。'],
+  ['岁月 · 纪念册', '主角 22 岁接手快递站，每 365 天过一次生日：年岁涨一岁，年轻时收家里的红包，立业之后轮到你给家里包。' +
+    '小院「偏房 · 纪念」开纪念册：八档一次性纪念，各有截止日，错过就永远错过，只有重开新档才有第二次机会。' +
+    '陪店走过整年还有称号：守店一年、三年老仓、五年守望。生活里也有零碎事：妈妈来电、老同学婚礼、相亲、体检——过什么年纪，遇什么事。'],
   ['收山', '净资产滚到一亿，行里会给你办一桌收山酒。' +
     '结一张总账，之后想接着干就接着干，想留个档新开一局也随你。']
 ];
