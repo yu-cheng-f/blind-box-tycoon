@@ -1632,6 +1632,11 @@ function newGame(opts){
   S.fortune = rollFortune();                    /* V4.1：每个新档重新求签 */
   const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
   if(_fd) S.money = Math.round(START_MONEY * _fd.cash);
+  /* 新开一局：市场上不该留着上一局的退市、戴帽记录 */
+  if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
+    if(x.delist || x.st || x.halt){ relistStock(x, true); }
+    x.fin = int(52, 92); x.risk = 0; x.fraud = 0; x.trLeft = 0; x.vs = 1; x.dayGap = 0;
+  });
   rollMarket(true);
   rollOffers();
   say('继承了社区快递站，手里只剩 ' + money(S.money) + '。');
@@ -1681,6 +1686,8 @@ function resumeGame(){
     });
   }
   if(!S.pity) S.pity = { miss:0 };
+  /* V4.39 旧档补齐：股票财务健康度 / 流通盘 / 涨跌停 / T+1 锁定股数 */
+  secInit();
   /* V4.17 旧档补齐：馆藏升级次数（老档一律视为还没用过） */
   (S.museum || []).forEach(function(m){ if(typeof m.swap !== 'number') m.swap = 0; });
   S.commission = S.commission || null; S.freeRepo = !!S.freeRepo;
@@ -3467,12 +3474,20 @@ const FUND_KINDS = [
   { suf:'成长精选', ftype:'gro', beta:1.30, volMul:1.05, alpha:[-0.00085, 0.00065],
     d:'高仓位进攻，经理水平决定超额' }
 ];
+/* 每只票的底子不一样：约两成是财务本就吃紧的绩差股，退市只会从这一档里出。
+   fin = 财务健康度（隐藏，60 以上是正常公司，40 以下会一路恶化）；
+   mv = 流通盘（决定大额买卖的冲击成本，小盘股一千万就能砸出坑）。 */
 function buildStocks(){
   const all = [];
   SECTORS.forEach(function(sec, si){
     SEC_WORDS[sec.k].forEach(function(w, i){
+      const junk = Math.random() < 0.22;
       all.push({ code:sec.k + i, name:w + STOCK_SUF[i], sec:sec.k, kind:'stock',
-                 price:rnd(8,80), vol:sec.vol*rnd(0.85,1.2), hist:[] });
+                 price: junk ? rnd(3.2, 9) : rnd(8,80), vol:sec.vol*rnd(0.85,1.2), hist:[],
+                 fin: junk ? int(26, 42) : int(52, 92),
+                 fin0: junk ? int(28, 42) : int(58, 90),
+                 mv: junk ? rnd(1.1e8, 4.5e8) : rnd(3e8, 2.6e9),
+                 lim:0.10, st:false, halt:false, delist:false, risk:0, tr:0, trLeft:0, vs:1 });
     });
     FUND_KINDS.forEach(function(fd, i){
       all.push({ code:sec.k + 'F' + i, name:sec.n + fd.suf, sec:sec.k, kind:'fund',
@@ -3484,6 +3499,36 @@ function buildStocks(){
   return all;
 }
 const ALL_SEC = buildStocks();
+/* 旧档补齐：早期版本的股票没有财务/流通盘/涨跌停这些字段，读档后统一补一次，
+   不给默认值会让老玩家的票在第一天就变成「跌停不掉价」的怪东西。 */
+function secInit(){
+  ALL_SEC.forEach(function(x){
+    if(x.kind !== 'stock') return;
+    if(typeof x.fin !== 'number') x.fin = Math.random() < 0.22 ? int(26, 42) : int(52, 92);
+    if(typeof x.fin0 !== 'number') x.fin0 = Math.max(20, Math.min(92, Math.round(x.fin)));
+    if(typeof x.mv !== 'number') x.mv = rnd(3e8, 2.4e9);
+    if(typeof x.lim !== 'number') x.lim = x.st ? 0.05 : 0.10;
+    if(typeof x.vs !== 'number') x.vs = 1;
+    if(typeof x.tr !== 'number') x.tr = 0;
+    if(typeof x.trLeft !== 'number') x.trLeft = 0;
+    if(typeof x.risk !== 'number') x.risk = 0;
+    x.st = !!x.st; x.halt = !!x.halt; x.delist = !!x.delist;
+    if(typeof x.dayGap !== 'number') x.dayGap = 0;
+    if(typeof x.fraud !== 'number') x.fraud = 0;
+    if(!(x.price > 0)) x.price = rnd(8, 40);
+  });
+  Object.keys(S.hold || {}).forEach(function(c){
+    const h = S.hold[c];
+    if(h && typeof h.t1 !== 'number') h.t1 = 0;
+  });
+  refreshFinAvg();
+}
+/* 全场财务分均值：趋势项的零点，保证「财务好坏」这一项不制造系统性单边行情 */
+function refreshFinAvg(){
+  let fs = 0, fn = 0;
+  ALL_SEC.forEach(function(x){ if(x.kind === 'stock' && !x.delist){ fs += (x.fin || 60); fn++; } });
+  S.finAvg = fn ? fs / fn : 64;
+}
 /* 利好/利空新闻（全部原创虚构，） */
 const NEWS_UP = [
   '政策补贴落地：{s}板块获专项扶持','头部企业年报超预期，{s}板块集体走高',
@@ -3677,10 +3722,18 @@ function rollMarketDay(){
     if(S.news && S.news.sec === x.sec) chg += S.news.mag * (x.kind==='fund' ? 0.6 : 1);
     if(x.base0 == null) x.base0 = x.price;
     x.base0 = x.base0 * (1 + d * 0.15);   /* 基准只跟一小截，避免与当日涨幅重复计入把趋势放大 */
-    x.price = Math.max(0.3, x.price * (1 + chg) + (x.base0 - x.price) * 0.010);
-    x.hist = x.hist || [];
-    x.hist.push(x.price);
-    if(x.hist.length > 40) x.hist.shift();
+    if(x.kind === 'fund'){
+      /* 基金净值日更：一天就这一个价，收盘算完直接生效 */
+      x.price = Math.max(0.3, x.price * (1 + chg) + (x.base0 - x.price) * 0.010);
+      x.hist = x.hist || [];
+      x.hist.push(x.price);
+      if(x.hist.length > 40) x.hist.shift();
+    } else {
+      /* 股票：新闻类冲击折成「开盘缺口」，开盘一次性到账；
+         剩下的涨跌交给盘中 12 个盘口一跳一跳走，日内也要有趋势。 */
+      const shock = (S.news && S.news.sec === x.sec) ? S.news.mag : 0;
+      x.dayGap = Math.max(-0.09, Math.min(0.09, shock * rnd(0.6, 1.05)));
+    }
   });
   /* 房产市价 */
   S.estMkt = S.estMkt || {};
@@ -3771,22 +3824,68 @@ function holdSharesOf(code){ const h = (S.hold||{})[code]; return h && h.shares 
 function holdValueOf(code){ const x = ALL_SEC.find(s => s.code === code); return x ? holdSharesOf(code) * x.price : 0; }
 function fmtSh(v){ return v >= 100 ? String(Math.round(v)) : v.toFixed(2); }
 
-/* 交易弹窗：金额自己填，下方实时算「能买多少股 / 成交后现金剩多少」 */
+/* ---- 交易成本（V4.39）----
+   佣金万 2.5（最低 5 元）+ 过户费 + 卖出印花税千 0.5 + 冲击滑点，来回一趟约 0.15%~0.3%。
+   光有成本还不够——真正的闸门是 T+1：今天买的今天卖不掉，「十秒低买高卖」这条路走不通。 */
+const FEE_COMM = 0.00025, FEE_MIN = 5, FEE_STAMP = 0.0005, FEE_TRANS = 0.00001;
+const FUND_FEE_BUY = 0.0015, FUND_FEE_SELL = 0.005;
+function holdSellable(code){
+  const h = (S.hold || {})[code];
+  if(!h || !h.shares) return 0;
+  return Math.max(0, h.shares - (h.t1 || 0));
+}
+/* 冲击成本：盘子越小、单子越大，成交价越差；基金按净值成交，没有滑点 */
+function slipOf(x, amt){
+  if(x.kind === 'fund') return 0;
+  const mv = x.mv > 0 ? x.mv : 6e8;
+  return Math.min(0.006, 0.0004 + amt / mv * 0.45);
+}
+function tradeQuote(x, act, amt){
+  const buy = act === 'buy', isFund = x.kind === 'fund';
+  const slip = slipOf(x, amt);
+  const px = isFund ? x.price : (buy ? x.price * (1 + slip) : x.price * (1 - slip));
+  if(buy){
+    const fee = isFund ? Math.max(1, amt * FUND_FEE_BUY)
+                       : Math.max(FEE_MIN, amt * FEE_COMM) + amt * FEE_TRANS;
+    return { px:px, slip:slip, fee:fee, sh:Math.max(0, (amt - fee) / px), pay:amt, get:0 };
+  }
+  const avail = isFund ? holdSharesOf(x.code) : holdSellable(x.code);
+  let sh = amt / px;
+  if(sh > avail) sh = avail;
+  const gross = sh * px;
+  const fee = isFund ? Math.max(1, gross * FUND_FEE_SELL)
+                     : Math.max(FEE_MIN, gross * FEE_COMM) + gross * FEE_STAMP + gross * FEE_TRANS;
+  return { px:px, slip:slip, fee:fee, sh:sh, pay:0, get:Math.max(0, gross - fee) };
+}
+function tradeMaxAmt(x, act){
+  if(act === 'buy') return Math.floor(S.money);
+  if(x.kind === 'fund') return Math.floor(holdValueOf(x.code));
+  return Math.floor(holdSellable(x.code) * x.price);
+}
+/* 交易弹窗：金额自己填，下方实时算「能买多少股 / 手续费 / 成交后现金」 */
 function tradeSec(code, act, pct){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
+  if(x.delist){ say(x.name + ' 已经退市摘牌，不能再交易'); return; }
+  if(x.halt){ say(x.name + ' 停牌中，等复牌才能买卖'); return; }
   const isFund = x.kind === 'fund';
   if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
-  if(x.kind === 'stock' && isClosed()){ say('今日已收盘，明天开盘再来'); return; }
+  if(!isFund && isClosed()){ say('今日已收盘，明天开盘再来'); return; }
   const isBuy = act === 'buy';
-  const maxAmt = Math.floor(isBuy ? S.money : holdValueOf(code));
-  if(maxAmt < 100){ say(isBuy ? '资金不足，至少 ¥100' : '没有可卖出的持仓'); return; }
+  const maxAmt = tradeMaxAmt(x, act);
+  if(maxAmt < 100){
+    if(isBuy) say('钱不够，至少 ¥100');
+    else if(!isFund && holdSharesOf(code) > 0) say('这些股今天是买的，T+1 要等明天才能卖');
+    else say(isFund ? '没有可赎回的份额' : '没有可卖出的持仓');
+    return;
+  }
   let amt = Math.round(maxAmt * (pct || 0.25));
   if(amt < 100) amt = Math.min(maxAmt, 100);
   const warn = isBuy && amt > S.money * 0.3;
+  const sec = SECTORS.find(s => s.k === x.sec) || { n:'' };
   flash((isBuy ? '买入' : '卖出') + ' · ' + x.name,
-    '<div class="price">' + x.price.toFixed(2) + '<small>现价 · ' + SECTORS.find(s => s.k === x.sec).n + '</small></div>' +
+    '<div class="price">' + x.price.toFixed(2) + '<small>现价 · ' + sec.n + '</small></div>' +
     '<div class="tr-wrap">' +
-      '<div class="tr-kv"><span>' + (isBuy ? '可用现金' : '持仓市值') + '</span><b>' + money(maxAmt) + '</b></div>' +
+      '<div class="tr-kv"><span>' + (isBuy ? '可用现金' : (isFund ? '持仓市值' : '可卖市值')) + '</span><b>' + money(maxAmt) + '</b></div>' +
       '<div class="tr-inline"><span>¥</span><input id="tr-amt" type="number" inputmode="decimal" step="100" value="' + amt +
         '" oninput="tradePreview(\'' + code + '\',\'' + act + '\')"></div>' +
       '<div class="tr-quick">' +
@@ -3798,14 +3897,17 @@ function tradeSec(code, act, pct){
     '</div>' +
     (warn ? '<p class="center"><span class="risk">投入超过现金 30%</span></p>' : '') +
     '<p class="sub center">' + (isBuy
-      ? (isFund ? '按今日净值成交，净值每日日终更新一次。' : '按实时价成交，股价每 10 秒跳动一次。')
-      : (isFund ? '按今日净值赎回，当日只能申赎 1 次。' : '按实时价卖出，成交后现金立即到账。')) + '</p>' +
+      ? (isFund ? '按今日净值成交，收 0.15% 申购费，净值每日日终更新一次。'
+                : '按实时价成交，另收佣金与过户费；今天买的，明天才能卖（T+1）。')
+      : (isFund ? '按今日净值赎回，收 0.5% 赎回费，当日只能申赎 1 次。'
+                : '按实时价卖出，另收佣金与印花税，成交后现金立即到账。')) + '</p>' +
     '<button class="btn" onclick="tradeGoAmt(\'' + code + '\',\'' + act + '\')">确认' + (isBuy ? '买入' : '卖出') + '</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
   tradePreview(code, act);
 }
 function tradeSetAmt(code, act, k){
-  const max = Math.floor(act === 'buy' ? S.money : holdValueOf(code));
+  const x = ALL_SEC.find(s => s.code === code); if(!x) return;
+  const max = tradeMaxAmt(x, act);
   const inp = document.getElementById('tr-amt');
   if(inp){ inp.value = Math.max(1, Math.round(max * k)); tradePreview(code, act); }
 }
@@ -3814,16 +3916,19 @@ function tradePreview(code, act){
   const inp = document.getElementById('tr-amt'), el = document.getElementById('tr-prev');
   if(!inp || !el) return;
   const isBuy = act === 'buy';
-  const max = Math.floor(isBuy ? S.money : holdValueOf(code));
+  const max = tradeMaxAmt(x, act);
   let amt = Math.round(Number(inp.value) || 0);
   if(!(amt > 0)) amt = 0;
   if(amt > max) amt = max;
-  const sh = amt / x.price;
-  const after = isBuy ? S.money - amt : S.money + amt;
+  const q = tradeQuote(x, act, amt);
+  const after = isBuy ? S.money - q.pay : S.money + q.get;
+  const slipTxt = q.slip > 0 ? '　滑点 ' + (q.slip * 100).toFixed(2) + '%' : '';
   el.innerHTML = isBuy
-    ? '可买 <b>' + fmtSh(sh) + '</b> 股　成交后现金 <b>' + money(Math.max(0, after)) + '</b>' +
+    ? '成交价 <b>' + q.px.toFixed(2) + '</b>' + slipTxt + '　可买 <b>' + fmtSh(q.sh) + '</b> 股<br>' +
+      '手续费 <b>' + money(q.fee) + '</b>　成交后现金 <b>' + money(Math.max(0, after)) + '</b>' +
       (amt >= max ? '　<span style="color:#c8a24a">已到上限</span>' : '')
-    : '卖出 <b>' + fmtSh(sh) + '</b> 股　到账 <b>' + money(amt) + '</b>　成交后现金 <b>' + money(after) + '</b>';
+    : '成交价 <b>' + q.px.toFixed(2) + '</b>' + slipTxt + '　卖出 <b>' + fmtSh(q.sh) + '</b> 股<br>' +
+      '手续费 <b>' + money(q.fee) + '</b>　到账 <b>' + money(q.get) + '</b>　成交后现金 <b>' + money(after) + '</b>';
 }
 function tradeGoAmt(code, act){
   const inp = document.getElementById('tr-amt');
@@ -3834,36 +3939,43 @@ function tradeGoAmt(code, act){
 /* absAmt：弹窗里填的绝对金额；不传则按 pct 比例算（旧调用点仍可用） */
 function tradeGo(code, act, pct, absAmt){
   const x = ALL_SEC.find(s => s.code === code); if(!x) return;
+  if(x.delist || x.halt){ say(x.name + ' 现在不能交易'); closeMask(); return; }
   const isFund = x.kind === 'fund';
   if(isFund && fundOpLeft() <= 0){ say('基金每日只能申赎 1 次，净值日终更新，明天再来'); return; }
+  if(!isFund && isClosed()){ say('今日已收盘，明天开盘再来'); closeMask(); return; }
   S.hold = S.hold || {};
   if(act === 'buy'){
     const cash = S.money;
     const amt = Math.min(Math.round(absAmt > 0 ? absAmt : cash * pct), Math.floor(cash));
-    if(amt < 100 || cash < amt){ say('资金不足，至少 ¥100'); closeMask(); return; }
-    const h = S.hold[code] = S.hold[code] || { shares:0, cost:0 };
-    const sh = amt / x.price, oldSh = h.shares;
-    h.cost = (h.cost * oldSh + amt) / (oldSh + sh);
+    if(amt < 100 || cash < amt){ say('钱不够，至少 ¥100'); closeMask(); return; }
+    const q = tradeQuote(x, act, amt);
+    if(!(q.sh > 0)){ say('金额太小，扣完手续费买不到一股'); closeMask(); return; }
+    const h = S.hold[code] = S.hold[code] || { shares:0, cost:0, t1:0 };
+    const oldSh = h.shares;
+    /* 成本含手续费：这钱是真花出去的，浮盈浮亏要按含费成本算 */
+    h.cost = (h.cost * oldSh + amt) / (oldSh + q.sh);
     /* db = 当日收益基准：新买的份额从买入价起算，买入动作本身不制造「今日涨跌」 */
-    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + x.price * sh) / (oldSh + sh) : x.price;
-    h.shares += sh;
+    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + x.price * q.sh) / (oldSh + q.sh) : x.price;
+    h.shares += q.sh;
+    h.t1 = (h.t1 || 0) + q.sh;                 /* 今天买的，锁到明天 */
     S.money -= amt;
-    say('买入 ' + x.name + ' ' + money(amt) + '，现金 ' + money(cash) + ' → ' + money(S.money));
+    say('买入 ' + x.name + ' ' + fmtSh(q.sh) + ' 股，' + money(amt) + '（含手续费 ' + money(q.fee) +
+      '），现金 ' + money(cash) + ' → ' + money(S.money));
   } else {
     const h = S.hold[code];
     if(!h || !h.shares){ closeMask(); return; }
-    const hv = h.shares * x.price;
-    const amt = Math.min(Math.round(absAmt > 0 ? absAmt : hv * pct), Math.floor(hv));
-    if(amt < 1){ closeMask(); return; }
-    const sellSh = Math.min(h.shares, amt / x.price);
-    const get = Math.round(sellSh * x.price);
-    const pf = get - h.cost * sellSh;
+    const avail = isFund ? h.shares : holdSellable(code);
+    if(!(avail > 0)){ say('这些股今天是买的，T+1 要等明天才能卖'); closeMask(); return; }
+    const want = Math.round(absAmt > 0 ? absAmt : h.shares * x.price * pct);
+    const q = tradeQuote(x, act, Math.min(want, Math.floor(avail * x.price)));
+    if(!(q.sh > 0)){ closeMask(); return; }
+    const pf = q.get - h.cost * q.sh;
     const cash = S.money;
-    h.shares -= sellSh;
+    h.shares -= q.sh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
-    S.money += get;
-    say('卖出 ' + x.name + ' ' + money(get) + '（' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) +
-      '），现金 ' + money(cash) + ' → ' + money(S.money));
+    S.money += q.get;
+    say('卖出 ' + x.name + ' ' + fmtSh(q.sh) + ' 股，到账 ' + money(q.get) + '（手续费 ' + money(q.fee) +
+      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '），现金 ' + money(cash) + ' → ' + money(S.money));
   }
   if(isFund) useFundOp();
   closeMask(); renderAll();
@@ -3907,14 +4019,14 @@ function drawKline(cv, hist, up, down){
 let INV_TAB = 'stock', INV_SEL = null;
 /* ---- 今日看板：涨跌家数、板块当日涨跌、涨跌幅榜 —— 一眼看清今天盘面 */
 function secDayChg(k){
-  const arr = ALL_SEC.filter(function(x){ return x.sec === k && x.kind === 'stock'; });
+  const arr = ALL_SEC.filter(function(x){ return x.sec === k && x.kind === 'stock' && !x.delist; });
   if(!arr.length) return 0;
   let sum = 0;
   arr.forEach(function(x){ const p0 = secPrevOf(x); sum += p0 > 0 ? (x.price/p0 - 1) : 0; });
   return sum / arr.length * 100;
 }
 function boardData(){
-  const stocks = ALL_SEC.filter(function(x){ return x.kind === 'stock'; });
+  const stocks = ALL_SEC.filter(function(x){ return x.kind === 'stock' && !x.delist; });
   let up = 0, dn = 0, flat = 0, sum = 0;
   const rows = stocks.map(function(x){
     const p0 = secPrevOf(x), c = p0 > 0 ? (x.price/p0 - 1) * 100 : 0;
@@ -4015,6 +4127,19 @@ function renderInvest(){
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
+    /* 退市风险单独拎出来先说：真出事之前，盘面上必须有这一行 */
+    if(kind === 'stock'){
+      const risk = ALL_SEC.filter(x => x.kind === 'stock' && x.st && !x.delist);
+      if(risk.length){
+        html += '<div style="background:rgba(200,84,63,.08);border:1px solid rgba(200,84,63,.3);border-radius:6px;padding:8px 10px;margin:6px 0 4px">' +
+          '<div style="color:#e05a4a;font-size:12px;font-weight:600;margin-bottom:4px">退市风险提示</div>' +
+          '<div class="sub" style="line-height:1.8">' + risk.map(function(x){
+            return '*ST ' + x.name + ' · ' + x.price.toFixed(2) + ' 元' +
+              (x.halt ? ' · 停牌核查中' : (x.risk ? ' · 已连续 ' + x.risk + ' 日收盘低于面值' : ''));
+          }).join('<br>') + '</div>' +
+          '<div class="sub" style="margin-top:5px;color:#c8a24a">戴帽之后涨跌幅只有 5%；收盘价连续 3 日低于 1 元会被停牌、终止上市，清算只按最后价格的 12% 兑付。</div></div>';
+      }
+    }
     html += SECTORS.map(function(sec){
       const items = ALL_SEC.filter(x => x.kind === kind && x.sec === sec.k);
       if(!items.length) return '';
@@ -4027,28 +4152,38 @@ function renderInvest(){
           const hist = x.hist || [];
           /* 今日涨跌统一用「昨收价」比，日内跳动也是同一条基准，方向不会和结算打架 */
           const p0 = secPrevOf(x);
-          const chg = p0 > 0 ? (x.price/p0 - 1) * 100 : 0;
+          const chg = (p0 > 0 && !x.delist) ? (x.price/p0 - 1) * 100 : 0;
           const h = (S.hold || {})[x.code];
           const cc = chg >= 0 ? '#e05a4a' : '#4a9a68';
           const fk = x.kind === 'fund' ? (FUND_KINDS.find(function(k){ return k.ftype === x.ftype; }) || null) : null;
           const d30 = (fk && hist.length > 1) ? (x.price / hist[0] - 1) * 100 : 0;
           const held = h && h.shares ? Math.round(h.shares*x.price) : 0;
           const closedNow = x.kind === 'stock' && sp.k === 'closed';
+          const frozen = closedNow || x.halt || x.delist;      /* 收盘 / 停牌 / 退市：按钮一律置灰 */
           const hpl = (h && h.shares) ? (x.price/h.cost - 1) * 100 : 0;
-          return '<div class="item"><span><b>' + x.name + '</b>' +
+          const nm = (x.st ? '*ST ' : '') + x.name;
+          const flag = x.delist
+            ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#8a8272;border-color:#6a6255">已退市</span>'
+            : (x.halt
+              ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#c8a24a">停牌</span>'
+              : (x.st ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#e05a4a;border-color:#e05a4a">退市风险</span>' : ''));
+          const lockTxt = (h && h.t1 > 0 && x.kind === 'stock')
+            ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#7a6a45">锁 ' + fmtSh(h.t1) + ' 股</span>' : '';
+          return '<div class="item"><span><b' + (x.delist ? ' style="color:#8a8272;text-decoration:line-through"' : '') + '>' + nm + '</b>' + flag +
             (fk ? ' <span class="tag" style="font-size:10.5px;padding:0 4px">' + fk.suf.slice(0,2) + '</span>' : '') +
-            (held ? ' <span class="tag y" data-hold="' + x.code + '">持仓 ' + money(held) + '</span>' : '') +
-            '<br><span class="sub"><span data-px="' + x.code + '">' + x.price.toFixed(2) + '</span> · ' + sec.n +
-              (held ? ' · 成本 ' + h.cost.toFixed(2) + ' <span style="color:' + (hpl>=0?'#e05a4a':'#4a9a68') + '" data-hpl="' + x.code + '">(' +
+            (held ? ' <span class="tag y" data-hold="' + x.code + '">持仓 ' + money(held) + '</span>' : '') + lockTxt +
+            '<br><span class="sub"><span data-px="' + x.code + '">' + (x.delist ? '—' : (x.halt ? '停牌' : x.price.toFixed(2))) + '</span> · ' + sec.n +
+              (held && !x.delist ? ' · 成本 ' + h.cost.toFixed(2) + ' <span style="color:' + (hpl>=0?'#e05a4a':'#4a9a68') + '" data-hpl="' + x.code + '">(' +
                 (hpl>=0?'+':'') + hpl.toFixed(1) + '%)</span>' : '') +
               (fk ? ' · 近30日 <span style="color:' + (d30>=0?'#e05a4a':'#4a9a68') + '">' +
                 (d30>=0?'+':'') + d30.toFixed(1) + '%</span>' : '') +
-              (x.kind === 'stock' ? ' · <span data-hl="' + x.code + '">' + hlTxt(x) + '</span>' : '') +
+              (x.kind === 'stock' && !x.delist ? ' · <span data-hl="' + x.code + '">' + hlTxt(x) + '</span>' : '') +
             '</span></span>' +
-            '<span style="text-align:right"><b style="color:' + cc + '" data-chg="' + x.code + '">' + (chg>=0?'+':'') + chg.toFixed(2) + '%</b><br>' +
+            '<span style="text-align:right"><b style="color:' + (x.delist ? '#8a8272' : cc) + '" data-chg="' + x.code + '">' +
+              (x.delist ? '退市' : ((chg>=0?'+':'') + chg.toFixed(2) + '%')) + '</b><br>' +
             '<span class="row" style="gap:4px;justify-content:flex-end;margin-top:3px">' +
-            '<button class="skbtn" ' + (closedNow ? 'disabled' : '') + ' onclick="INV_PICK=\'' + x.code + '\'; tradeSec(\'' + x.code + '\',\'buy\',0.25)">买入</button>' +
-            (held ? ' <button class="skbtn" ' + (closedNow ? 'disabled' : '') + ' onclick="tradeSec(\'' + x.code + '\',\'sell\',0.5)">卖出</button>' : '') +
+            '<button class="skbtn" ' + (frozen ? 'disabled' : '') + ' onclick="INV_PICK=\'' + x.code + '\'; tradeSec(\'' + x.code + '\',\'buy\',0.25)">买入</button>' +
+            (held ? ' <button class="skbtn" ' + (frozen ? 'disabled' : '') + ' onclick="tradeSec(\'' + x.code + '\',\'sell\',0.5)">卖出</button>' : '') +
             '</span></span></div>';
         }).join('');
     }).join('');
@@ -4095,7 +4230,7 @@ function invHoldValue(){
   const hold = S.hold || {};
   Object.keys(hold).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code);
-    if(x && hold[code].shares) v += hold[code].shares * x.price;
+    if(x && !x.delist && hold[code].shares) v += hold[code].shares * x.price;
   });
   estateHold().forEach(function(h){
     const e = ESTATE_TYPES.find(x => x.k === h.k);
@@ -4116,7 +4251,7 @@ function holdDayChg(){
   const hold = S.hold || {};
   Object.keys(hold).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code), h = hold[code];
-    if(!x || !h || !h.shares) return;
+    if(!x || x.delist || !h || !h.shares) return;
     const p0 = (typeof h.db === 'number' && h.db > 0) ? h.db : secPrevOf(x);
     pv += h.shares * p0; cv += h.shares * x.price;
   });
@@ -4242,23 +4377,189 @@ function paintSessBar(){
     ? '今日已收盘 · 回园区打烊，进下一个交易日'
     : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘';
 }
+/* ===================== 盘中定价引擎 =====================
+   现实里的股价不是围着开盘价来回摆，四件事必须模拟进去：
+   ① 趋势会连续：一段行情能连着走好几天，跌起来「你以为到底了它还在跌」；
+   ② 波动会聚集：大波动后面跟着大波动（GARCH 的粗糙版，vs 就是波动率状态）；
+   ③ 尾部比正态肥：约 7% 的盘口出现 2.4 倍冲击，闪崩和直线拉升都从这儿来；
+   ④ 有涨跌停：主板 ±10%，*ST ±5%，封板后价格钉死。 */
+function rollStockTrend(x){
+  const sec = SECTORS.find(s => s.k === x.sec) || { vol:0.05 };
+  const role = (S.secRole && S.secRole[x.sec]) || 'flat';
+  const ph = S.mktPhase || { type:'side' };
+  const k = 0.55 + sec.vol * 6;                 /* 高波动板块的趋势本身也更陡 */
+  const r = Math.random();
+  let mag, span;
+  if(r < 0.46){ mag = rnd(-0.0006, 0.0006); span = int(6, 16); }      /* 窄幅震荡，走不出方向 */
+  else if(r < 0.78){ mag = rnd(0.0008, 0.0016); span = int(10, 26); } /* 明确趋势 */
+  else { mag = rnd(0.0018, 0.0034); span = int(18, 46); }             /* 单边行情，能连走三四天 */
+  if(Math.random() < 0.5) mag = -mag;
+  mag *= k;
+  /* 结构性方向：主线/升温偏多，退潮偏空，牛熊相位再叠一层 */
+  let bias = 0;
+  if(role === 'main') bias += 0.0012;
+  else if(role === 'hot') bias += 0.0006;
+  else if(role === 'cold') bias -= 0.0012;     /* 三个偏多、两个偏空，整体接近零漂移 */
+  if(ph.type === 'bull') bias += 0.0004;
+  else if(ph.type === 'bear') bias -= 0.0006;
+  /* 财务差的票天生偏空——越亏越没人要，阴跌就是这么来的；60 分是中性线 */
+  const fin = Math.min(100, Math.max(0, x.fin == null ? 60 : x.fin));
+  /* 以「全场平均财务分」为零点：好公司偏多、烂公司偏空，整个市场不会因为财务项而单边漂 */
+  const finRef = (S.finAvg > 0) ? S.finAvg : 64;
+  bias -= (finRef - fin) / 100 * 0.0032;
+  /* 跌太狠有抄底资金、涨太贵有兑现盘，但都只是很弱的一股力，压不住趋势 */
+  const b = x.base0 > 0 ? x.base0 : x.price;
+  const dev = b > 0 ? x.price / b - 1 : 0;
+  if(dev < -0.55) bias += 0.0006;      /* 跌狠了有抄底资金试探，但撑不住基本面 */
+  else if(dev > 1.8) bias -= 0.0006;   /* 涨疯了有兑现盘，但也砸不下去 */
+  x.tr = mag + bias;
+  x.trLeft = span;
+}
+/* 单只票走一个盘口：返回是否真的动了价 */
+function tickStock(x){
+  if(x.delist || x.halt) return false;          /* 退市 / 停牌：价格冻结，谁都动不了 */
+  if(!(x.trLeft > 0)) rollStockTrend(x);
+  x.trLeft--;
+  const sig0 = Math.max(0.003, Math.min(0.008, (x.vol || 0.06) * 0.048));
+  const fat = Math.random() < 0.07 ? 2.4 : 1;   /* 肥尾：偶尔来一下狠的 */
+  let c = x.tr * x.vs + rnd(-1, 1) * sig0 * x.vs * fat;
+  x.vs = Math.min(1.9, Math.max(0.66, x.vs * 0.88 + 0.12 * (0.42 + fat * 0.53)));   /* 波动率聚集，长期均值 1.0 */
+  if(x.fraud > 0) c = -0.12;                    /* 立案调查期间：无量跌停，不看技术面 */
+  const lim = (x.fraud > 0) ? 0.10 : (x.st ? 0.05 : 0.10);
+  const d0 = x.dayOpen > 0 ? x.dayOpen : x.price;
+  const hi = d0 * (1 + lim), lo = d0 * (1 - lim);
+  let np = x.price * (1 + c);
+  if(np >= hi){ np = hi; x.limHit = 'up'; }
+  else if(np <= lo){ np = lo; x.limHit = 'down'; }
+  else x.limHit = null;
+  x.price = Math.max(0.12, np);
+  if(!(x.dayHi > 0)) x.dayHi = d0;
+  if(!(x.dayLo > 0)) x.dayLo = d0;
+  if(x.price > x.dayHi) x.dayHi = x.price;
+  if(x.price < x.dayLo) x.dayLo = x.price;
+  return true;
+}
 /* 只推价格，不管时段的调度 */
 function advanceStocks(){
-  let moved = false;
   ALL_SEC.forEach(function(x){
     if(x.kind !== 'stock') return;            /* 基金净值日更，不参与盘中跳动 */
-    const anchor = x.dayOpen || x.price;
-    let c = rnd(-0.0046, 0.0046);
-    const dev = anchor > 0 ? (x.price/anchor - 1) : 0;
-    if(Math.abs(dev) > 0.010) c -= (dev > 0 ? 1 : -1) * 0.0022 * Math.min(2, Math.abs(dev)/0.010);
-    x.price = Math.max(0.3, x.price * (1 + c));
-    if(!(x.dayHi > 0)) x.dayHi = x.dayOpen || x.price;
-    if(!(x.dayLo > 0)) x.dayLo = x.dayOpen || x.price;
-    if(x.price > x.dayHi) x.dayHi = x.price;
-    if(x.price < x.dayLo) x.dayLo = x.price;
-    moved = true;
+    tickStock(x);
   });
-  return moved;
+  return true;
+}
+/* ===================== 退市：走现实里那条路 =====================
+   财务恶化 → *ST 戴帽（涨跌幅收窄到 5%）→ 收盘价连续 3 日低于 1 元，或净资产彻底为负
+   → 停牌核查一整天 → 终止上市，按最后收盘价的 12% 清算兑付，持仓强制清零。
+   另一条是暴雷路线：立案调查 → 连续无量跌停 → 停牌 → 退市。两条都给足预警，不会一夜消失。 */
+function doDelist(x, ev){
+  const last = Math.max(0.12, x.price);
+  const back = Math.max(0.01, last * 0.12);   /* 三板残值：现实中多数退市股只剩一成上下 */
+  let got = 0, cost = 0;
+  const h = (S.hold || {})[x.code];
+  if(h && h.shares > 0){
+    cost = Math.round(h.cost * h.shares);
+    got = Math.round(h.shares * back);
+    S.money += got;
+    S.dayDelist = (S.dayDelist || 0) + got;
+    S.dayDelistLoss = (S.dayDelistLoss || 0) + Math.max(0, cost - got);
+    S.dayDelistList = (S.dayDelistList || []).concat([{ n:x.name, got:got, cost:cost }]);
+    delete S.hold[x.code];
+  }
+  x.delist = true; x.delistDay = S.day; x.halt = false; x.fraud = 0; x.limHit = null;
+  x.price = back; x.dayHi = back; x.dayLo = back;
+  const secN = (SECTORS.find(s => s.k === x.sec) || {}).n || '';
+  /* 板块信任危机：同板块跟着挨一刀，但不会一起退 */
+  ALL_SEC.forEach(function(y){
+    if(y.sec === x.sec && y.code !== x.code && y.kind === 'stock' && !y.delist){
+      y.price = Math.max(0.2, y.price * (1 - rnd(0.02, 0.055)));
+      y.fin = Math.max(1, (y.fin || 60) - rnd(1, 4));
+    }
+  });
+  ev.push({ k:'delist', x:x, got:got, cost:cost, lost:Math.max(0, cost - got), sec:secN });
+  newsFeedPush({ txt:x.name + ' 终止上市、摘牌退市；' + secN + '板块受牵连走弱，同板块估值一起下修',
+    up:false, sec:x.sec, tag:'退市' });
+  return ev;
+}
+/* 壳资源不浪费：退市八天后，同板块会有一家新公司借壳上市，市场始终保持 30 只票 */
+function relistStock(x, quiet){
+  const sec = SECTORS.find(s => s.k === x.sec) || { n:'' };
+  const old = x.name;
+  S.secPrev = S.secPrev || {};
+  x.delist = false; x.st = false; x.halt = false; x.risk = 0; x.fraud = 0; x.fraudBy = 0;
+  x.lim = 0.10; x.fin = int(52, 86); x.mv = rnd(3e8, 1.6e9);
+  x.price = rnd(7, 26); x.base0 = x.price;
+  x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price; x.dayGap = 0;
+  x.hist = []; x.trLeft = 0; x.tr = 0; x.vs = 1; x.limHit = null;
+  x.name = pick(SEC_WORDS[x.sec] || ['新泰']) + pick(STOCK_SUF);
+  S.secPrev[x.code] = x.price;
+  if(!quiet) say('新股上市：' + x.name + ' 借壳登陆' + sec.n + '板块（原 ' + old + ' 的壳资源被重整）。');
+}
+/* 每日收盘跑一次：戴帽、停牌、退市、借壳，全在这一处 */
+function delistCheck(){
+  const ev = [];
+  ALL_SEC.forEach(function(x){
+    if(x.kind !== 'stock') return;
+    if(x.delist){ if(S.day - (x.delistDay || 0) >= 8) relistStock(x); return; }
+
+    /* ① 停牌一整天，第二天出核查结果 */
+    if(x.halt){
+      x.halt = false;
+      if(x.price < 1.05 || (x.fin || 60) < 30 || x.fraudBy) doDelist(x, ev);
+      else { ev.push({ k:'resume', x:x }); say(x.name + ' 复牌，核查未发现问题。'); }
+      return;
+    }
+
+    /* ② 财务围着自家的底子波动，不会凭空一路烂下去；
+         真正恶化靠下面的「业绩变脸」事件把中枢打下来 */
+    /* 财务一旦塌到 30 以下，中枢跟着往下走——烂公司不会靠几天噪声自己回血 */
+    if(x.fin < 30 && typeof x.fin0 === 'number') x.fin0 = Math.max(8, Math.min(x.fin0, x.fin + 6));
+    const tgt = (typeof x.fin0 === 'number') ? x.fin0 : 65;
+    x.fin = Math.max(1, Math.min(96, x.fin + rnd(-1.6, 1.6) + (tgt - x.fin) * 0.06));
+    /* 业绩变脸：每隔二十来天有一家把财务中枢砍一截，这是慢性的退市前奏 */
+    if(Math.random() < 0.0006 && x.fin > 42){
+      x.fin0 = Math.max(16, tgt - rnd(12, 24));
+      ev.push({ k:'warn', x:x });
+      newsFeedPush({ txt:x.name + ' 业绩预告大幅下修，计提大额减值，全年由盈转亏', up:false, sec:x.sec, tag:'变脸' });
+    }
+
+    /* ③ 戴帽：财务塌到 32 以下、股价又趴在 3.5 元下面，上市满 8 天后才触发 */
+    if(!x.st && S.day > 8 && x.fin < 32 && x.price < 3.5){
+      x.st = true; x.lim = 0.05; x.stDay = S.day;
+      ev.push({ k:'st', x:x });
+      newsFeedPush({ txt:'*ST ' + x.name + '：连续两年亏损、净资产为负，被实施退市风险警示（涨跌幅限 5%）',
+        up:false, sec:x.sec, tag:'警示' });
+      return;
+    }
+
+    /* ④ 暴雷：绩差股的小概率事件，立案即连续跌停，跌完直接停牌 */
+    if(!x.st && x.fin < 48 && Math.random() < 0.0010){
+      x.st = true; x.lim = 0.05; x.fraud = int(2, 4); x.fraudBy = S.day + x.fraud + 1;
+      ev.push({ k:'fraud', x:x });
+      newsFeedPush({ txt:x.name + ' 被立案调查：年报涉嫌虚假记载，明日起连续跌停',
+        up:false, sec:x.sec, tag:'暴雷' });
+      return;
+    }
+
+    if(!x.st) return;
+
+    /* ⑤ 暴雷跌停走完 → 停牌候审 */
+    if(x.fraud > 0){
+      x.fraud--;
+      if(x.fraud === 0){ x.halt = true; x.haltDay = S.day; ev.push({ k:'halt', x:x }); }
+      return;
+    }
+
+    /* ⑥ 面值退市：收盘价连续 3 个交易日低于 1 元；或净资产为负且股价趴地 */
+    if(x.price < 1.0) x.risk = (x.risk || 0) + 1;
+    else if(x.price >= 1.6) x.risk = Math.max(0, (x.risk || 0) - 1);
+    if(x.risk >= 3 || (x.fin < 12 && x.price < 1.8)){
+      x.halt = true; x.haltDay = S.day; x.fraudBy = 1;
+      ev.push({ k:'halt', x:x });
+      newsFeedPush({ txt:'*ST ' + x.name + '：已触及终止上市条件，明日起停牌，等待交易所决定',
+        up:false, sec:x.sec, tag:'停牌' });
+    }
+  });
+  return ev;
 }
 /* 走完当天剩余盘口：打烊前强制收盘，玩家的离场时间点无法截断当日行情 */
 function closeOutDay(){
@@ -4314,6 +4615,7 @@ function hlTxt(x){
 function paintPrices(){
   document.querySelectorAll('[data-px]').forEach(function(el){
     const x = ALL_SEC.find(s => s.code === el.dataset.px); if(!x) return;
+    if(x.delist || x.halt) return;               /* 停牌/退市的价不跟着 tick 刷 */
     el.textContent = x.price.toFixed(2);
     const p0 = secPrevOf(x), chg = p0 > 0 ? (x.price/p0 - 1) * 100 : 0;
     const hle = document.querySelector('[data-hl="' + x.code + '"]');
@@ -4619,7 +4921,7 @@ function closeSummary(){
   let sP = 0, fP = 0, n = 0, hasS = false, hasF = false, best = null, worst = null;
   Object.keys(S.hold || {}).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code), h = S.hold[code];
-    if(!x || !h || !h.shares) return;
+    if(!x || x.delist || !h || !h.shares) return;
     /* 与顶部「今日」同口径：当日买入的用买入价做基准，隔夜持仓用昨收 */
     const p0 = (typeof h.db === 'number' && h.db > 0) ? h.db : secPrevOf(x);
     const v = h.shares * (x.price - p0);
@@ -4684,11 +4986,61 @@ function seasonOf(day){
   return SEASONS[idx] || SEASONS[0];
 }
 
+/* 收盘公告：戴帽、停牌、退市都在这儿说清楚——不声不响把钱扣了，玩家只会当成 bug */
+function delistNoticeHTML(ev){
+  if(!ev || !ev.length) return '';
+  const D = ev.filter(e => e.k === 'delist');
+  const H = ev.filter(e => e.k === 'halt');
+  const F = ev.filter(e => e.k === 'fraud');
+  const T = ev.filter(e => e.k === 'st');
+  const W = ev.filter(e => e.k === 'warn');
+  let h = '';
+  D.forEach(function(e){
+    h += '<div class="item" style="align-items:flex-start"><span><b style="color:#e05a4a">' + e.x.name + ' 终止上市</b><br>' +
+      '<span class="sub">' + e.sec + '板块 · 最后收盘 ' + e.x.price.toFixed(2) + ' 元，按 12% 清算兑付</span></span>' +
+      '<span style="text-align:right;font-weight:700;color:' + (e.got ? '#7fbf95' : '#8a8272') + '">' +
+      (e.got ? '+' + money(e.got) : '未持仓') + '</span></div>';
+    if(e.lost > 0) h += '<p class="sub" style="color:#c8543f;margin:2px 0 10px">这笔持仓成本 ' + money(e.cost) +
+      '，清算只拿回 ' + money(e.got) + '，亏掉 ' + money(e.lost) + '。</p>';
+  });
+  H.forEach(function(e){
+    h += '<div class="item"><span><b style="color:#c8a24a">' + e.x.name + ' 停牌</b><br>' +
+      '<span class="sub">交易所已受理终止上市事项，停牌一整天，期间不能买卖</span></span></div>';
+  });
+  F.forEach(function(e){
+    h += '<div class="item"><span><b style="color:#e05a4a">' + e.x.name + ' 被立案调查</b><br>' +
+      '<span class="sub">年报涉嫌虚假记载，明日起连续跌停</span></span></div>';
+  });
+  T.forEach(function(e){
+    h += '<div class="item"><span><b style="color:#c8a24a">*ST ' + e.x.name + '</b><br>' +
+      '<span class="sub">连续亏损、净资产为负，被实施退市风险警示，涨跌幅收窄到 5%</span></span></div>';
+  });
+  W.forEach(function(e){
+    h += '<div class="item"><span><b style="color:#c8a24a">' + e.x.name + ' 业绩变脸</b><br>' +
+      '<span class="sub">全年由盈转亏，计提大额减值；财务再差下去就要戴帽了</span></span></div>';
+  });
+  if(D.length) h += '<p class="sub" style="margin:8px 0 0;line-height:1.7">退市不会凭空清零：先戴 *ST 帽、再连续跌停、然后停牌一整天，' +
+    '每一步盘面上都看得见。真到摘牌那天，只能按最后价格的 12% 清算——这就是别把身家压在一只票上的原因。</p>';
+  return h;
+}
+
 function settleDay(){
   const rentV = rent(), payV = ticketPay();
   const invHtml = settleInvests();
   S.money += payV - rentV;
   if(S.money < 100){ S.money += 80; say('老主顾照顾生意，补贴 +' + money(80) + ' · 余额偏低时的保底扶持'); }
+  /* 收盘价定下来之后才判退市：戴帽 / 停牌 / 终止上市都按今天的收盘价算 */
+  S.dayDelist = 0; S.dayDelistLoss = 0; S.dayDelistList = [];
+  const cev = delistCheck();
+  /* 财务分均值：给趋势项当零点，保证市场整体不因「财务好坏」而单边漂移 */
+  refreshFinAvg();
+  /* 今日收盘价进日线（基金在 rollMarketDay 里已推过，这里只补股票） */
+  ALL_SEC.forEach(function(x){
+    if(x.kind !== 'stock' || x.delist) return;
+    x.hist = x.hist || [];
+    x.hist.push(x.price);
+    if(x.hist.length > 40) x.hist.shift();
+  });
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
   if(seasonOf(S.day) !== seasonOf(S.day - 1)){
     const sn = seasonOf(S.day);
@@ -4704,11 +5056,15 @@ function settleDay(){
   S.invYest = invHoldValue();
   rollMarket();
   rollMarketDay();   /* 股票/基金/房产行情每日凌晨刷新 */
-  ALL_SEC.forEach(function(x){ x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price; });   /* 今日开盘价=盘中跳动的锚点；高低价当日重记 */
-  /* 持仓的当日收益基准同步到新收盘价，昨天赚的归昨天 */
+  /* 股票：昨晚的消息折成今天开盘的跳空缺口，剩下交给盘中盘口走 */
+  ALL_SEC.forEach(function(x){
+    if(x.kind === 'stock' && x.dayGap){ x.price = Math.max(0.12, x.price * (1 + x.dayGap)); x.dayGap = 0; }
+    x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price; x.limHit = null;
+  });
+  /* 持仓的当日收益基准同步到新收盘价，昨天赚的归昨天；T+1 同时解禁 */
   Object.keys(S.hold || {}).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code);
-    if(x && S.hold[code]) S.hold[code].db = x.price;
+    if(x && S.hold[code]){ S.hold[code].db = x.price; S.hold[code].t1 = 0; }
   });
   rollOffers();
   /* 彩蛋事件（ 简化） */
@@ -4756,9 +5112,16 @@ function settleDay(){
   S.dayCourier = 0; S.dayAuction = 0; S.dayOther = 0;
   achCheck();
   commCheck(true);
+  const dHtml = delistNoticeHTML(cev);
   if(!S.brokeLock){
     closeMask();
-    if(invHtml){
+    if(dHtml){
+      setTimeout(function(){
+        flash('收盘公告', dHtml +
+          (invHtml ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' + invHtml + '</div>' : '') +
+          '<button class="btn" onclick="closeMask()">知道了</button>');
+      }, 100);
+    } else if(invHtml){
       setTimeout(function(){ flash('投资结算', invHtml + '<button class="btn" onclick="closeMask()">知道了</button>'); }, 100);
     } else if(visitor){
       S._visitor = visitor;
@@ -8274,8 +8637,10 @@ var MAN = [
     '两个仓分开算，别指望互相腾地方。'],
   ['博物馆与地图', '捐藏品换日票收入，集齐套装有永久出售加成，同名不重复收。' +
     '地图按净资产解锁，越贵的图货越好、坑也越多。'],
-  ['交易所', '净资产 15 万、开到第 6 张图后解锁。股票：一天 ' + '12 个盘口（早/午/尾各 4），走完自动收盘，' +
+  ['交易所', '净资产 15 万、开到第 6 张图后解锁。股票：一天 12 个盘口（早/午/尾各 4），走完自动收盘，' +
     '收盘后不能交易；想提前打烊，剩下的盘口也会按收盘价一次性走完，躲不掉。' +
+    '买卖按实时价成交，另有佣金、印花税和冲击滑点；今天买的要等明天才能卖（T+1）。' +
+    '主板涨跌停 ±10%，戴 *ST 帽的只有 ±5%；收盘价连续三天低于 1 元会被停牌、终止上市，清算只按最后价格的 12% 兑付。' +
     '基金：净值日终更新，每日一次申赎。房产：吃租金，会空置。' +
     '「今日看板」看大盘、涨跌家数和涨跌幅榜。钱压在里面，净资产照算，但也会蒸发。'],
   ['收山', '净资产滚到一亿，行里会给你办一桌收山酒。' +
