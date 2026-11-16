@@ -1607,7 +1607,7 @@ function lifeGo(k){
 }
 /* ================= V4.41 支线：片区承包 / 老街改造 / 老周终局 =================
    这三条都是「选了就回不去」的：信息不全的时候做决定，过一百天才知道对错。 */
-function distPay(){ return 400 + (S.lv || 1) * 100; }      /* 独家片区每天落袋的派件费 */
+function distPay(){ return Math.min(900, 400 + (S.lv || 1) * 100); }      /* 独家片区每天落袋的派件费 */
 function storyTick(){
   if(S.brokeLock) return;
   if(S.day % 365 === 0) return;          /* 生日那天不抢屏 */
@@ -1690,21 +1690,21 @@ function distGo(take){
 function streetGo(k){
   closeMask();
   if(k === 'lead'){
-    if(S.money < 80000){ say('八万拿不出来——你站在通知前看了很久，最后没签字。'); S.street = { phase:'done', after:0.96, rentUp:false }; }
+    if(S.money < 80000){ say('八万拿不出来——你站在通知前看了很久，最后没签字。'); S.street = { phase:'done', after:0.97, rentUp:false }; }
     else{
       S.money -= 80000;
-      S.street = { phase:'work', end:S.day + 30, after:1.26, rentUp:true };
-      S.traffic = 0.62;
+      S.street = { phase:'work', end:S.day + 30, after:1.12, rentUp:true };
+      S.traffic = 0.72;
       say('签了字。施工队下周进场，这一个月街上人得少一半。');
     }
   } else if(k === 'cash'){
     S.money += 150000;
-    S.traffic = 0.86;
-    S.street = { phase:'done', after:0.86, rentUp:false, left:true };
+    S.traffic = 0.94;
+    S.street = { phase:'done', after:0.94, rentUp:false, left:true };
     say('补偿款到账 15 万。老街往后不是原来那条街了——你把招牌摘下来，搬去了三条街外。');
   } else {
     const up = Math.random() < 0.5;
-    S.street = { phase:'work', end:S.day + 30, after: up ? 1.08 : 0.96, rentUp:false };
+    S.street = { phase:'work', end:S.day + 30, after: up ? 1.04 : 0.97, rentUp:false };
     say('你没掺和。施工队照样进场，只是你家门口那段排在最后。');
   }
   saveGame(); renderAll();
@@ -1717,9 +1717,9 @@ function zhouGo(k){
     else{
       S.money -= 30000;
       S.zhou = { k:'help' };
-      S.traffic = Math.min(1.6, hood() + 0.08);
+      S.traffic = Math.min(1.25, hood() + 0.03);
       say('你把押金垫了。老周出院那天，他爱人提了一篮鸡蛋站在店门口，什么也没说。');
-      say('街上的人开始愿意把东西往你这儿送——人气 +0.08。');
+      say('街上的人开始愿意把东西往你这儿送——街区人气 +0.03。');
     }
     R.peace = true; R.ending = 'help';
   } else if(k === 'buy'){
@@ -1727,11 +1727,11 @@ function zhouGo(k){
     else{
       S.money -= 120000;
       S.zhou = { k:'buy' };
-      S.traffic = Math.min(1.6, hood() + 0.12);
+      S.traffic = Math.min(1.25, hood() + 0.05);
       const got = zhouLoot(3);
       S.store = S.store || [];
       got.forEach(function(it){ if(S.store.length < S.storeCap) S.store.push(it); else S.money += Math.round(it.base * 1.2); });
-      say('店盘下来了。他的老客跟着过来，人气 +0.12；库房里剩下 ' + got.length + ' 件货，都归你。');
+      say('店盘下来了。他的老客跟着过来，人气 +0.05；库房里剩下 ' + got.length + ' 件货，都归你。');
       sfx('rare');
     }
     R.ending = 'buy';
@@ -1740,12 +1740,12 @@ function zhouGo(k){
     else{
       S.money -= 40000;
       S.zhou = { k:'raid' };
-      S.traffic = Math.max(0.7, hood() - 0.10);
+      S.traffic = Math.max(0.85, hood() - 0.05);
       const got = zhouLoot(3);
       S.store = S.store || [];
       got.forEach(function(it){ if(S.store.length < S.storeCap) S.store.push(it); else S.money += Math.round(it.base * 1.2); });
       say('库房清了，三件货装上车。钱是省下来了，街上有人背后说：这时候还去扒人家的底。');
-      say('人气 -0.10。');
+      say('街区人气 -0.05。');
     }
     R.hard = true; R.ending = 'raid';
   }
@@ -2085,19 +2085,19 @@ function tickerCelebrate(t){
    跟「套装」不是一个东西：套装看的是你手上有什么，展看的是你馆里摆着什么。
    主动办展要花布展费、占 30 天，期间门票涨，闭展后永久加一点。 */
 const EXHIBITS = [
-  { k:'luggage', n:'一九九八年的行李', fee:8000,  boost:1.6, perm:0.05,
+  { k:'luggage', n:'一九九八年的行李', fee:8000,  boost:1.6, perm:0.03,
     need:['旧书三本','保温杯','折叠雨伞','毛绒玩偶'],
     tip:'一个要去南方打工的人，把家当打包寄回老家。包裹在站里放了二十年，收件人没来取。',
     story:'布展那天下了雨。你在展签最后写了一句：他一直没来取。第二天有人在留言本上写，"我哥那年也是这么走的"。' },
-  { k:'factory', n:'厂里的最后一批', fee:12000, boost:1.65, perm:0.06,
+  { k:'factory', n:'厂里的最后一批', fee:12000, boost:1.65, perm:0.04,
     need:['老式台灯','旧工具箱','旧自行车','掉漆柜子'],
     tip:'国营厂改制，车间主任把最后几样东西托人寄走。收件地址是一片现在已经拆掉的宿舍区。',
     story:'来了个头发花白的老人，在展柜前站了很久。他说那台灯的开关是他亲手装的，型号他还记得。走的时候他没留名字。' },
-  { k:'family', n:'一桌人的体面', fee:20000, boost:1.7, perm:0.08,
+  { k:'family', n:'一桌人的体面', fee:20000, boost:1.7, perm:0.05,
     need:['银元 · 清代','玉佩 · 近代','铜香炉 · 近代','瓷盘 · 清代'],
     tip:'老宅分家，四房各拿一件。东西后来陆续流到市面上，隔了几十年，又凑回一个柜子里。',
     story:'开展第三天，来了兄弟俩，站在柜子两头，谁也不说话。临走时年长的那个问：这几件，卖不卖？你说不卖。他点点头，说那就好。' },
-  { k:'left', n:'没人要的东西', fee:30000, boost:1.8, perm:0.10,
+  { k:'left', n:'没人要的东西', fee:30000, boost:1.8, perm:0.06,
     need:['老银锁','民国铜章','手绘扇面','青花小罐'],
     tip:'一个老太太把老伴留下的东西全卖了。她说，孩子们都不要，放着也是放着。',
     story:'闭展那天她来了一趟，隔着玻璃看了一圈，说摆得比在家里好看。走前问门票多少钱，你说不用。她说那不行，掏了张皱巴巴的十块。' }
@@ -2119,7 +2119,10 @@ function exhReady(e){
 }
 function exhDone(e){ return !!(S.exh && S.exh.done && S.exh.done[e.k]); }
 /* 街区人气：老街改造、老周的事都会改这个数 */
-function hood(){ return (typeof S.traffic === 'number' && S.traffic > 0) ? S.traffic : 1; }
+function hood(){
+  const v = (typeof S.traffic === 'number' && S.traffic > 0) ? S.traffic : 1;
+  return Math.max(0.85, Math.min(1.25, v));   /* V4.42 收敛：支线只调味，不改写主线收益 */
+}
 
 function rent(){
   const base = [0,35,55,75][S.lv];
@@ -3920,6 +3923,9 @@ function secInit(){
   Object.keys(S.hold || {}).forEach(function(c){
     const h = S.hold[c];
     if(h && typeof h.t1 !== 'number') h.t1 = 0;
+    /* 旧档没有持有天数：按长期持有算，不给老玩家补一笔短期赎回费 */
+    const xx = ALL_SEC.find(function(s){ return s.code === c; });
+    if(h && xx && xx.kind === 'fund' && typeof h.fd !== 'number' && h.shares > 0) h.fd = 400;
   });
   refreshFinAvg();
 }
@@ -4233,11 +4239,139 @@ function holdSharesOf(code){ const h = (S.hold||{})[code]; return h && h.shares 
 function holdValueOf(code){ const x = ALL_SEC.find(s => s.code === code); return x ? holdSharesOf(code) * x.price : 0; }
 function fmtSh(v){ return v >= 100 ? String(Math.round(v)) : v.toFixed(2); }
 
-/* ---- 交易成本（V4.39）----
-   佣金万 2.5（最低 5 元）+ 过户费 + 卖出印花税千 0.5 + 冲击滑点，来回一趟约 0.15%~0.3%。
-   光有成本还不够——真正的闸门是 T+1：今天买的今天卖不掉，「十秒低买高卖」这条路走不通。 */
-const FEE_COMM = 0.00025, FEE_MIN = 5, FEE_STAMP = 0.0005, FEE_TRANS = 0.00001;
-const FUND_FEE_BUY = 0.0015, FUND_FEE_SELL = 0.005;
+/* ---- 交易成本（V4.42 分市场计价）----
+   现实里下单是要付钱的，游戏里也一样，只是得让人看得见。按市场分别计价：
+   A 股：佣金万 2.5（每笔最低 5 元，买卖都收）+ 过户费万 0.1（双向）+ 卖出印花税千 0.5
+   港股：佣金同上（最低 5 元）+ 印花税千 0.1（双向）+ 联交所交易费万 0.565 + 交易征费万 0.27 + 结算费万 0.2（2~100 元）
+   美股：零佣金 + 卖出 SEC 费万 0.278 + 每股 0.000166 美元的 TAF（单笔上限 8.3 美元，按 ¥60 折）
+   场外基金：申购费 0.08%~0.15%（债性最低），赎回费按持有期阶梯，持不满 7 天收 1.5% 惩罚性赎回费
+   除此之外还有冲击滑点，它只压成交价、不算进手续费。 */
+const FEE_PLAN = {
+  a:  { comm:0.00025, min:5, trans:0.00001, stamp:0.000500,  fee:0 },
+  hk: { comm:0.00025, min:5, trans:0.00020, stamp:0.001000,  fee:0.000835 },
+  us: { comm:0,       min:0, trans:0,       stamp:0.0000278, fee:0 }
+};
+/* 基金费率：d 是持有天数上限，r 是对应赎回费率（超出最后一档收 0） */
+const FUND_PLAN = {
+  idx:{ buy:0.0012, d:[7,365,730], r:[0.015,0.005,0.0025,0] },
+  bal:{ buy:0.0008, d:[7,30],      r:[0.015,0.001,0] },
+  gro:{ buy:0.0015, d:[7,365,730], r:[0.015,0.005,0.0025,0] }
+};
+function pctStr(v){ return (v * 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '') + '%'; }
+/* 费用明细要看到分：money() 四舍五入到整元，几毛钱的过户费会显示成 ¥0 */
+function money2(n){
+  if(!isFinite(n)) n = 0;
+  n = Math.round(n * 100) / 100;
+  if(Math.abs(n) < 0.01) n = 0;
+  return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits:0, maximumFractionDigits:2 });
+}
+function feeBrief(q){
+  return (q.parts || []).map(function(p){ return p.n + ' ' + money2(p.v); }).join('、');
+}
+/* 基金持有天数：按份额加权，长期底仓不会因为一次小额补仓被整仓按短期罚 */
+function fundDaysOf(code){
+  const h = (S.hold || {})[code];
+  return h && typeof h.fd === 'number' ? h.fd : 365;
+}
+function fundSellRate(ftype, d){
+  const p = FUND_PLAN[ftype] || FUND_PLAN.gro;
+  for(let i = 0; i < p.d.length; i++) if(d < p.d[i]) return p.r[i];
+  return p.r[p.r.length - 1];
+}
+/* 统一算费：返回 {fee, parts}，parts 直接摊给玩家看，不藏 */
+function feeOf(x, act, gross, sh){
+  const buy = act === 'buy', parts = [];
+  let fee = 0;
+  if(x.kind === 'fund'){
+    const p = FUND_PLAN[x.ftype] || FUND_PLAN.gro;
+    if(buy){
+      fee = Math.max(1, gross * p.buy);
+      parts.push({ n:'申购费 ' + pctStr(p.buy), v:fee });
+    } else {
+      const d = fundDaysOf(x.code), r = fundSellRate(x.ftype, d);
+      fee = r > 0 ? Math.max(1, gross * r) : 0;
+      if(fee > 0) parts.push({ n:'赎回费 ' + pctStr(r) + '（持有 ' + Math.floor(d) + ' 天）', v:fee });
+    }
+    return { fee:fee, parts:parts };
+  }
+  const mkt = x.sec === 'hk' ? 'hk' : (x.sec === 'us' ? 'us' : 'a'), pl = FEE_PLAN[mkt];
+  const disc = eq('diver') ? 0.8 : 1;      /* 吃息一族：港美股交易费 8 折 */
+  if(mkt === 'us'){
+    if(!buy){
+      const secFee = gross * pl.stamp, taf = Math.min(60, sh * 0.0012);
+      fee = secFee + taf;
+      if(secFee >= 0.01) parts.push({ n:'SEC 费 0.00278%', v:secFee });
+      if(taf >= 0.01) parts.push({ n:'TAF 每股 0.000166 美元', v:taf });
+    }
+    return { fee:fee, parts:parts };
+  }
+  const comm = Math.max(pl.min, gross * pl.comm) * disc;
+  parts.push({ n:'佣金' + (gross * pl.comm < pl.min ? '（最低 ' + pl.min + ' 元）' : ' 万 2.5'), v:comm });
+  if(pl.trans > 0){
+    const tf = Math.max(mkt === 'hk' ? 2 : 0.01, Math.min(mkt === 'hk' ? 100 : 1e9, gross * pl.trans));
+    fee += tf; parts.push({ n:mkt === 'hk' ? '结算费 万 0.2' : '过户费 万 0.1', v:tf });
+  }
+  if(mkt === 'hk'){
+    const sf = gross * pl.stamp, xf = gross * pl.fee;
+    fee += sf + xf;
+    parts.push({ n:'印花税 0.1%（双向）', v:sf });
+    parts.push({ n:'交易费 + 征费 万 0.835', v:xf });
+  } else if(!buy){
+    const sf = gross * pl.stamp;
+    fee += sf; parts.push({ n:'印花税 0.05%（仅卖出）', v:sf });
+  }
+  fee += comm;
+  return { fee:fee, parts:parts };
+}
+/* 基金赎回费还要多久降档：给一句人话提示 */
+function fundFeeHint(x){
+  if(x.kind !== 'fund') return '';
+  const d = fundDaysOf(x.code), r = fundSellRate(x.ftype, d), p = FUND_PLAN[x.ftype] || FUND_PLAN.gro;
+  if(r <= 0) return '已过最短持有期，赎回不再收费。';
+  for(let i = 0; i < p.d.length; i++){
+    if(d < p.d[i]) return '持有 ' + Math.floor(d) + ' 天，赎回费 ' + pctStr(r) + '；满 ' + p.d[i] + ' 天降到 ' + pctStr(p.r[i + 1]) + '。';
+  }
+  return '';
+}
+/* 下单页那句解释：不同市场收的费不一样，别让玩家以为「怎么莫名其妙少了钱」 */
+function feeLineOf(x, act){
+  const buy = act === 'buy';
+  if(x.kind === 'fund'){
+    const p = FUND_PLAN[x.ftype] || FUND_PLAN.gro;
+    return buy ? '按今日净值成交，申购费 ' + pctStr(p.buy) + '，净值每日日终才更新。'
+               : '按今日净值赎回。' + (fundFeeHint(x) || '赎回费已免。');
+  }
+  if(x.sec === 'hk')
+    return (buy ? '按实时价买入' : '按实时价卖出') + '：佣金万 2.5（最低 5 元）+ 印花税 0.1% + 交易费/征费/结算费，' +
+           '港股一来一回约 0.46%。' + (buy ? ' T+1，今天买的明天才卖得掉。' : '');
+  if(x.sec === 'us')
+    return (buy ? '零佣金买入' : '零佣金卖出，只收 SEC 费与 TAF，合计约 0.003%') + '，另有冲击滑点。' + (buy ? ' T+1。' : '');
+  return (buy ? '按实时价买入：佣金万 2.5（最低 5 元）+ 过户费万 0.1。' : '按实时价卖出：佣金万 2.5（最低 5 元）+ 过户费 + 印花税 0.05%。') +
+         (buy ? ' 今天买的，明天才能卖（T+1）。' : ' 成交后现金立即到账。');
+}
+/* 费率表：把所有收费项一次讲清楚，写明「哪几类收、收多少」 */
+function feeSheet(){
+  const row = function(a, b, c){
+    return '<div class="fee-row"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
+  };
+  flash('交易费率明细',
+    '<div class="fee-table">' +
+      '<div class="fee-head"><b>标的</b><span>收什么</span><i>单边成本</i></div>' +
+      row('A 股', '佣金万 2.5（最低 5 元）+ 过户费万 0.1；卖出另收印花税 0.05%', '买 0.03%<br>卖 0.08%') +
+      row('港股', '佣金万 2.5（最低 5 元）+ 印花税 0.1%（双向）+ 交易费万 0.565 + 征费万 0.27 + 结算费万 0.2', '约 0.23%') +
+      row('美股', '零佣金；卖出收 SEC 费 0.00278% + TAF 每股 0.000166 美元', '≈0.003%') +
+      row('股票基金', '申购 0.15%；赎回 <7 天 1.5%，7 天~1 年 0.5%，1~2 年 0.25%，2 年以上免', '申 0.15%<br>赎 0~1.5%') +
+      row('指数增强', '申购 0.12%；赎回阶梯同上', '申 0.12%') +
+      row('稳健配置', '申购 0.08%；赎回 <7 天 1.5%，7~30 天 0.1%，30 天以上免', '申 0.08%') +
+      '<div class="sub" style="margin-top:10px;line-height:1.9;text-align:left">' +
+        '· 除了明面上的费，还有<b>冲击滑点</b>：盘子越小、单子越大，成交价越差（上限 0.6%），它压在成交价里，不单列。<br>' +
+        '· <b>基金赎回费按份额加权持有天数算</b>：长期底仓不会因为一次小额补仓被整仓按短期罚。<br>' +
+        '· 吃息一族称号：港美股交易费 8 折。<br>' +
+        '· 高频来回做 T 光成本就吃掉大半利润，这是有意为之——现实里也这样。' +
+      '</div>' +
+    '</div>' +
+    '<button class="btn" onclick="closeMask()">知道了</button>');
+}
 function holdSellable(code){
   const h = (S.hold || {})[code];
   if(!h || !h.shares) return 0;
@@ -4254,19 +4388,16 @@ function tradeQuote(x, act, amt){
   const slip = slipOf(x, amt);
   const px = isFund ? x.price : (buy ? x.price * (1 + slip) : x.price * (1 - slip));
   if(buy){
-    let fee = isFund ? Math.max(1, amt * FUND_FEE_BUY)
-                     : Math.max(FEE_MIN, amt * FEE_COMM) + amt * FEE_TRANS;
-    if(!isFund && eq('diver')) fee *= 0.8;   /* 吃息一族：港美股交易费 8 折 */
-    return { px:px, slip:slip, fee:fee, sh:Math.max(0, (amt - fee) / px), pay:amt, get:0 };
+    const sh0 = amt / px;
+    const f = feeOf(x, act, amt, sh0);
+    return { px:px, slip:slip, fee:f.fee, parts:f.parts, sh:Math.max(0, (amt - f.fee) / px), pay:amt, get:0 };
   }
   const avail = isFund ? holdSharesOf(x.code) : holdSellable(x.code);
   let sh = amt / px;
   if(sh > avail) sh = avail;
   const gross = sh * px;
-  let fee = isFund ? Math.max(1, gross * FUND_FEE_SELL)
-                   : Math.max(FEE_MIN, gross * FEE_COMM) + gross * FEE_STAMP + gross * FEE_TRANS;
-  if(!isFund && eq('diver')) fee *= 0.8;   /* 吃息一族：港美股交易费 8 折 */
-  return { px:px, slip:slip, fee:fee, sh:sh, pay:0, get:Math.max(0, gross - fee) };
+  const f = feeOf(x, act, gross, sh);
+  return { px:px, slip:slip, fee:f.fee, parts:f.parts, sh:sh, pay:0, get:Math.max(0, gross - f.fee) };
 }
 function tradeMaxAmt(x, act){
   if(act === 'buy') return Math.floor(S.money);
@@ -4308,12 +4439,10 @@ function tradeSec(code, act, pct){
       '<div class="tr-prev" id="tr-prev"></div>' +
     '</div>' +
     (warn ? '<p class="center"><span class="risk">投入超过现金 30%</span></p>' : '') +
-    '<p class="sub center">' + (isBuy
-      ? (isFund ? '按今日净值成交，收 0.15% 申购费，净值每日日终更新一次。'
-                : '按实时价成交，另收佣金与过户费；今天买的，明天才能卖（T+1）。' +
-                  (x.div > 0 ? '持有到分红日（每 365 天生日当天）按 ' + (x.div*100).toFixed(1) + '% 发息。' : ''))
-      : (isFund ? '按今日净值赎回，收 0.5% 赎回费，当日只能申赎 1 次。'
-                : '按实时价卖出，另收佣金与印花税，成交后现金立即到账。')) + '</p>' +
+    '<p class="sub center">' + feeLineOf(x, act) +
+      (isBuy && x.div > 0 ? ' 持有到分红日（每 365 天生日当天）按 ' + (x.div * 100).toFixed(1) + '% 发息。' : '') +
+      '</p>' +
+    '<p class="center"><span style="color:#c8a24a;border-bottom:1px dashed rgba(200,162,74,.45);cursor:pointer" onclick="feeSheet()">各类标的收费明细 ›</span></p>' +
     '<button class="btn" onclick="tradeGoAmt(\'' + code + '\',\'' + act + '\')">确认' + (isBuy ? '买入' : '卖出') + '</button>' +
     '<button class="btn ghost" onclick="closeMask()">再想想</button>');
   tradePreview(code, act);
@@ -4336,12 +4465,19 @@ function tradePreview(code, act){
   const q = tradeQuote(x, act, amt);
   const after = isBuy ? S.money - q.pay : S.money + q.get;
   const slipTxt = q.slip > 0 ? '　滑点 ' + (q.slip * 100).toFixed(2) + '%' : '';
-  el.innerHTML = isBuy
-    ? '成交价 <b>' + q.px.toFixed(2) + '</b>' + slipTxt + '　可买 <b>' + fmtSh(q.sh) + '</b> 股<br>' +
-      '手续费 <b>' + money(q.fee) + '</b>　成交后现金 <b>' + money(Math.max(0, after)) + '</b>' +
-      (amt >= max ? '　<span style="color:#c8a24a">已到上限</span>' : '')
-    : '成交价 <b>' + q.px.toFixed(2) + '</b>' + slipTxt + '　卖出 <b>' + fmtSh(q.sh) + '</b> 股<br>' +
-      '手续费 <b>' + money(q.fee) + '</b>　到账 <b>' + money(q.get) + '</b>　成交后现金 <b>' + money(after) + '</b>';
+  const feeRows = q.parts && q.parts.length
+    ? q.parts.map(function(p){
+        return '<div class="tf-row"><span>' + p.n + '</span><b>' + money2(p.v) + '</b></div>';
+      }).join('') +
+      (q.parts.length > 1 ? '<div class="tf-row tf-sum"><span>费用合计</span><b>' + money2(q.fee) + '</b></div>' : '')
+    : '<div class="tf-row"><span>手续费</span><b>无</b></div>';
+  el.innerHTML =
+    '成交价 <b>' + q.px.toFixed(2) + '</b>' + slipTxt + '　' + (isBuy ? '可买' : '卖出') +
+      ' <b>' + fmtSh(q.sh) + '</b> 股' +
+      (amt >= max ? '　<span style="color:#c8a24a">已到上限</span>' : '') +
+    '<div class="tf">' + feeRows + '</div>' +
+    (isBuy ? '成交后现金 <b>' + money(Math.max(0, after)) + '</b>'
+           : '到账 <b>' + money(q.get) + '</b>　成交后现金 <b>' + money(after) + '</b>');
 }
 function tradeGoAmt(code, act){
   const inp = document.getElementById('tr-amt');
@@ -4366,6 +4502,8 @@ function tradeGo(code, act, pct, absAmt){
     if(!(q.sh > 0)){ say('金额太小，扣完手续费买不到一股'); closeMask(); return; }
     const h = S.hold[code] = S.hold[code] || { shares:0, cost:0, t1:0 };
     const oldSh = h.shares;
+    /* 基金持有天数按份额加权：新钱从 0 天起算，老底仓不会被一次补仓拖成短期 */
+    if(isFund) h.fd = oldSh > 0 ? (h.fd || 0) * oldSh / (oldSh + q.sh) : 0;
     /* 成本含手续费：这钱是真花出去的，浮盈浮亏要按含费成本算 */
     h.cost = (h.cost * oldSh + amt) / (oldSh + q.sh);
     /* db = 当日收益基准：新买的份额从买入价起算，买入动作本身不制造「今日涨跌」 */
@@ -4373,8 +4511,9 @@ function tradeGo(code, act, pct, absAmt){
     h.shares += q.sh;
     h.t1 = (h.t1 || 0) + q.sh;                 /* 今天买的，锁到明天 */
     S.money -= amt;
-    say('买入 ' + x.name + ' ' + fmtSh(q.sh) + ' 股，' + money(amt) + '（含手续费 ' + money(q.fee) +
-      '），现金 ' + money(cash) + ' → ' + money(S.money));
+    say('买入 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，' + money(amt) +
+      (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
+      '，现金 ' + money(cash) + ' → ' + money(S.money));
   } else {
     const h = S.hold[code];
     if(!h || !h.shares){ closeMask(); return; }
@@ -4388,8 +4527,9 @@ function tradeGo(code, act, pct, absAmt){
     h.shares -= q.sh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
     S.money += q.get;
-    say('卖出 ' + x.name + ' ' + fmtSh(q.sh) + ' 股，到账 ' + money(q.get) + '（手续费 ' + money(q.fee) +
-      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '），现金 ' + money(cash) + ' → ' + money(S.money));
+    say('卖出 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，到账 ' + money(q.get) +
+      (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
+      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '，现金 ' + money(cash) + ' → ' + money(S.money));
   }
   if(isFund) useFundOp();
   closeMask(); renderAll();
@@ -4537,7 +4677,8 @@ function renderInvest(){
           ? '每日一次申赎 · 净值日终更新 · 今日剩 ' + fundOpLeft() + ' 次'
           : (sp.k === 'closed'
             ? '今日已收盘 · 回园区打烊，进下一个交易日'
-            : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘'))) + '</p>';
+            : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘'))) + '</p>' +
+      '<p class="sub" style="margin:-2px 0 8px"><span style="color:#c8a24a;border-bottom:1px dashed rgba(200,162,74,.45);cursor:pointer" onclick="feeSheet()">费率表：A股 / 港股 / 美股 / 基金各收什么 ›</span></p>';
   if(INV_TAB !== 'estate'){
     const kind = INV_TAB;
     const list = ALL_SEC.filter(x => x.kind === kind && (!INV_SEL || INV_SEL === x.sec || true));
@@ -4740,6 +4881,17 @@ const FLASH_POOL = [
       'font-size:11.5px;border-radius:5px;font-family:inherit;cursor:pointer}' +
     '.tr-quick button:active{background:rgba(200,160,90,.16)}' +
     '.tr-prev{font-size:11.5px;color:var(--dim,#8a8272);line-height:1.9;margin-top:8px;min-height:21px}' +
+    '.tf{margin:5px 0 4px;padding:5px 8px;background:rgba(255,255,255,.03);border-radius:6px;border:1px solid var(--line)}' +
+    '.tf-row{display:flex;justify-content:space-between;gap:10px;font-size:11px;line-height:1.85;color:#9e947f}' +
+    '.tf-row b{color:#d8cbaa;font-weight:600;font-variant-numeric:tabular-nums}' +
+    '.tf-sum{border-top:1px dashed var(--line);margin-top:3px;padding-top:3px}' +
+    '.tf-sum b{color:#e8dcc0}' +
+    '.fee-table{text-align:left;margin:2px 0 10px}' +
+    '.fee-head,.fee-row{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:11px;line-height:1.7}' +
+    '.fee-head{color:#8a8272;font-size:10.5px;letter-spacing:.04em}' +
+    '.fee-head b,.fee-row b{flex:0 0 62px;color:#e8dcc0;font-weight:600}' +
+    '.fee-head span,.fee-row span{flex:1;color:#b9ae99}' +
+    '.fee-head i,.fee-row i{flex:0 0 62px;text-align:right;font-style:normal;color:#c8a24a;font-variant-numeric:tabular-nums}' +
     '.tr-prev b{color:#e8dcc0;font-weight:600}' +
     '.bd-num{display:flex;gap:14px;margin-bottom:7px}' +
     '.bd-num span{font-size:11.5px;color:var(--dim,#8a8272)}' +
@@ -5488,7 +5640,11 @@ function settleDay(){
   /* 持仓的当日收益基准同步到新收盘价，昨天赚的归昨天；T+1 同时解禁 */
   Object.keys(S.hold || {}).forEach(function(code){
     const x = ALL_SEC.find(s => s.code === code);
-    if(x && S.hold[code]){ S.hold[code].db = x.price; S.hold[code].t1 = 0; }
+    if(x && S.hold[code]){
+      S.hold[code].db = x.price; S.hold[code].t1 = 0;
+      /* 基金持有天数过一天加一天：赎回费按这个天数分档，拿得越久越便宜 */
+      if(x.kind === 'fund') S.hold[code].fd = (typeof S.hold[code].fd === 'number' ? S.hold[code].fd : 0) + 1;
+    }
   });
   rollOffers();
   /* 彩蛋事件（ 简化） */
