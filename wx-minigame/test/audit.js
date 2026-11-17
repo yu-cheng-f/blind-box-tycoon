@@ -1,0 +1,282 @@
+/* audit.js —— 逻辑体检：数值健壮性 / 费用口径 / 图鉴计数 / 孤品状态机 / 存档往返 / 长周期推进
+ * 目标不是「跑通」，是找出会算错钱、算错数、状态自相矛盾的地方 */
+'use strict';
+const fs = require('fs'), path = require('path');
+
+let P = 0, F = 0, W = 0;
+const fails = [], warns = [];
+function ck(name, cond, extra) {
+  if (cond) { P++; }
+  else { F++; fails.push(name + (extra != null ? ' → ' + String(extra).slice(0, 200) : '')); }
+}
+function warn(name, extra) { W++; warns.push(name + (extra != null ? ' → ' + String(extra).slice(0, 200) : '')); }
+function fin(n) { return typeof n === 'number' && isFinite(n); }
+
+/* ---------- 运行环境 ---------- */
+const storage = {};
+Object.defineProperty(globalThis, 'localStorage', { value: {
+  getItem: k => (k in storage ? storage[k] : null),
+  setItem: (k, v) => { storage[k] = String(v); },
+  removeItem: k => { delete storage[k]; }
+}, configurable: true });
+Object.defineProperty(globalThis, 'navigator', { value: { vibrate() {}, userAgent: 'audit' }, configurable: true });
+globalThis.location = { hash: '#quick', search: '', protocol: 'file:', reload() {} };
+globalThis.requestAnimationFrame = () => 0;          /* 审计不跑渲染循环 */
+globalThis.performance = { now: () => Date.now() };
+const window = new Proxy({
+  innerWidth: 412, innerHeight: 915,
+  addEventListener() {}, removeEventListener() {}, scrollTo() {},
+  /* 音频只求不炸：任何方法调用都返回自身，任何属性读写都给个哑值 */
+  webkitAudioContext: function () {
+    const node = new Proxy(function () {}, {
+      get(t, k) { return node; },
+      set() { return true; },
+      apply() { return node; }
+    });
+    return { createOscillator: () => node, createGain: () => node, destination: node, currentTime: 0, state: 'running' };
+  }
+}, { set(t, k, v) { t[k] = v; if (typeof v === 'function' || typeof v === 'object') globalThis[k] = v; return true; } });
+globalThis.window = window;
+
+const { createDocument } = require('../src/dom.js');
+const shim = createDocument(window);
+globalThis.document = shim.document;
+globalThis.$ = shim.$;
+shim.document.body.innerHTML = require('../src/game/shell.js');
+
+const ctx = {};
+globalThis.__ctx = ctx;
+require('../src/game/data.js')();
+delete globalThis.__ctx;
+for (const k of Object.keys(ctx.dump)) {
+  if (!(k in window)) { try { window[k] = ctx.dump[k]; } catch (e) { globalThis[k] = ctx.dump[k]; } }
+}
+const logicFiles = fs.readdirSync(path.join(__dirname, '../src/game')).filter(f => /^logic_\d+\.js$/.test(f)).sort();
+for (const f of logicFiles) { try { require('../src/game/' + f); } catch (e) { warn('逻辑块加载失败 ' + f, e.message); } }
+
+const D = ctx.dump;
+const get = n => D[n] || globalThis[n] || window[n];
+let S = D.S;
+
+/* ========== 1. 费用口径 ========== */
+(function fees() {
+  const money2 = get('money2'), feeOf = get('feeOf'), fundSellRate = get('fundSellRate'), FUND_PLAN = get('FUND_PLAN');
+  ck('money2 对 NaN/Infinity 兜底为 0', money2(NaN) === '¥0' && money2(Infinity) === '¥0', money2(NaN) + '/' + money2(Infinity));
+
+  /* 基金赎回阶梯：天数越长费率不该变高 */
+  let mono = true, boundary = true;
+  for (const t of Object.keys(FUND_PLAN)) {
+    let prev = Infinity;
+    for (let d = 0; d <= 800; d++) {
+      const r = fundSellRate(t, d);
+      if (r > prev + 1e-12) mono = false;
+      prev = r;
+    }
+    if (Math.abs(fundSellRate(t, 6) - FUND_PLAN[t].r[0]) > 1e-9) boundary = false;
+    if (fundSellRate(t, 99999) !== 0) boundary = false;
+  }
+  ck('基金赎回费率随持有天数单调不增', mono);
+  ck('基金赎回阶梯边界正确（<7天最高档 / 超长持有免收）', boundary);
+
+  /* A 股：小额触发最低佣金 5 元，大额按万 2.5 */
+  const a = get('ALL_SEC').filter(x => x.sec !== 'hk' && x.sec !== 'us' && x.kind !== 'fund')[0];
+  if (a) {
+    const small = feeOf(a, 'buy', 1000, 100);
+    const big = feeOf(a, 'buy', 1000000, 100000);
+    ck('A股小额买入触发最低佣金 5 元', Math.abs(small.fee - 5.01) < 0.02, small.fee);
+    ck('A股百万买入佣金约万 2.5（含过户费）', big.fee > 250 && big.fee < 360, big.fee);
+    const sell = feeOf(a, 'sell', 1000000, 100000);
+    ck('A股卖出多收印花税 0.05%', sell.fee > big.fee + 400, sell.fee + ' vs ' + big.fee);
+    ck('买卖佣金都出现在明细里', small.parts.length >= 1 && sell.parts.length >= 2, small.parts.length);
+  }
+
+  /* 港股：双向印花税 */
+  const hk = get('ALL_SEC').filter(x => x.sec === 'hk' && x.kind !== 'fund')[0];
+  if (hk) {
+    const b = feeOf(hk, 'buy', 100000, 1000), s = feeOf(hk, 'sell', 100000, 1000);
+    ck('港股买入即收印花税', b.parts.some(p => /印花税/.test(p.n)), b.parts.map(p => p.n).join('|'));
+    ck('港股买卖费用对称（印花税双向）', Math.abs(b.fee - s.fee) < 1, b.fee + ' / ' + s.fee);
+  }
+
+  /* 美股：文案说 TAF 每股 0.000166，代码必须一致 */
+  const us = get('ALL_SEC').filter(x => x.sec === 'us' && x.kind !== 'fund')[0];
+  if (us) {
+    const s = feeOf(us, 'sell', 10000, 1000);
+    ck('美股买入零佣金', feeOf(us, 'buy', 10000, 1000).fee === 0);
+    const tafPart = s.parts.filter(p => /TAF/.test(p.n))[0];
+    const expectTaf = Math.min(60, 1000 * 0.000166);
+    ck('美股 TAF 与文案一致（每股 0.000166）',
+      tafPart && Math.abs(tafPart.v - expectTaf) < 0.01,
+      tafPart ? ('实收 ' + tafPart.v.toFixed(4) + ' vs 应为 ' + expectTaf.toFixed(4)) : '无 TAF 明细');
+  }
+})();
+
+/* ========== 2. 图鉴计数 ========== */
+(function dex() {
+  const S0 = get('S'), DEX_LIST = get('DEX_LIST'), dexCount = get('dexCount'), dexGoal = get('dexGoal'), dexRw = get('dexRw');
+  const before = dexCount();
+  ck('图鉴目标 = 图鉴总数', dexGoal() === DEX_LIST.length, dexGoal() + ' vs ' + DEX_LIST.length);
+  ck('图鉴初始计数不超上限', before <= dexGoal(), before);
+  /* 重复收藏不能重复计数：直接往 S.dex 上按 key 打两次标记 */
+  const key = get('dexKeyOf') ? get('dexKeyOf')(DEX_LIST[0].n) : DEX_LIST[0].n;
+  S0.dex = S0.dex || {};
+  const snapshot = Object.assign({}, S0.dex);
+  S0.dex[key] = true;
+  const c1 = dexCount();
+  S0.dex[key] = true;
+  const c2 = dexCount();
+  ck('同一藏品重复登记只算一次', c1 === c2, c1 + ' → ' + c2);
+  S0.dex = snapshot;
+  ck('图鉴奖金随目标线性（每 100 件 8.88 万）',
+    Math.abs(dexRw() / (dexGoal() / 100) - 88888) < 3000, dexRw());
+})();
+
+/* ========== 3. 孤品状态机 ========== */
+(function uniq() {
+  const S0 = get('S'), UNIQUES = get('UNIQUES'), uniqPool = get('uniqPool'), uniqWhere = get('uniqWhere'),
+        uniqState = get('uniqState'), uniqCashOf = get('uniqCashOf'), uniqCostOf = get('uniqCostOf'),
+        uniqEst = get('uniqEst'), uniqMul = get('uniqMul'), uniqOffer = get('uniqOffer');
+
+  ck('孤品名册非空且 key 唯一', UNIQUES.length > 0 && new Set(UNIQUES.map(u => u.k)).size === UNIQUES.length, UNIQUES.length);
+  ck('每件孤品都有估值区间（低<高）', UNIQUES.every(u => Array.isArray(u.v) && u.v[0] > 0 && u.v[1] > u.v[0]));
+
+  /* 在手 → 不在拍场 */
+  S0.museum = []; S0.store = [];
+  S0.uniq = {};
+  const poolAll = uniqPool().length;
+  ck('无人在手时全部可拍', poolAll === UNIQUES.length, poolAll + '/' + UNIQUES.length);
+
+  const u0 = UNIQUES[0];
+  S0.museum.push({ name: u0.n, value: uniqEst(u0), nw: uniqCostOf(u0.k, uniqEst(u0)), ticket: 1 });
+  const poolHeld = uniqPool();
+  ck('在手孤品从拍场移除', !poolHeld.some(u => u.k === u0.k) && poolHeld.length === UNIQUES.length - 1, poolHeld.length);
+  ck('uniqWhere 正确识别馆藏', uniqWhere(u0.k) === 'museum', uniqWhere(u0.k));
+
+  /* 只挂在库房不能同时算馆藏 */
+  S0.museum = []; S0.store.push({ name: u0.n, base: uniqEst(u0), nw: uniqCostOf(u0.k, uniqEst(u0)) });
+  ck('库房与馆藏互斥（同一件只在一处）', uniqWhere(u0.k) === 'store', uniqWhere(u0.k));
+
+  /* 直售套利：拍下 100 万，行里最多按 110 万收 */
+  const m = uniqState(u0.k);
+  const est = uniqEst(u0);
+  m.paid = est * 0.4;
+  const cash = uniqCashOf({ name: u0.n, base: est });
+  ck('孤品直售封顶「实付 +10%」', cash <= Math.round(m.paid * 1.10 / 100) * 100 + 100, cash + ' vs paid ' + m.paid);
+  ck('孤品直售不超过估值九折', cash <= est * 0.9 + 100, cash + ' vs est ' + est);
+
+  /* 转手抬价有上限 */
+  m.fame = 99;
+  ck('孤品转手溢价封顶 +60%', Math.abs(uniqMul(u0.k) - 1.6) < 1e-9, uniqMul(u0.k));
+  m.fame = 0;
+
+  /* AI 收走后永久消失 */
+  m.gone = 30;
+  ck('被 AI 收走的孤品不再上拍', !uniqPool().some(u => u.k === u0.k));
+  m.gone = 0;
+
+  /* 挂拍价必须低于估值（起拍价逻辑） */
+  const off = uniqOffer(u0);
+  ck('孤品起拍价低于估值', off.tier.base < off.est, off.tier.base + ' vs ' + off.est);
+  ck('传世档起拍比例更低', get('uniqBaseRatio')({ legend: 1 }) < get('uniqBaseRatio')({}));
+  S0.uniq = {}; S0.museum = []; S0.store = [];
+})();
+
+/* ========== 4. 净资产口径 ========== */
+(function nw() {
+  const S0 = get('S'), netWorth = get('netWorth');
+  S0.money = 100000; S0.museum = []; S0.store = []; S0.hold = S0.hold || {}; S0.estate = S0.estate || [];
+  ck('空仓净资产 = 现金', netWorth() === 100000, netWorth());
+  S0.museum.push({ name: '测试藏品', value: 500000, nw: 300000 });
+  ck('藏品按可变现口径（nw）入账，不按估值虚增', netWorth() === 400000, netWorth());
+  S0.museum = [{ name: '旧档藏品', value: 500000 }];
+  ck('旧档无 nw 字段回退到 value', netWorth() === 600000, netWorth());
+  S0.museum = [];
+  const all = [S0.money, netWorth(), get('invHoldValue')()];
+  ck('净资产链路无 NaN/Infinity', all.every(fin), all.join(','));
+})();
+
+/* ========== 5. 存档往返 ========== */
+(function save() {
+  const S0 = get('S'), saveGame = get('saveGame'), loadGame = get('loadGame');
+  S0.money = 123456; S0.day = 87; S0.name = '审计员';
+  saveGame();
+  const back = loadGame();
+  ck('存档能读回', !!back);
+  ck('存档保留现金/天数/姓名', back && back.money === 123456 && back.day === 87 && back.name === '审计员',
+    back && [back.money, back.day, back.name].join('/'));
+  /* 二次存档不因 _sec 套娃而膨胀 */
+  saveGame(); const size1 = JSON.stringify(storage[Object.keys(storage)[0]] || '').length;
+  saveGame(); const size2 = JSON.stringify(storage[Object.keys(storage)[0]] || '').length;
+  ck('连续存档体积不膨胀（无 _sec 套娃）', Math.abs(size2 - size1) < size1 * 0.3, size1 + ' → ' + size2);
+})();
+
+/* ========== 6. 每日结算入账完整性 ========== */
+(function settle() {
+  const S0 = get('S'), settleDay = get('settleDay'), distPay = get('distPay'), rent = get('rent');
+  S0.money = 10000; S0.museum = []; S0.hold = {}; S0.store = [];
+  S0.dist = null; S0.day = 50;
+  const oldRnd = Math.random;
+  Math.random = () => 0.99;          /* 压住随机彩蛋/日事件，单独看固定收支 */
+  const run = () => { S0.day = 50; S0.money = 10000; const b = S0.money; settleDay(); return S0.money - b; };
+  let base = 0, withDist = 0;
+  try {
+    base = run();                    /* 第一次顺手把一次性成就/里程碑吃掉 */
+    S0.dist = { own: true, since: 0 };
+    withDist = run();
+  } catch (e) { warn('settleDay 抛错', e.message); }
+  Math.random = oldRnd;
+  /* 同一状态下，承包片区后当日净收入必须比不承包高——钱要真的进账，不能只写在结算单上 */
+  ck('承包片区后当日净收入高于无片区', withDist > base, withDist + ' vs ' + base);
+  /* 结算单与入账口径必须同一行：静态确认直接入账，防止以后改文案时把入账漏掉 */
+  const src = fs.readFileSync(path.join(__dirname, '../src/game/data.js'), 'utf8');
+  ck('settleDay 现金结算包含片区派件费',
+    /S\.money \+= payV - rentV \+ distV;/.test(src));
+
+  /* 门票是「估值 ÷15 的日票」：算一遍单位产出，给平衡性留个记录 */
+  const t = get('museumTicketOf')(100000, '测试');
+  const tp = get('ticketPay');
+  S0.museum = [{ name: '测试', value: 100000, ticket: t }];
+  const daily = tp();
+  warn('平衡观察：单件 10 万估值馆藏日票 ' + daily + ' 元／天，最高房租 ' + rent() + '，回本约 ' + (100000 / daily).toFixed(1) + ' 天');
+
+  /* 博物馆容量：库房有 cap，博物馆也要说清楚上限，否则后期变成无限现金流 */
+  let hasCap = false;
+  try {
+    S0.museum = new Array(500).fill(0).map((_, i) => ({ name: 'x' + i, value: 1000, ticket: 66 }));
+    hasCap = S0.museum.length < 500 || typeof get('museumCap') === 'function';
+  } catch (e) { /* ignore */ }
+  if (!hasCap) warn('博物馆没有容量上限：藏品可无限捐，门票收入随馆藏线性膨胀（设计层待定）');
+  S0.museum = [];
+})();
+
+/* ========== 7. 长周期推进 ========== */
+(function longRun() {
+  const S0 = get('S'), netWorth = get('netWorth'), nextDay = get('nextDay'), settleDay = get('settleDay');
+  S0.money = 8000; S0.day = 1; S0.didWork = true;
+  const bad = [];
+  for (let i = 0; i < 120; i++) {
+    try {
+      /* 每天补一点活干，模拟玩家开张 */
+      S0.didWork = true;
+      nextDay();          /* 弹结算 */
+      settleDay();        /* 确认进入下一天 */
+    } catch (e) { bad.push('第' + S0.day + '天: ' + e.message); break; }
+    if (!fin(S0.money) || S0.money < -1e9) { bad.push('第' + S0.day + '天现金异常 ' + S0.money); break; }
+    if (!fin(netWorth())) { bad.push('第' + S0.day + '天净资产异常'); break; }
+    if (S0.day > 200) break;
+  }
+  ck('连续推进 120 天无异常/无 NaN', bad.length === 0, bad[0]);
+  ck('推进后天数真的在涨', S0.day > 100, S0.day);
+  ck('推进后净资产仍为有限数', fin(netWorth()), netWorth());
+  /* 天数与季节/拍卖周期不越界 */
+  const seasonOf = get('seasonOf'), SEASONS = get('SEASONS');
+  let seasonOk = true;
+  for (let d = 1; d <= 400; d++) if (!SEASONS.includes(seasonOf(d))) seasonOk = false;
+  ck('季节映射全年不越界', seasonOk);
+})();
+
+/* ---------- 输出 ---------- */
+console.log('\n通过 ' + P + ' 项，失败 ' + F + ' 项，提示 ' + W + ' 项');
+if (fails.length) { console.log('\n[失败]'); fails.forEach(x => console.log(' ✗ ' + x)); }
+if (warns.length) { console.log('\n[提示]'); warns.forEach(x => console.log(' ! ' + x)); }
+process.exit(F ? 1 : 0);

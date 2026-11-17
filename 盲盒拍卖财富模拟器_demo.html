@@ -4522,7 +4522,7 @@ function feeOf(x, act, gross, sh){
   const disc = eq('diver') ? 0.8 : 1;      /* 吃息一族：港美股交易费 8 折 */
   if(mkt === 'us'){
     if(!buy){
-      const secFee = gross * pl.stamp, taf = Math.min(60, sh * 0.0012);
+      const secFee = gross * pl.stamp, taf = Math.min(60, sh * 0.000166);
       fee = secFee + taf;
       if(secFee >= 0.01) parts.push({ n:'SEC 费 0.00278%', v:secFee });
       if(taf >= 0.01) parts.push({ n:'TAF 每股 0.000166 美元', v:taf });
@@ -5830,7 +5830,9 @@ function delistNoticeHTML(ev){
 function settleDay(){
   const rentV = rent(), payV = ticketPay();
   const invHtml = settleInvests();
-  S.money += payV - rentV;
+  /* V4.46：独家片区的派件费每天真落袋——之前只在结算单上写着，钱从没进账 */
+  const distV = (S.dist && S.dist.own) ? distPay() : 0;
+  S.money += payV - rentV + distV;
   if(S.money < 100){ S.money += 80; say('老主顾照顾生意，补贴 +' + money(80) + ' · 余额偏低时的保底扶持'); }
   /* 收盘价定下来之后才判退市：戴帽 / 停牌 / 终止上市都按今天的收盘价算 */
   S.dayDelist = 0; S.dayDelistLoss = 0; S.dayDelistList = [];
