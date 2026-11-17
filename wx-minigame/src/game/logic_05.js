@@ -876,7 +876,7 @@
   }
 
   /* 重绘：.hall 元素不重建（底图挂在它身上，重建一次就要重新解一张几 MB 的图，
-     这就是竞价时一跳一跳的来源）。结构没变的时候只改数字、口播和记录。 */
+     这就是拍卖时一跳一跳的来源）。结构没变的时候只改数字、口播和记录。 */
   function paint(){
     var el = document.getElementById('scene-auction');
     if(!el) return;
@@ -957,7 +957,7 @@
     var c = B.state('chen');
     var named = !!c.met;
     return '<div class="host"><div class="bar"></div><div style="flex:1">' +
-      '<div class="who">' + (named ? ('主拍人<b>' + HOST + '</b>　行里叫他老陈') : '<span class="anon">主拍人 · 还没通过姓名</span>') +
+      '<div class="who">' + (named ? ('拍卖师<b>' + HOST + '</b>　行里叫他老陈') : '<span class="anon">拍卖师 · 还没通过姓名</span>') +
         (extra ? '<span style="float:right;font-size:10px;color:#776d5c;letter-spacing:.6px">' + extra + '</span>' : '') + '</div>' +
       '<q>「' + quote + '」</q></div></div>';
   }

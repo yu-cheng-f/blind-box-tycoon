@@ -299,7 +299,7 @@
       ]},
 
     { id:'rival', tone:'neutral', w:5, title:'老周在门口放话',
-      body: function(){ return '老周在竞价场门口跟人聊天，声音不小：下回他举牌，我跟他顶到底。'; },
+      body: function(){ return '老周在拍卖行门口跟人聊天，声音不小：下回他举牌，我跟他顶到底。'; },
       choices: [
         { label:'懒得理他', run: function(){
             var s = B.S;
@@ -314,7 +314,7 @@
           }},
         { label:'请他喝一杯', ghost:true, run: function(){
             B.adjust(-200);
-            return '两杯下肚，他说都是混口饭吃。散场时他拍拍你肩膀：下回竞价，我不跟你抢。<br><br>支出 ' + money(200);
+            return '两杯下肚，他说都是混口饭吃。散场时他拍拍你肩膀：下回拍卖，我不跟你抢。<br><br>支出 ' + money(200);
           }}
       ]},
 
@@ -875,7 +875,7 @@
 
   function maybe(day){
     if(busy || cur || !B.ready) return;
-    if(B.S.auction) return;               /* 竞价进行中不打断，等下一场 */
+    if(B.S.auction) return;               /* 拍卖进行中不打断，等下一场 */
     state();
     if(day < st.next) return;
     var ev = pickOne();

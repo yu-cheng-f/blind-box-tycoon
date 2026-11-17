@@ -109,8 +109,8 @@ function itemArt(item, sm){
 /* ================= V3.2：包裹池 · 侦查技能 · 藏品生成 ================= */
 
 /* ---- 8 档品级 ----
-   V4.18 对齐 PRD 第 18 章：白—红为常规开箱/竞价产出；
-   金色 = 随机事件 + 高难度成就奖励；彩色 = 终极成就产出（开箱和竞价不再直接掉）。 */
+   V4.18 对齐 PRD 第 18 章：白—红为常规开箱/拍卖产出；
+   金色 = 随机事件 + 高难度成就奖励；彩色 = 终极成就产出（开箱和拍卖不再直接掉）。 */
 const GRADES = [
   { n:'白色', c:'#cfc7b9', v:[40,90]   },
   { n:'绿色', c:'#7fbf95', v:[90,220]  },
@@ -689,14 +689,14 @@ Object.assign(MAPS, {
     theme:{ gold:'#8a7aa8', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'138,122,168', bannerFilter:'grayscale(.15) sepia(.15) hue-rotate(-10deg) saturate(1.15) brightness(.85)' }
   },
   air: {
-    name:'机场滞留行李竞价场', acc:'#8fb8d8', desc:'高价值小件 · 空箱概率', bannerKey:'auction',
+    name:'机场滞留行李拍卖场', acc:'#8fb8d8', desc:'高价值小件 · 空箱概率', bannerKey:'auction',
     need:60000, fee:22000, needUnbox:48, needDay:11, itemCap:150000, lootBoost:0.030, itemFloor:0.48, bigBad:0.80, needPrev:3, prevName:'混装货柜', boxMult:4, aucScale:60, aucMin:800, aucMax:120000, lotK:0.55,
     tiers:[ { name:'行李批', base:2000, est:[2600,7000], fee:60 }, { name:'头等舱行李', base:6000, est:[8000,20000], fee:160 } ],
     theme:{ gold:'#b06a42', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'176,106,66', bannerFilter:'grayscale(.35) brightness(.9) contrast(1.05)' }
   },
   customs: {
     name:'海关跨国集装箱码头', acc:'#6a8ab8', desc:'海运集装箱 · 环球古董', bannerKey:'auction',
-    need:140000, fee:55000, needUnbox:80, needDay:18, itemCap:300000, lootBoost:0.020, itemFloor:0.48, bigBad:0.85, needPrev:3, prevName:'机场滞留行李竞价场', boxMult:6, aucScale:230, aucMin:3000, aucMax:400000, lotK:0.45,
+    need:140000, fee:55000, needUnbox:80, needDay:18, itemCap:300000, lootBoost:0.020, itemFloor:0.48, bigBad:0.85, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:6, aucScale:230, aucMin:3000, aucMax:400000, lotK:0.45,
     tiers:[ { name:'扣留柜', base:5000, est:[6500,18000], fee:130 }, { name:'整船舱位', base:15000, est:[20000,55000], fee:380 } ],
     theme:{ gold:'#7fa0bc', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'127,160,188', bannerFilter:'grayscale(.3) brightness(.85)' }
   },
@@ -708,7 +708,7 @@ Object.assign(MAPS, {
   },
   old: {
     name:'旧货仓库', acc:'#b89a5a', desc:'旧货箱 · 画类/古物概率更高', bannerKey:'auction',
-    need:170000, fee:65000, needUnbox:60, needDay:14, itemCap:150000, lootBoost:0.030, itemFloor:0.46, needPrev:3, prevName:'机场滞留行李竞价场', boxMult:5, paintBoost:1, aucScale:115, aucMin:1500, aucMax:200000, lotK:0.50,
+    need:170000, fee:65000, needUnbox:60, needDay:14, itemCap:150000, lootBoost:0.030, itemFloor:0.46, needPrev:3, prevName:'机场滞留行李拍卖场', boxMult:5, paintBoost:1, aucScale:115, aucMin:1500, aucMax:200000, lotK:0.50,
     tiers:[ { name:'旧货垛', base:9000, est:[12000,32000], fee:230 }, { name:'阁楼旧藏', base:26000, est:[35000,95000], fee:650 } ],
     theme:{ gold:'#c09a52', gold2:'#e6e1d6', bg1:'#282118', bg2:'#1d1811', btn1:'#3a3226', btn2:'#2a241b', nav1:'#352d22', nav2:'#282118', chiprgb:'192,154,82', bannerFilter:'sepia(.25) brightness(.92)' }
   },
@@ -751,7 +751,7 @@ const FORTUNES = [
   { k:'lucky',  n:'顺风顺水', w:22, c:'#e8b84a', box: 0.06, auc: 0.015, cash:1.30, free:0,
     d:'开箱出真货的机会多 6%，起始资金也多三成' },
   { k:'sharp',  n:'偏门手气', w:26, c:'#c8965a', box:-0.04, auc: 0.05,  cash:1.00, free:0,
-    d:'开箱手气一般，但竞价鉴定更准，场上更占优势' },
+    d:'开箱手气一般，但拍卖鉴定更准，场上更占优势' },
   { k:'steady', n:'稳扎稳打', w:30, c:'#7fa08a', box: 0.02, auc: 0.00,  cash:1.05, free:0,
     d:'房租打七折，起始资金多 5%，开箱略赚' },
   { k:'jinx',   n:'霉运当头', w:22, c:'#c8503c', box:-0.07, auc:-0.02,  cash:0.75, free:0, extreme:1.8,
@@ -807,7 +807,7 @@ const AI_TYPES = [
 const TALENTS = {
   appraiser:{ name:'鉴宝老师傅', unlock:'达成成就【收集新手】· 旧物集收录 12 种', desc:'仓库给的线索更细，等级越高，你估得越准' },
   hunter:   { name:'寻宝猎手',   unlock:'达成成就【拆箱熟手】· 累计拆 25 个包裹', desc:'开出惊喜以上的机会多 2%，每级再多 1%' },
-  agent:    { name:'竞价经纪人', unlock:'达成成就【落槌新手】· 赢下第一场竞价',   desc:'对手出价压低一成，每级再多压 3%；每天多 2 点战术点' },
+  agent:    { name:'拍卖经纪人', unlock:'达成成就【落槌新手】· 赢下第一场拍卖',   desc:'对手出价压低一成，每级再多压 3%；每天多 2 点战术点' },
   /* 其余人才全部靠成就解锁，无抽卡无购买 */
   fixer:    { name:'修复大师', unlock:'达成成就【妙手回春】· 累计处理 12 件坑件/残次品', desc:'坑件残次修修补补再卖：变现 ×1.5，每级再 +0.2' },
   blacker:  { name:'黑市商人', unlock:'达成成就【暗盘交易】· 完成 3 单黑市委托', desc:'黑市与上门收购出价更高，黑市委托更频繁' }
@@ -816,7 +816,7 @@ const TALENT_LV_COST = 3000;   /* 人才升级：3000 / 6000，封顶 Lv.3 */
 
 /*  人才羁绊：特定组合同阵触发小幅加成 */
 const BONDS = [
-  { k:'steady',  need:['appraiser','hunter'], n:'稳中求胜',   d:'老师傅+猎手同阵：竞价残次概率 -3%' },
+  { k:'steady',  need:['appraiser','hunter'], n:'稳中求胜',   d:'老师傅+猎手同阵：拍卖残次概率 -3%' },
   { k:'friends', need:['appraiser','agent'],  n:'老友班底',   d:'老师傅+经纪人同阵：落槌鉴定价值 +5%' },
   { k:'pick',    need:['agent','hunter'],     n:'捡漏二人组', d:'经纪人带猎手：对手出价再压 5%' },
   { k:'shade',   need:['fixer','blacker'],    n:'黑白通吃',   d:'修复+黑市同阵：上门/黑市出价 +10%' }
@@ -847,7 +847,7 @@ const TITLES = [
   { k:'courier_f',  n:'快递常客',   r:0, d:'累计拆 20 个快递包裹',        buff:'每天能多开 1 个',                    cond:s=>s.unboxCount>=20 },
   { k:'dex10',      n:'识货新手',   r:1, d:'旧物集收录 10 种',            buff:'快递坑件概率 -2%',                   cond:s=>dexCount()>=10 },
   { k:'blindhand',  n:'开箱老手',   r:1, d:'累计拆 60 个快递包裹',        buff:'快递坑件概率再 -3%',                 cond:s=>s.unboxCount>=60 },
-  { k:'eye',        n:'慧眼识珠',   r:1, d:'累计赢下 3 场竞价',           buff:'竞价残次概率 -3%',                   cond:s=>auctionWins()>=3 },
+  { k:'eye',        n:'慧眼识珠',   r:1, d:'累计赢下 3 场拍卖',           buff:'拍卖残次概率 -3%',                   cond:s=>auctionWins()>=3 },
   { k:'streak3',    n:'触底反弹',   r:2, d:'连亏 2 场后翻本一场',         buff:'连败逆袭幅度更强，随连败数提升',   cond:s=>(s.stats&&s.stats.recover||0)>=1 },
   { k:'bargain',    n:'议价高手',   r:2, d:'3 次以估值 7 折以下捡漏成交', buff:'对手不太愿意往上抬价',      cond:s=>(s.stats&&s.stats.bargainWins||0)>=3 },
   { k:'goldhunter', n:'淘金客',     r:2, d:'开出 3 次爆发/神话',          buff:'出爆发、出神话的机会多三成',        cond:s=>(s.megaCount||0)>=3 },
@@ -1213,7 +1213,7 @@ function checkTalentUnlocks(){
   const RULES = [
     { k:'appraiser', ok:A.dex12,   msg:'成就解锁人才【鉴宝老师傅】：可在「我的」页上阵' },
     { k:'hunter',  ok:A.unbox25,  msg:'成就解锁人才【寻宝猎手】：可在「我的」页上阵' },
-    { k:'agent',   ok:A.auc1,     msg:'成就解锁人才【竞价经纪人】：可在「我的」页上阵' },
+    { k:'agent',   ok:A.auc1,     msg:'成就解锁人才【拍卖经纪人】：可在「我的」页上阵' },
     { k:'fixer',   ok:(S.stats.bad||0) >= 12, msg:'成就达成【修复大师】：可在「我的」页上阵' },
     { k:'blacker', ok:(S.stats.black||0) >= 3, msg:'成就达成【黑市商人】：可在「我的」页上阵' }
   ];
@@ -1263,8 +1263,8 @@ let shownMoney = null;
 const SAVE_KEY = 'ckpm_v18_save';
 const TABS = ['hall','market','ach','me','courier','auction','museum','store','invest'];
 const SCENE_TABS = ['courier','auction','museum','store','invest'];  /* 从园区热区进入的二级场景 */
-const SCENE_NAMES = { courier:'快递驿站', auction:'竞价场', museum:'博物馆', store:'私人库房', invest:'交易所' };
-const AUCTION_EVERY = 2;   /* 竞价会每 2 天开一场（V4.1：胜场攒得更快，地图链不至于卡死） */
+const SCENE_NAMES = { courier:'快递驿站', auction:'拍卖行', museum:'博物馆', store:'私人库房', invest:'交易所' };
+const AUCTION_EVERY = 2;   /* 拍卖会每 2 天开一场（V4.1：胜场攒得更快，地图链不至于卡死） */
 /* 3D 立体小人贴图（透明背景）：0 布衣学徒 / 1 绸缎掌柜 / 2 皮衣大亨，园区广场换装用 */
 const CHARS = [
   "",
@@ -1878,7 +1878,7 @@ function rollMarket(first){
 }
 function marketWord(){ return S.market >= 1.3 ? '牛市' : (S.market <= 0.9 ? '熊市' : '平盘'); }
 function sellPrice(base){ return Math.round(base * S.market * 1.6 * (eq('omnibus') ? 1.08 : 1) * hood()); }   /* V3.9 爽感调优：出售收益 ×1.6，让每次开箱都有实感；V4.21p 全收集称号再 +8% */
-/* V4.18 PRD 第 15 章：名画直接出售会折价（5.5 折），更适合送竞价；门票与馆藏价值不受影响 */
+/* V4.18 PRD 第 15 章：名画直接出售会折价（5.5 折），更适合送拍卖；门票与馆藏价值不受影响 */
 const PAINT_DIRECT = 0.55;
 function isPaintObj(o){
   return !!(o && (o.paint || (typeof o.name === 'string' && o.name.indexOf('《') >= 0)));
@@ -2140,8 +2140,8 @@ const ACH_DEFS = [
   { k:'dexAll',   n:'万物通鉴',   d:'旧物集收录全部品种 · 全收集大奖', rw:0, grand:1 },   /* 奖金按 dexRw() 动态发 */
   { k:'mus3',     n:'小有馆藏',   d:'博物馆收藏 3 件',       rw:300 },
   { k:'mus8',     n:'名誉馆长',   d:'博物馆收藏 8 件',       rw:2000 },
-  { k:'auc1',     n:'落槌新手',   d:'赢下第一场竞价',        rw:200 },
-  { k:'auc10',    n:'竞价场常客', d:'累计赢 10 场竞价',      rw:2500, gift:6 },
+  { k:'auc1',     n:'落槌新手',   d:'赢下第一场拍卖',        rw:200 },
+  { k:'auc10',    n:'拍卖行常客', d:'累计赢 10 场拍卖',      rw:2500, gift:6 },
   { k:'mega1',    n:'见证奇迹',   d:'开出爆发/神话级',       rw:1000 },
   { k:'mega5',    n:'欧皇附体',   d:'开出 5 次爆发/神话',    rw:6000, gift:6 },
   { k:'tk300',    n:'门庭若市',   d:'日票收益 ≥ ¥300',      rw:800 },
@@ -2221,7 +2221,7 @@ function collectModal(o){
        : '馆里同款已用过唯一的替换机会') + '</button>' +
     (full ? '<p class="sub center" style="margin-top:6px">库房满了：可以当场出售，或先去库房处理一件</p>' : ''), {noClose:true});
 }
-/* 竞价开箱走完三选一后必须清场，否则竞价场残留一个已结束的假场子，点啥都没反应 */
+/* 拍卖开箱走完三选一后必须清场，否则拍卖行残留一个已结束的假场子，点啥都没反应 */
 function auctionCleanup(){
   if(S.auction && S.auction.done){ S.auction = null; }
 }
@@ -2234,7 +2234,7 @@ function collectSell(){
   S.money += v;
   if(o.src === 'courier') S.dayCourier = (S.dayCourier || 0) + v;
   if(o.src === 'auction') S.dayAuction = (S.dayAuction || 0) + v;
-  say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? ' · 名画直售折价，下次试试竞价' : '') + (setBonusOf(o.name) > 1 ? ' · 套装加成 ×' + setBonusOf(o.name).toFixed(2) : ''));
+  say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? ' · 名画直售折价，下次试试拍卖' : '') + (setBonusOf(o.name) > 1 ? ' · 套装加成 ×' + setBonusOf(o.name).toFixed(2) : ''));
   auctionCleanup();
   S._pending = null; closeMask(); renderAll();
 }
@@ -2577,7 +2577,7 @@ function mapCondItems(k){
   if(m.need) items.push({ label:'净资产达到 ' + money(m.need), cur:'现有 ' + money(netWorth()), p:Math.min(1, netWorth()/m.need) });
   if(m.needDay) items.push({ label:'经营到第 ' + m.needDay + ' 天', cur:'现在第 ' + (S.day||1) + ' 天', p:Math.min(1, (S.day||1)/m.needDay) });
   if(m.needUnbox) items.push({ label:'累计拆箱 ' + m.needUnbox + ' 次', cur:'已拆 ' + S.unboxCount + ' 次', p:Math.min(1, S.unboxCount/m.needUnbox) });
-  if(m.needPrev) items.push({ label:'在【' + m.prevName + '】赢竞价 ' + m.needPrev + ' 场', cur:'已赢 ' + (S.winsByMap[prevKey(k)]||0) + ' 场', p:Math.min(1, (S.winsByMap[prevKey(k)]||0)/m.needPrev) });
+  if(m.needPrev) items.push({ label:'在【' + m.prevName + '】赢拍卖 ' + m.needPrev + ' 场', cur:'已赢 ' + (S.winsByMap[prevKey(k)]||0) + ' 场', p:Math.min(1, (S.winsByMap[prevKey(k)]||0)/m.needPrev) });
   return items;
 }
 function stnTap(k){
@@ -2608,7 +2608,7 @@ function stnTap(k){
   flash(m.name, badge +
     '<img class="stn-hero" src="' + MAP_ART.stn[k].img + '" alt="">' +
     '<p class="sub">' + m.desc + '</p>' +
-    '<p class="sub">竞价货源 ' + money(m.aucMin) + ' ~ ' + money(m.aucMax) + ' · 解锁费 ' + (m.fee ? money(m.fee) : '免费') + '</p>' +
+    '<p class="sub">拍卖货源 ' + money(m.aucMin) + ' ~ ' + money(m.aucMax) + ' · 解锁费 ' + (m.fee ? money(m.fee) : '免费') + '</p>' +
     conds + act +
     '<div class="mask-foot"><button class="btn ghost" onclick="closeMask()" style="margin-top:0">关闭</button></div>');
 }
@@ -2635,7 +2635,7 @@ function openMapPicker(){
     '<div class="mask-foot"><button class="btn ghost" onclick="closeMask()" style="margin-top:0">关闭</button></div>');
 }
 
-/* ================= 竞价 ================= */
+/* ================= 拍卖 ================= */
 function isAuctionDay(){ return (S.day - 1) % AUCTION_EVERY === 0; }
 function daysToAuction(){ return (AUCTION_EVERY - ((S.day - 1) % AUCTION_EVERY)) % AUCTION_EVERY; }
 
@@ -2668,7 +2668,7 @@ function auctionLot(){
     art = itemArt({a:j.a, photo:j.photo});
     gtag = '<span class="tag">杂件</span>';
   }
-  /* 地图分层：同样的老物件，在快递站是地摊价，在古董街就是竞价价 */
+  /* 地图分层：同样的老物件，在快递站是地摊价，在古董街就是拍卖价 */
   base = base * (_am.aucScale || 1) * (0.7 + S.market*0.3);
   base = Math.max(_am.aucMin || 20, Math.min(_am.aucMax || 1e12, base));
   base = Math.max(10, Math.round(base / 10) * 10);
@@ -2707,7 +2707,7 @@ function bigLot(){
   const cash = Math.max(2000, S.money);
   const nw = Math.max(cash, netWorth());
   const bt = rollBigTier();
-  /* 净资产只做「别把钱全压在竞价上」的兜底，不压住档位本身 */
+  /* 净资产只做「别把钱全压在拍卖上」的兜底，不压住档位本身 */
   const est = Math.max(1200, Math.round(Math.min(cash * rnd(bt.est[0], bt.est[1]), nw * 0.88) / 100) * 100);
   lot.est = est;
   lot.base = est;
@@ -2730,7 +2730,7 @@ function rollBigMult(){
 
 function rollOffers(){
   if(!isAuctionDay()){ S.offers = []; return; }
-  /* 名画专场：名家真迹录套装解锁后，竞价日 35% 概率专场，全场书画 */
+  /* 名画专场：名家真迹录套装解锁后，拍卖日 35% 概率专场，全场书画 */
   const pshowDef = SET_DEFS.find(s=>s.k==='pshow');
   const special = pshowDef && setDone(pshowDef) && Math.random() < 0.35;
   S.auctionSpecial = special;
@@ -2784,7 +2784,7 @@ function rollOffers(){
 function startAuction(offer){
   if(!isAuctionDay() || offer.used) return;
   const t = offer.tier;
-  /* 竞价无保证金，落槌才付成交价； 机遇限时折扣仍生效 */
+  /* 拍卖无保证金，落槌才付成交价； 机遇限时折扣仍生效 */
   const disc = (S.discount || 1) * (offer.trap ? 0.5 : 1);
   const base = Math.max(10, Math.round(t.base * disc));
   if(S.money < base){ say('资金不足，这件拍品起拍价为 ' + money(base)); return; }
@@ -2817,7 +2817,7 @@ function startAuction(offer){
   const rank = ais.map(function(a,i){ return i; }).sort(function(x,y){ return ais[x].cap - ais[y].cap; });
   [1,1,2,3,99].forEach(function(at, pos){ ais[rank[pos]].exitAt = at; });
   /* 心理价托底：早退的也得跟到图录估值的五成半，留到最后的那个得敢跟到 1.15 倍——
-     否则一加价全场顶不动，价格纹丝不动，竞价就成了走过场 */
+     否则一加价全场顶不动，价格纹丝不动，拍卖就成了走过场 */
   const floors = offer.legend ? [0.58, 0.64, 0.74, 0.84, 0.98] : [0.55, 0.55, 0.75, 0.95, 1.15];
   floors.forEach(function(fl, pos){
     if(offer.big) return;   /* 压轴件按档位定心理价，不再额外托底 */
@@ -2906,7 +2906,7 @@ function playerPass(){
   endAuction('ai');
 }
 
-/* V4.21s 开场：主拍人起拍后先有两三位熟客抢一轮，场子热起来再交到你手上 */
+/* V4.21s 开场：拍卖师起拍后先有两三位熟客抢一轮，场子热起来再交到你手上 */
 function openRound(){
   const A = S.auction; if(!A || A.done) return;
   A.busy = true; A._busyAt = Date.now();
@@ -3001,9 +3001,9 @@ function aiRound(){
       renderAll();
       setTimeout(next, 500);
     } catch(e){
-      /* AI 回合异常：解锁回合，交还玩家操作，不让竞价卡死 */
+      /* AI 回合异常：解锁回合，交还玩家操作，不让拍卖卡死 */
       A.busy = false; A._busyAt = 0;
-      say('竞价回合异常，已恢复');
+      say('拍卖回合异常，已恢复');
       renderAll();
     }
   };
@@ -3083,7 +3083,7 @@ function winAuction(){
   setTimeout(function(){
     try { revealLot(); }
     catch(e){
-      /* 鉴定异常兜底：退回成交价，结束本场，不让竞价卡死 */
+      /* 鉴定异常兜底：退回成交价，结束本场，不让拍卖卡死 */
       S.money += A.price;
       S.dayAuction = (S.dayAuction || 0) + A.price;
       S.auction = null; closeMask();
@@ -3153,8 +3153,8 @@ function revealLot(){
   }
   say('鉴定：【' + A.tier.name + '】' + kind + '，真实价值 ' + money(value));
   const intro = '<p class="sub" style="font-style:italic;color:#8c8578;text-align:center;margin:0 0 4px">' +
-      (A.legend ? '主拍人把话筒凑近了些：各位，这不是一件古董，是一段历史。全世界，只有这一件。' :
-       A.uniq ? '主拍人把话筒凑近了些：各位，这件东西，全世界只有这一件。' :
+      (A.legend ? '拍卖师把话筒凑近了些：各位，这不是一件古董，是一段历史。全世界，只有这一件。' :
+       A.uniq ? '拍卖师把话筒凑近了些：各位，这件东西，全世界只有这一件。' :
        mult < 0.5 ? '专家摇头：这东西不对劲，图录把它捧太高了。' :
        mult >= 25 ? '全场哗然——这是真家伙！图录定价的人该被开除。' :
        '专家仔细端详，给出了结论。') + '</p>' +
@@ -3162,7 +3162,7 @@ function revealLot(){
     '<div class="price">'+money(value)+'<small>真实价值 · 成交价 '+money(A.price)+' · 盈亏 '+(profit>=0?'+':'-')+money(Math.abs(profit))+'</small></div>';
   if(A.uniq || mult >= 2.5){
     /* 珍品 / 孤品：三向处置 */
-    collectModal({ name:A.tier.name, base:value, art:A.art, from:A.legend ? '传世孤品落槌' : (A.uniq ? '孤品落槌' : '竞价落槌'), src:'auction', paint:A.paint, uniq:A.uniq,
+    collectModal({ name:A.tier.name, base:value, art:A.art, from:A.legend ? '传世孤品落槌' : (A.uniq ? '孤品落槌' : '拍卖落槌'), src:'auction', paint:A.paint, uniq:A.uniq,
       gradeTag:(A.uniq ? '<span class="tag y">' + (A.legend ? '传世 · 世上仅此一件' : '孤品 · 世上仅此一件') + '</span>'
                      : '<span class="tag '+tag+'">'+kind+' ×'+mult.toFixed(1)+'</span>'), meta:'' });
     const box = $('#mask-box');
@@ -3197,8 +3197,8 @@ function endAuction(who){
   if(who === 'none'){
     S.auction = null;
     say('无人出价，' + A.tier.name + ' 流拍。');
-    flash('流拍', '<p class="sub center">这件拍品没人举牌，主拍人落了槌。<br>好在没付钱，转身去下一件。</p>' +
-      '<button class="btn" onclick="closeMask();switchTab(\'auction\')">返回竞价场</button>');
+    flash('流拍', '<p class="sub center">这件拍品没人举牌，拍卖师落了槌。<br>好在没付钱，转身去下一件。</p>' +
+      '<button class="btn" onclick="closeMask();switchTab(\'auction\')">返回拍卖行</button>');
     renderAll(); return;
   }
   const ai = A.ais[A.leader];
@@ -3231,7 +3231,7 @@ function endAuction(who){
 function pickTalent(){
   flash('开局三选一',
     '<div class="center sub" style="margin-bottom:8px">选一位<b style="color:var(--gold2)">默认上阵</b>——' +
-    '其余人才<b style="color:var(--gold2)">靠成就逐步解锁</b>（寻宝猎手：拆 25 个包裹；竞价经纪人：赢一场竞价；' +
+    '其余人才<b style="color:var(--gold2)">靠成就逐步解锁</b>（寻宝猎手：拆 25 个包裹；拍卖经纪人：赢一场拍卖；' +
     '修复大师、黑市商人：处理坑件 / 黑市成交）。解锁进度在「我的」页可见，上阵位共 2 个。</div>' +
     Object.keys(TALENTS).filter(k => ['appraiser','hunter','agent'].indexOf(k) >= 0).map(k =>
       '<div class="card" style="margin:8px 0;cursor:pointer" onclick="chooseTalent(\''+k+'\')">' +
@@ -3289,14 +3289,14 @@ function renameGo(){
 /* 园区场景热区：坐标按园区图上各建筑实际位置（图内百分比，layoutPark 换算成像素） */
 const PARK_HOTS = [
   { k:'courier', x:24, y:23, n:'快递驿站',  s:()=>'拆包裹 · 今日 '+(S.boxUsed||0)+'/'+boxCap() },
-  { k:'auction', x:74, y:24, n:'竞价场',    s:()=>isAuctionDay()?'今日开市':'休市中' },
+  { k:'auction', x:74, y:24, n:'拍卖行',    s:()=>isAuctionDay()?'今日开市':'休市中' },
   { k:'museum',  x:14, y:50, n:'博物馆',    s:()=>'日票 '+money(ticketPay())+'/天' },
   { k:'invest',  x:84, y:56, n:'交易所',    s:()=>investUnlocked()?'股票·基金·房产':'未解锁 · 6 图 · 净资产 15 万', lock:()=>!investUnlocked() },
   { k:'store',   x:41, y:79, n:'私人库房',  s:()=>S.store.length+'/'+S.storeCap+' 件囤货' }
 ];
 const PARK_DESC = {
   courier:'自己的快递驿站，每天到货 9 个包裹，拆开见真章。',
-  auction:'古董竞价场，看准了就举牌，和信息不对称斗智斗勇。',
+  auction:'古董拍卖行，看准了就举牌，和信息不对称斗智斗勇。',
   museum:'捐出藏品换日票收入，集齐套装还有永久出售加成。',
   store:'囤货等牛市的地方，卖出价每天随行情刷新。',
   invest:'股票、基金与房产，让钱生钱——也能让钱蒸发。'
@@ -3315,7 +3315,7 @@ function renderHall(){
   el.innerHTML =
     '<div class="park-strip"><span>行情 ×' + S.market.toFixed(2) + ' · ' + S.marketCat + '</span>' +
       '<span>包裹 ' + (S.boxUsed||0) + '/' + boxCap() + '</span>' +
-      '<span>' + (isAuctionDay() ? '竞价开市' : '竞价 ' + daysToAuction() + ' 天后') + '</span>' +
+      '<span>' + (isAuctionDay() ? '拍卖开市' : '拍卖 ' + daysToAuction() + ' 天后') + '</span>' +
       '<span style="color:#d8b45c">净资产 ' + money(netWorth()) + '</span></div>' +
     '<div class="park-wrap" id="park-wrap">' +
       '<img id="park-img" class="park-img" src="' + IMG.park + '" alt="" onload="layoutPark()">' +
@@ -3495,7 +3495,7 @@ function renderMe(){
   const sg = function(v, l){ return '<div class="sg"><b>'+v+'</b><span>'+l+'</span></div>'; };
   const stat = '<div class="card sec"><div class="sec-h"><b>经营档案</b></div>' +
     '<div class="sec-b"><div class="statgrid">' +
-      sg(S.unboxCount, '累计拆箱') + sg(auctionWins(), '竞价胜场') +
+      sg(S.unboxCount, '累计拆箱') + sg(auctionWins(), '拍卖胜场') +
       sg('×'+(st.bestMult||0).toFixed(1), '单场最高倍率') +
       sg((st.commDone||0), '完成委托') + sg((st.bad||0), '处理坑件') + sg((st.black||0), '黑市成交') +
     '</div></div>' +
@@ -5094,7 +5094,7 @@ function commTxt(){
   const c = S.commission;
   return { unbox:'累计拆 ' + c.need + ' 个快递包裹',
            donate:'捐赠 ' + c.need + ' 件藏品进博物馆',
-           auc:'赢下 ' + c.need + ' 场竞价' }[c.k];
+           auc:'赢下 ' + c.need + ' 场拍卖' }[c.k];
 }
 
 function commCheck(showFlash){
@@ -5130,7 +5130,7 @@ function rollDailyEvent(){
   S.discount = null;   /* 折扣只限当日 */
   if(S.brokeLock) return;
   const pool = [];
-  pool.push({ w:2, f(){ S.discount = 0.7; say('机遇：竞价场限时折扣，今日货源起拍价 7 折'); } });
+  pool.push({ w:2, f(){ S.discount = 0.7; say('机遇：拍卖行限时折扣，今日货源起拍价 7 折'); } });
   pool.push({ w:1, f(){ grantGift(6, '机遇：神秘藏家登门'); } });   /* V4.18：金色藏品的常规事件入口 */
   /* 天降包裹雨只做前期福利：手头现金 15 万以内才可能出现，过了这个线就不再凑热闹 */
   if(S.money < RAIN_CASH_MAX) pool.push({ w:2, f(){ startBoxRain(); } });
@@ -5405,7 +5405,7 @@ function nextDay(){
   flash('打烊结算',
     '<div class="item"><span>快递包裹变现</span><span class="sub" style="color:#7fbf95">+'+money(courierV)+'</span></div>' +
     '<div class="item"><span>博物馆门票 · 不随行情跌</span><span class="sub" style="color:#7fbf95">+'+money(payV)+'</span></div>' +
-    (aucV !== 0 ? '<div class="item"><span>竞价收支 · 成交与开箱</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
+    (aucV !== 0 ? '<div class="item"><span>拍卖收支 · 成交与开箱</span><span class="sub" style="color:'+(aucV>=0?'#7fbf95':'#d98a76')+'">'+
       (aucV>=0?'+':'-')+money(Math.abs(aucV))+'</span></div>' : '') +
     (othV !== 0 ? '<div class="item"><span>买家上门收购</span><span class="sub" style="color:#7fbf95">+'+money(othV)+'</span></div>' : '') +
     (distV ? '<div class="item"><span>独家片区派件</span><span class="sub" style="color:#7fbf95">+'+money(distV)+'</span></div>' : '') +
@@ -5416,7 +5416,7 @@ function nextDay(){
     (forcedEarly ? '<p class="sub center" style="margin:8px 0 0;color:#c8a24a">你在' + leftAt +
       '就离场，剩下的盘口按收盘价一次性走完——当天该走的行情一步没少。</p>' : '') +
     (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +¥80</p>' : '') +
-    '<p class="sub center" style="margin:10px 0 0">下一场竞价会：第 '+nextAucDay+' 天'+
+    '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
       (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
     '<button class="btn" onclick="settleDay()">确认打烊，进入第 '+(S.day+1)+' 天</button>' +
     '<button class="btn ghost" onclick="closeMask()">再逛一会儿</button>');
@@ -5427,7 +5427,7 @@ const SEASONS = [
   { k:'spring', n:'春', tip:'开春了。行里说一年之计，包裹也比冬天厚实些。' },
   { k:'summer', n:'夏', tip:'入夏。巷子里热，走街的货郎来得勤。' },
   { k:'autumn', n:'秋', tip:'入秋。天凉了，仓库里那股潮气总算散了。' },
-  { k:'winter', n:'冬', tip:'入冬。手炉揣上，竞价场里倒是更挤了。' }
+  { k:'winter', n:'冬', tip:'入冬。手炉揣上，拍卖行里倒是更挤了。' }
 ];
 function seasonOf(day){
   const idx = Math.floor(((day - 1) % 120) / 30);
@@ -5560,10 +5560,10 @@ function settleDay(){
   const aucV = S.dayAuction || 0;
   const othV = S.dayOther || 0;
   say('第 ' + S.day + ' 天结算：快递变现 +' + money(courierV) +
-      (aucV !== 0 ? '，竞价收支 ' + (aucV>=0?'+':'-') + money(Math.abs(aucV)) : '') +
+      (aucV !== 0 ? '，拍卖收支 ' + (aucV>=0?'+':'-') + money(Math.abs(aucV)) : '') +
       (othV !== 0 ? '，上门收购 +' + money(othV) : '') +
       '，房租 -' + money(rentV) + '，门票 +' + money(payV) +
-      '，余额 ' + money(S.money) + (isAuctionDay() ? '。今天竞价会开市！' : '。'));
+      '，余额 ' + money(S.money) + (isAuctionDay() ? '。今天拍卖会开市！' : '。'));
   S.dayCourier = 0; S.dayAuction = 0; S.dayOther = 0;
   achCheck();
   commCheck(true);
@@ -5606,7 +5606,7 @@ function renderAll(){
   const tt = S.title ? TITLES.find(t=>t.k===S.title) : null;
   $('#h-sub').innerHTML = '第 ' + S.day + ' 天 · ' + seasonOf(S.day).n + ' · <span class="map-chip" onclick="openMapPicker()">' +
     MAPS[S.map].name + ' ▾</span>' +
-    (isAuctionDay() ? ' · 竞价会开市' : ' · 竞价会还有 ' + daysToAuction() + ' 天') +
+    (isAuctionDay() ? ' · 拍卖会开市' : ' · 拍卖会还有 ' + daysToAuction() + ' 天') +
     (teamNames ? ' · ' + teamNames : '') +
     (tt ? ' · <span class="map-link" style="color:'+TITLE_RAR[tt.r].c+'" onclick="openTitles()">「'+tt.n+'」</span>'
         : ' · <span class="map-link" onclick="openTitles()">佩戴称号</span>');
@@ -5645,7 +5645,7 @@ function renderMarket(){
     comHtml = '<div class="item"><span>手机安静着，收藏家的委托随时可能打进来。</span></div>';
   }
   const evs = [];
-  if(S.discount && S.discount < 1) evs.push('竞价场限时折扣：今日起拍 7 折');
+  if(S.discount && S.discount < 1) evs.push('拍卖行限时折扣：今日起拍 7 折');
   if((S.streak||0) >= 2) evs.push('连败逆袭：连亏 '+S.streak+' 场，开箱极品概率临时提升');
   const evHtml = evs.length ? evs.map(x=>'<div class="item"><span>'+x+'</span></div>').join('')
                             : '<div class="item"><span>今天风平浪静。</span></div>';
@@ -5872,7 +5872,7 @@ function renderCourier(){
   $('#scene-courier').innerHTML =
     banner('courier', MAPS[S.map].name, sceneSub('courier')) +
     '<div class="card"><h3>今日经营</h3>' +
-      '<p>房租 <b>'+money(rent())+'</b>/天 · 下次竞价会 <b>'+(daysToAuction()===0?'今天':daysToAuction()+' 天后')+'</b></p>' +
+      '<p>房租 <b>'+money(rent())+'</b>/天 · 下次拍卖会 <b>'+(daysToAuction()===0?'今天':daysToAuction()+' 天后')+'</b></p>' +
       '<button class="btn" onclick="nextDay()" '+(S.didWork?'':'disabled')+'>'+
         (S.didWork?'打烊 · 进入下一天，刷新包裹池':'今天还没开张，不能打烊')+'</button>' +
     '</div>' +
@@ -5928,7 +5928,7 @@ function probeUp(){
 function renderAuction(){
   const A = S.auction;
   if(A && (!A.ais || !A.tier || typeof A.leader === 'undefined')){
-    S.auction = null;  /* 残缺竞价状态直接清场，不让渲染崩掉 */
+    S.auction = null;  /* 残缺拍卖状态直接清场，不让渲染崩掉 */
   }
   const A2 = S.auction;
   if(A2 && A2.done){
@@ -5993,10 +5993,10 @@ function renderAuction(){
 
   if(!isAuctionDay()){
     $('#scene-auction').innerHTML =
-      banner('auction','仓库竞价场', sceneSub('auction')) +
+      banner('auction','仓库拍卖行', sceneSub('auction')) +
       mapToggleBar() +
       '<div class="card"><h3>今日休市 <span class="tag">还有 '+daysToAuction()+' 天</span></h3>' +
-        '<p>竞价会每 '+AUCTION_EVERY+' 天开一场；当前地图【'+m.name+'】'+m.desc+'。</p>' +
+        '<p>拍卖会每 '+AUCTION_EVERY+' 天开一场；当前地图【'+m.name+'】'+m.desc+'。</p>' +
         '<button class="btn ghost" onclick="switchTab(\'courier\')">去快递站拆箱子</button>' +
       '</div>';
     return;
@@ -6004,7 +6004,7 @@ function renderAuction(){
 
   const left = S.offers.filter(o => !o.used).length;
   $('#scene-auction').innerHTML =
-    banner('auction', m.name + ' · 竞价会', m.desc) +
+    banner('auction', m.name + ' · 拍卖会', m.desc) +
     mapToggleBar() +
     '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
       '<div class="rk"><b>七成五靠谱</b><span>75% · 实价 0.2–2 倍</span></div>' +
