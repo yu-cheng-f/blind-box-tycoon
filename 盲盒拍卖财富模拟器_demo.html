@@ -892,7 +892,7 @@ function genBoxLoot(price, mk, mode){
   }
   let cat = pick(BASE_CATS);
   /* V4.48：后期地图有 14% 的箱子摸到军品部件，前期地图一件不出 */
-  if(!cat.paint && isLateMap(S.map) && Math.random() < 0.14) cat = pick(MIL_CATS);
+  if(!cat.paint && isLateMap(mk || S.map) && Math.random() < 0.14) cat = pick(MIL_CATS);   /* 认箱子的地图，不是你站着的地图 */
   if(cat.paint) return { type:'paint', paint:genPaint(), ps: (big ? ps * 0.6 : ps) * (1 - 0.45 * heat), cap: hard, big, pity:pityUsed };
   const era = weightedPick(ERAS);
   let g = rollGrade();               /* V4.18：所有箱子同一套品级概率 */
