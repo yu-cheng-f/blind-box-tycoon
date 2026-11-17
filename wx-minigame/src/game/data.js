@@ -1301,7 +1301,7 @@ function freshState(){
     age:22, divGot:0, ms:{}, msMiss:{}, lifeCD:{},
     /* V4.41 街区与支线：traffic 是整条老街的人气系数（影响卖价），
        dist 片区承包、street 老街改造、zhou 老周终局、exh 主题展 */
-    traffic:1, dist:null, street:null, zhou:null, exh:{}, exhPerm:0, story:{}, econ:'balanced', colDone:{}, colEmblems:{}, relic:false,
+    traffic:1, dist:null, street:null, zhou:null, exh:{}, exhPerm:0, story:{}, econ:'balanced', econTrial:0, _adTx:[], colDone:{}, colEmblems:{}, relic:false,
     log:[]
   };
 }
@@ -1740,7 +1740,15 @@ const ECON_MODES = {
   rich:     { k:'rich',     n:'爽感版', tag:'门票线性暴涨',
     d:'每件馆藏都按估值的 1/15 天天结算，馆越大日进越多，不设递减。数字涨得最猛，适合躺着数钱；代价是二三十天之后钱就不再是约束。' }
 };
-function econMode(){ return (S && ECON_MODES[S.econ]) ? S.econ : 'balanced'; }
+/* ===== V4.50：切换权收回，只留「试营业」一条限时通道 =====
+   玩家侧不再出现「经济模式 / 平衡版 / 爽感版」。默认平衡；看激励视频免 3 天全额结算；到期自动回落。
+   S.econ==='rich' 保留为永久解锁（内测 ?econ=rich 与老档用）。 */
+function econPaid(){ return !!(S && S.econ === 'rich'); }
+function econTrialLeft(){
+  if(!S || !S.econTrial) return 0;
+  return Math.max(0, (S.econTrial | 0) - (S.day | 0) + 1);
+}
+function econMode(){ return (econPaid() || econTrialLeft() > 0) ? 'rich' : 'balanced'; }
 function econDef(){ return ECON_MODES[econMode()]; }
 function applyEconParam(){
   if(typeof location === 'undefined' || !S) return;
@@ -1753,10 +1761,63 @@ function applyEconParam(){
   S._econFrom = tag;
   S.econ = m[1];
 }
-function setEcon(m){
-  if(!ECON_MODES[m] || econMode() === m) return;
-  S.econ = m; saveGame(); renderAll();
-  say('经济模式切到「' + ECON_MODES[m].n + '」· ' + ECON_MODES[m].tag + ' · 当前每日门票 ' + money(ticketPay()));
+function setEcon(m){   /* 内测接口，界面不再调用 */
+  if(!ECON_MODES[m]) return;
+  S.econ = (m === 'rich') ? 'rich' : 'balanced';
+  if(m === 'balanced') S.econTrial = 0;
+  saveGame(); renderAll();
+  say('手感切到「' + ECON_MODES[m].n + '」 · 每日门票 ' + money(ticketPay()));
+}
+/* ===== 广告桥：小游戏端走激励视频；H5 单文件里是同名 mock ===== */
+const AdBridge = {
+  ready(){ return typeof wx !== 'undefined' && wx && typeof wx.createRewardedVideoAd === 'function'; },
+  show(opt){
+    opt = opt || {};
+    return new Promise(function(resolve){
+      let ad = null;
+      try{ ad = wx.createRewardedVideoAd({ adUnitId: opt.unitId || '' }); }catch(e){ ad = null; }
+      if(!ad){ resolve({ ok:false }); return; }
+      const clean = function(){ try{ ad.offClose(onClose); ad.offError(onErr); }catch(e){} };
+      const onClose = function(res){
+        clean();
+        const done = !res || res.isEnded !== false;   /* 老版本无 isEnded，按看完处理 */
+        resolve({ ok:done, txId: opt.txId || ('wxad-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)) });
+      };
+      const onErr = function(){ clean(); resolve({ ok:false }); };
+      ad.onClose(onClose); ad.onError(onErr);
+      ad.show().catch(function(){
+        ad.load().then(function(){ return ad.show(); }).catch(function(){ clean(); resolve({ ok:false }); });
+      });
+    });
+  }
+};
+function grantEconTrial(txId, days){
+  if(txId && (S._adTx || []).indexOf(txId) >= 0) return false;
+  S._adTx = (S._adTx || []).concat(txId ? [txId] : []).slice(-12);
+  const base = Math.max(S.day | 0, (S.econTrial | 0) + 1);
+  S.econTrial = base + (days || 3) - 1;
+  saveGame(); renderAll();
+  return true;
+}
+function watchAdEconTrial(){
+  const left = econTrialLeft();
+  if(left > 0){ say('试营业还剩 ' + left + ' 天，到期再开。'); return; }
+  if(!AdBridge.ready()){ say('广告位还没接上，先在演示环境里试试。'); return; }
+  AdBridge.show({ placement:'econTrial' }).then(function(r){
+    if(!r || !r.ok){ say('广告没看完，这次不算。'); return; }
+    if(!grantEconTrial(r.txId, 3)) return;
+    say('试营业开始：3 天内门票全额结算，到第 ' + (S.econTrial + 1) + ' 天恢复。', true);
+    renderAll();
+  });
+}
+function econTrialCard(){
+  const left = econTrialLeft();
+  if(econPaid()) return '';
+  if(left > 0) return '<div class="card"><h3>试营业 <span class="tag y">还剩 ' + left + ' 天</span></h3>' +
+    '<p class="sub" style="margin:0">每件馆藏都按估值的 1/15 全额结算，不打折。到第 ' + (S.econTrial + 1) + ' 天自动恢复逐件递减。</p></div>';
+  return '<div class="card"><h3>试营业 <span class="tag">未开启</span></h3>' +
+    '<p class="sub" style="margin:0 0 9px">三天之内，每件馆藏都按估值 1/15 全额结算，不打折——馆越大，日票涨得越猛。到期自动回到逐件递减。</p>' +
+    '<button class="btn" onclick="watchAdEconTrial()">看一段广告 · 免费开 3 天</button></div>';
 }
 function museumTicketOf(value, name){
   const t = Math.max(2, Math.round((value || 0) / 15));
@@ -3554,16 +3615,8 @@ function renderMe(){
     '</div></div>';
 
   /* V4.47 经济模式：一局里随时可切，两种手感共用同一份存档 */
-  const em = econDef();
-  const econCard = '<div class="card sec"><div class="sec-h"><b>经济模式</b><span class="tag ' + (econMode() === 'rich' ? 'y' : '') + '">' + em.n + '</span></div>' +
-    '<div class="sec-b"><p class="sub" style="line-height:1.85;margin:0 0 6px">' + em.d + '</p>' +
-    '<p class="sub">当前馆藏 <b>' + S.museum.length + '</b> 件 · 每天门票 <b style="color:#d8b45c">' + money(ticketPay()) + '</b></p>' +
-    '<div class="row" style="gap:8px;margin-top:8px">' +
-      '<button class="btn' + (econMode() === 'balanced' ? '' : ' ghost') + '" onclick="setEcon(\'balanced\')">平衡版</button>' +
-      '<button class="btn' + (econMode() === 'rich' ? '' : ' ghost') + '" onclick="setEcon(\'rich\')">爽感版</button>' +
-    '</div></div></div>';
-
-  el.innerHTML = card + home + fortuneCard + asset + econCard + stat + logCard;
+  /* V4.50：「经济模式」切换卡已下线，入口只剩博物馆页的试营业 */
+  el.innerHTML = card + home + fortuneCard + asset + stat + logCard;
 }
 /* 人才班底弹窗：小院「正屋 · 人才」进入；上阵/升级后原地刷新 */
 function openTalentPanel(){
@@ -5493,6 +5546,7 @@ function settleDay(){
     if(x.hist.length > 40) x.hist.shift();
   });
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
+  if(S.econTrial && S.day > S.econTrial){ S.econTrial = 0; say('试营业结束，门票回到逐件递减。'); }
   if(seasonOf(S.day) !== seasonOf(S.day - 1)){
     const sn = seasonOf(S.day);
     say('时令 · ' + sn.tip);
@@ -5747,7 +5801,7 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票 <b>'+money(t)+'</b> · '+(econMode()==='rich'?'估值 6.7%/天 · 爽感版不递减':'估值 6.7%/天 · 平衡版逐件递减')+'</p>' +
+      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+'</p>' +
       (S.museum.length ? (function(){ const tr = museumTicketRows(); return S.museum.map(function(m, i){
         return '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
           (uniqOfName(m.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(m.name).legend ? '传世' : '孤品') + '</span>' : '') +
@@ -5757,6 +5811,7 @@ function renderMuseum(){
       }).join(''); })()
         : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
+    econTrialCard() +
     (function(){
       const run = exhRun();
       const doneN = EXHIBITS.filter(exhDone).length;
@@ -6263,5 +6318,5 @@ if(location.hash === '#quick'){ bootSkip(); } else { bootStart(); }   /* #quick 
 window.addEventListener('hashchange', function(){ if(location.hash === '#quick') bootSkip(); });
 
 
-;(function(){ var d={}; var ns=['seriesNeed','seriesCount','seriesDone','colCheck','emblemCount','claimRelic','seriesCardHTML','isLateMap','partSetOf','isPartName','partSetState','synthSet','synthCardHTML','econMode','econDef','setEcon','museumTicketRows','applyEconParam','ECON_MODES','TITLE_NAME', 'ac', 'acceptBlackGo', 'achCheck', 'activeBonds', 'advanceStocks', 'afterAI', 'ageOf', 'aiRound', 'allIn', 'auctionCleanup', 'auctionLot', 'auctionWins', 'banner', 'bigAuctionAvail', 'bigBidOpen', 'bigLot', 'bigTierOf', 'birthday', 'boardData', 'boardHTML', 'bootCommit', 'bootEnter', 'bootGender', 'bootPickSlot', 'bootResume', 'bootSkip', 'bootStart', 'bootWipe', 'boxCap', 'boxIco', 'boxPsOf', 'buildStocks', 'buyConfirmEstate', 'buyEstate', 'canUnlock', 'celebrate', 'checkMilestones', 'checkTalentUnlocks', 'checkTitles', 'chooseTalent', 'closeMask', 'closeOutDay', 'closeSummary', 'clues', 'collectDonate', 'collectModal', 'collectSell', 'collectStore', 'commCheck', 'commCur', 'commTxt', 'curSlot', 'daysToAuction', 'delistCheck', 'delistNoticeHTML', 'dexCount', 'dexDiscover', 'dexGoal', 'dexKeyOf', 'dexRw', 'dexSource', 'distGo', 'distPay', 'divBonus', 'doDelist', 'donateStore', 'donateSwap', 'drawKline', 'earlyStage', 'endAuction', 'ensurePool', 'eq', 'equipTitle', 'esc', 'estateHold', 'exhCloseTick', 'exhDone', 'exhGo', 'exhOf', 'exhReady', 'exhRun', 'expandStore', 'fakeBaseOf', 'feeBrief', 'feeLineOf', 'feeOf', 'feeSheet', 'findDexItem', 'fixerMult', 'flash', 'fmtSh', 'fortActive', 'fortAuc', 'fortBox', 'fortMul', 'fortuneDef', 'fortuneName', 'freshState', 'fundDaysOf', 'fundFeeHint', 'fundOpLeft', 'fundSellRate', 'genBoxLoot', 'genGiftLoot', 'genPaint', 'getAvatars', 'giftArt', 'giftScale', 'grandPrize', 'grantGift', 'hasBond', 'hasTalent', 'hideBoot', 'hlTxt', 'holdDayChg', 'holdSellable', 'holdSharesOf', 'holdValueOf', 'hood', 'iconMuseum', 'invHoldValue', 'invOpLeft', 'investUnlocked', 'isAuctionDay', 'isClosed', 'isPaintObj', 'itemArt', 'layoutPark', 'leaveScene', 'lifeGo', 'lifeTick', 'loadGame', 'mapBg', 'mapCardsHtml', 'mapCondItems', 'mapCondText', 'mapIconSvg', 'mapLotK', 'mapProgress', 'mapToggleBar', 'marketHist', 'marketWord', 'maybeCommission', 'minInc', 'money', 'money2', 'museumCheck', 'museumHas', 'museumHasSame', 'museumTicketOf', 'netWorth', 'newGame', 'newsFeedPush', 'nextDay', 'openAch', 'openAlbum', 'openBox', 'openDexItem', 'openMapPicker', 'openRound', 'openTalentPanel', 'openTitles', 'openWardrobe', 'paintNews', 'paintPrices', 'paintSessBar', 'parkTap', 'pctStr', 'pickBox', 'pickTalent', 'pityState', 'playerBid', 'playerPass', 'poolTier', 'prevKey', 'probeBox', 'probeClue', 'probeCost', 'probeUp', 'probeUpCost', 'ptsCap', 'quickSell', 'rainClose', 'rainEnd', 'rainGo', 'rainOpen', 'rainQuit', 'readSlot', 'refreshFinAvg', 'refreshTalentPanel', 'regimeSpan', 'relistStock', 'renameAsk', 'renameGo', 'renderAch', 'renderAll', 'renderAuction', 'renderCourier', 'renderHall', 'renderInvest', 'renderMarket', 'renderMe', 'renderMoney', 'renderMuseum', 'renderStore', 'rent', 'resetGame', 'resetGo', 'resumeGame', 'revealLot', 'rollBigMult', 'rollBigTier', 'rollBlack', 'rollDailyEvent', 'rollFortune', 'rollGrade', 'rollLotMult', 'rollMarket', 'rollMarketDay', 'rollOffers', 'rollPool', 'rollSecRegime', 'rollStockTrend', 'saveGame', 'say', 'sceneSub', 'seasonOf', 'secBias', 'secDayChg', 'secDrift', 'secIndexHist', 'secInit', 'secLocked', 'secMom', 'secMood', 'secPrevOf', 'secRestore', 'secSnapshot', 'sellEstate', 'sellMultJunk', 'sellPrice', 'sellStore', 'sellToVisitor', 'sellVal', 'sessOf', 'sessPhase', 'setBonusOf', 'setCheckAnnounce', 'setCountOf', 'setDefOf', 'setDone', 'setDoneCount', 'setGender', 'setNeed', 'setOutfit', 'setTheme', 'settleDay', 'settleInvests', 'sfx', 'showBlack', 'showBoot', 'showFortune', 'slipOf', 'slotWorth', 'spawnRainBox', 'startAuction', 'startBoxRain', 'stnTap', 'stockTick', 'stockTickOn', 'storyTick', 'streakState', 'streetGo', 'switchMap', 'switchTab', 'talCardHTML', 'talentUpCost', 'tapMap', 'tickStock', 'tickerCelebrate', 'tickerShow', 'ticketPay', 'toggleSound', 'toggleTalent', 'tone', 'tradeGo', 'tradeGoAmt', 'tradeMaxAmt', 'tradePreview', 'tradeQuote', 'tradeSec', 'tradeSetAmt', 'tryGrandShow', 'uniqBaseRatio', 'uniqCardHTML', 'uniqCashOf', 'uniqCostOf', 'uniqEst', 'uniqLose', 'uniqMul', 'uniqOf', 'uniqOfName', 'uniqOffer', 'uniqPool', 'uniqState', 'uniqSync', 'uniqTicketOf', 'uniqWhere', 'unlockHK', 'unlockMap', 'unlockUS', 'updateBoard', 'upgrade', 'upgradeProbe', 'upgradeTalent', 'useFundOp', 'useProbe', 'useSkill', 'waitRound', 'weightedPick', 'winAuction', 'writeSlot', 'zhouGo', 'zhouLoot']; for(var i=0;i<ns.length;i++){ try{ d[ns[i]]=eval(ns[i]); }catch(e){} } var vs=['$', 'SERIES_DEFS','RELIC','PART_PHOTO','PART_SETS','MIL_CATS','BASE_CATS','LATE_MAPS', 'A', 'A2', 'AC', 'ACH_DEFS', 'AI_TYPES', 'ALL_SEC', 'ART', 'AUCTION_EVERY', 'AUCTION_Q', 'AUCTION_SCENES', 'AVATARS', 'BIG_PUSH', 'BIG_TIERS', 'BLACK_SWANS', 'BONDS', 'BOOT_SLOT', 'BOX_PS_PTS', 'BOX_PS_PTS_BIG', 'BOX_TIERS', 'C', 'CATS', 'CHARS', 'CHARS_F', 'COMM_POOL', 'COURIER_POOL', 'CUR_KEY', 'D', 'DEX_CLASS', 'DEX_LIST', 'DEX_STORY', 'ERAS', 'ESTATE_TYPES', 'EXHIBITS', 'F', 'FEE_PLAN', 'FLASH_POOL', 'FORTUNES', 'FORT_DAYS', 'FUND_KINDS', 'FUND_PLAN', 'GRADES', 'GRADE_P', 'H', 'IMG', 'INV_FUND_OPS', 'INV_TAB', 'ITEM_CATS', 'JUNKS', 'L', 'LIFE_EVENTS', 'LOOT_V18', 'M', 'MAPS', 'MAP_ALIAS', 'MAP_ART', 'MAP_BG', 'MAP_ORDER', 'MAP_PREV', 'MASK_CLOSABLE', 'MILESTONES', 'NEWS_DOWN', 'NEWS_UP', 'OUTFITS', 'P', 'PACK_SCENES', 'PAINTERS', 'PAINT_DIRECT', 'PAINT_TITLES', 'PARK_DESC', 'PARK_HOTS', 'PHOTO', 'PPRE', 'PROBES', 'R', 'RAIN', 'RAIN_CASH_MAX', 'ROLE_META', 'RULES', 'S', 'SAVE_KEY', 'SCENE_NAMES', 'SCENE_SUBS', 'SCENE_TABS', 'SEASONS', 'SECTORS', 'SEC_META', 'SEC_WORDS', 'SET_DEFS', 'SKILLS', 'SLOT_KEYS', 'ST', 'START_MONEY', 'STN_SHORT', 'STOCK_SUF', 'T', 'TABS', 'TALENTS', 'TALENT_LV_COST', 'TICKS_PER_DAY', 'TIER_ORD', 'TITLES', 'TITLE_RAR', 'U', 'UNIQUES', 'UNIQ_TIP', 'W', '_A', '_TIER', '_am', '_avs', '_f', '_fd', '_genBoxLoot0', '_lm', '_lm2', '_logCleaned', '_logRaw', '_q', '_tickTimer', 'a', 'act', 'add', 'after', 'agLv', 'ai', 'aiEst', 'aiRow', 'ais', 'alive', 'aliveN', 'all', 'am', 'amt', 'apLv', 'arr', 'asset', 'aucV', 'avail', 'b', 'back', 'badge', 'base', 'baseErr', 'baseV', 'bb', 'before', 'beta', 'bias', 'bid', 'big', 'bigIdx', 'bondHit', 'bonds', 'boost', 'box', 'boxes', 'bt', 'bull', 'buy', 'bw', 'c', 'c1', 'c2', 'c3', 'c4', 'c5', 'can', 'cands', 'cap', 'capMult', 'capRaw', 'card', 'cash', 'cashV', 'cast', 'cat', 'catHue', 'catKey', 'catOf', 'cats', 'cc', 'ce', 'ceiling', 'cev', 'chars', 'chg', 'ck', 'clone', 'closeRound', 'closedNow', 'cls', 'clues', 'col', 'coldA', 'cols', 'comHtml', 'comm', 'cond', 'conds', 'conf', 'cost', 'costTxt', 'courierV', 'ctx', 'cur', 'cw', 'd', 'd0', 'd30', 'dHtml', 'data', 'day', 'dayChg', 'dc', 'dec', 'detail', 'dev', 'dexC', 'disc', 'distV', 'div', 'done', 'doneN', 'drift', 'dw', 'e', 'el', 'era', 'err', 'est', 'ev', 'evHtml', 'evs', 'f', 'fat', 'fee', 'feeHtml', 'feeRows', 'filled', 'fin', 'fine', 'fk', 'fl', 'fl2', 'flag', 'floor', 'floorR', 'floors', 'forcedEarly', 'fortuneCard', 'from', 'frozen', 'fs', 'full', 'g', 'gBoost', 'gain', 'gd', 'get', 'gone', 'got', 'grid', 'gross', 'guard', 'h', 'hard', 'have', 'he', 'heat', 'held', 'here', 'hi', 'hist', 'hit', 'hle', 'hold', 'holdV', 'home', 'hotA', 'hotList', 'hpl', 'hsK', 'html', 'hue', 'i', 'idx', 'idxs', 'inp', 'int', 'intro', 'invHtml', 'isBuy', 'isFund', 'isPrint', 'isScene', 'isSel', 'isTrue', 'it', 'items', 'iv', 'j', 'junk', 'k', 'key', 'kind', 'last', 'lead', 'leadAi', 'left', 'leftAt', 'legacy', 'legendN', 'len', 'lim', 'list', 'lock', 'lockTxt', 'locked', 'logCard', 'logs', 'loot', 'lot', 'lp', 'lv', 'm', 'mag', 'main', 'mask', 'max', 'maxAmt', 'mck', 'me', 'mh', 'mine', 'miss', 'mk', 'mkt', 'mm', 'moved', 'mult', 'musV', 'mv', 'mw', 'n', 'name', 'name2', 'nb', 'need', 'neg', 'net', 'next', 'nextAucDay', 'nm', 'nmEl', 'now', 'nowF', 'np', 'nw', 'nwv', 'o', 'offer', 'ok', 'old', 'oldSh', 'oldT', 'on', 'opened', 'order', 'othV', 'out', 'own', 'ownC', 'ox', 'p', 'p0', 'pad', 'passTxt', 'pb', 'pct', 'pe', 'pf', 'ph', 'phC', 'phN', 'pick', 'pityUsed', 'pool', 'poor', 'pr', 'prev', 'prevStreak', 'price', 'probed', 'profit', 'prog', 'ps', 'pshowDef', 'pts', 'pu', 'push', 'put', 'putU', 'pv', 'px', 'py', 'q', 'r', 'rank', 'rar', 'raw', 'redHtml', 'ref', 'rentV', 'rep', 'rescue', 'rescueIdx', 'rg', 'risk', 'risky', 'rnd', 'role', 'row', 'rows', 'rp', 'run', 'rw', 's', 'sP', 'scan', 'sd', 'seal', 'sec', 'secFee', 'secLock', 'secN', 'secs', 'seed', 'seen', 'segs', 'sel', 'sf', 'sg', 'sh', 'sh0', 'shock', 'shownMoney', 'sig0', 'sk', 'slip', 'slipTxt', 'sn', 'snap', 'solo', 'sp', 'span', 'spark', 'spawned', 'special', 'src', 'st', 'stalled', 'stat', 'step', 'stepR', 'stocks', 'storeV', 'sum', 'sv', 'sw', 't', 't3', 'tagC', 'tagCls', 'take', 'tal', 'target', 'tax', 'team', 'teamNames', 'tf', 'tgt', 'tick', 'tickerLockUntil', 'tit', 'tk', 'tot', 'totHold', 'total', 'totalRent', 'tp', 'tpl', 'tt', 'ttNow', 'tv', 'tw', 'txt', 'u', 'um', 'unlocked', 'up', 'upCost', 'uq', 'uq0', 'uqd', 'uqs', 'used', 'usedCat', 'v', 'value', 'view', 'visitor', 'vm', 'w', 'waitDays', 'want', 'warn', 'wasTick', 'watcher', 'wrap', 'wt', 'x', 'x0', 'xx', 'y', 'yp', 'yr']; for(var j=0;j<vs.length;j++){ try{ d[vs[j]]=eval(vs[j]); }catch(e){} } if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();
+;(function(){ var d={}; var ns=['seriesNeed','seriesCount','seriesDone','colCheck','emblemCount','claimRelic','seriesCardHTML','isLateMap','partSetOf','isPartName','partSetState','synthSet','synthCardHTML','econMode','econDef','setEcon','econPaid','econTrialLeft','econTrialCard','watchAdEconTrial','grantEconTrial','AdBridge','museumTicketRows','applyEconParam','ECON_MODES','TITLE_NAME', 'ac', 'acceptBlackGo', 'achCheck', 'activeBonds', 'advanceStocks', 'afterAI', 'ageOf', 'aiRound', 'allIn', 'auctionCleanup', 'auctionLot', 'auctionWins', 'banner', 'bigAuctionAvail', 'bigBidOpen', 'bigLot', 'bigTierOf', 'birthday', 'boardData', 'boardHTML', 'bootCommit', 'bootEnter', 'bootGender', 'bootPickSlot', 'bootResume', 'bootSkip', 'bootStart', 'bootWipe', 'boxCap', 'boxIco', 'boxPsOf', 'buildStocks', 'buyConfirmEstate', 'buyEstate', 'canUnlock', 'celebrate', 'checkMilestones', 'checkTalentUnlocks', 'checkTitles', 'chooseTalent', 'closeMask', 'closeOutDay', 'closeSummary', 'clues', 'collectDonate', 'collectModal', 'collectSell', 'collectStore', 'commCheck', 'commCur', 'commTxt', 'curSlot', 'daysToAuction', 'delistCheck', 'delistNoticeHTML', 'dexCount', 'dexDiscover', 'dexGoal', 'dexKeyOf', 'dexRw', 'dexSource', 'distGo', 'distPay', 'divBonus', 'doDelist', 'donateStore', 'donateSwap', 'drawKline', 'earlyStage', 'endAuction', 'ensurePool', 'eq', 'equipTitle', 'esc', 'estateHold', 'exhCloseTick', 'exhDone', 'exhGo', 'exhOf', 'exhReady', 'exhRun', 'expandStore', 'fakeBaseOf', 'feeBrief', 'feeLineOf', 'feeOf', 'feeSheet', 'findDexItem', 'fixerMult', 'flash', 'fmtSh', 'fortActive', 'fortAuc', 'fortBox', 'fortMul', 'fortuneDef', 'fortuneName', 'freshState', 'fundDaysOf', 'fundFeeHint', 'fundOpLeft', 'fundSellRate', 'genBoxLoot', 'genGiftLoot', 'genPaint', 'getAvatars', 'giftArt', 'giftScale', 'grandPrize', 'grantGift', 'hasBond', 'hasTalent', 'hideBoot', 'hlTxt', 'holdDayChg', 'holdSellable', 'holdSharesOf', 'holdValueOf', 'hood', 'iconMuseum', 'invHoldValue', 'invOpLeft', 'investUnlocked', 'isAuctionDay', 'isClosed', 'isPaintObj', 'itemArt', 'layoutPark', 'leaveScene', 'lifeGo', 'lifeTick', 'loadGame', 'mapBg', 'mapCardsHtml', 'mapCondItems', 'mapCondText', 'mapIconSvg', 'mapLotK', 'mapProgress', 'mapToggleBar', 'marketHist', 'marketWord', 'maybeCommission', 'minInc', 'money', 'money2', 'museumCheck', 'museumHas', 'museumHasSame', 'museumTicketOf', 'netWorth', 'newGame', 'newsFeedPush', 'nextDay', 'openAch', 'openAlbum', 'openBox', 'openDexItem', 'openMapPicker', 'openRound', 'openTalentPanel', 'openTitles', 'openWardrobe', 'paintNews', 'paintPrices', 'paintSessBar', 'parkTap', 'pctStr', 'pickBox', 'pickTalent', 'pityState', 'playerBid', 'playerPass', 'poolTier', 'prevKey', 'probeBox', 'probeClue', 'probeCost', 'probeUp', 'probeUpCost', 'ptsCap', 'quickSell', 'rainClose', 'rainEnd', 'rainGo', 'rainOpen', 'rainQuit', 'readSlot', 'refreshFinAvg', 'refreshTalentPanel', 'regimeSpan', 'relistStock', 'renameAsk', 'renameGo', 'renderAch', 'renderAll', 'renderAuction', 'renderCourier', 'renderHall', 'renderInvest', 'renderMarket', 'renderMe', 'renderMoney', 'renderMuseum', 'renderStore', 'rent', 'resetGame', 'resetGo', 'resumeGame', 'revealLot', 'rollBigMult', 'rollBigTier', 'rollBlack', 'rollDailyEvent', 'rollFortune', 'rollGrade', 'rollLotMult', 'rollMarket', 'rollMarketDay', 'rollOffers', 'rollPool', 'rollSecRegime', 'rollStockTrend', 'saveGame', 'say', 'sceneSub', 'seasonOf', 'secBias', 'secDayChg', 'secDrift', 'secIndexHist', 'secInit', 'secLocked', 'secMom', 'secMood', 'secPrevOf', 'secRestore', 'secSnapshot', 'sellEstate', 'sellMultJunk', 'sellPrice', 'sellStore', 'sellToVisitor', 'sellVal', 'sessOf', 'sessPhase', 'setBonusOf', 'setCheckAnnounce', 'setCountOf', 'setDefOf', 'setDone', 'setDoneCount', 'setGender', 'setNeed', 'setOutfit', 'setTheme', 'settleDay', 'settleInvests', 'sfx', 'showBlack', 'showBoot', 'showFortune', 'slipOf', 'slotWorth', 'spawnRainBox', 'startAuction', 'startBoxRain', 'stnTap', 'stockTick', 'stockTickOn', 'storyTick', 'streakState', 'streetGo', 'switchMap', 'switchTab', 'talCardHTML', 'talentUpCost', 'tapMap', 'tickStock', 'tickerCelebrate', 'tickerShow', 'ticketPay', 'toggleSound', 'toggleTalent', 'tone', 'tradeGo', 'tradeGoAmt', 'tradeMaxAmt', 'tradePreview', 'tradeQuote', 'tradeSec', 'tradeSetAmt', 'tryGrandShow', 'uniqBaseRatio', 'uniqCardHTML', 'uniqCashOf', 'uniqCostOf', 'uniqEst', 'uniqLose', 'uniqMul', 'uniqOf', 'uniqOfName', 'uniqOffer', 'uniqPool', 'uniqState', 'uniqSync', 'uniqTicketOf', 'uniqWhere', 'unlockHK', 'unlockMap', 'unlockUS', 'updateBoard', 'upgrade', 'upgradeProbe', 'upgradeTalent', 'useFundOp', 'useProbe', 'useSkill', 'waitRound', 'weightedPick', 'winAuction', 'writeSlot', 'zhouGo', 'zhouLoot']; for(var i=0;i<ns.length;i++){ try{ d[ns[i]]=eval(ns[i]); }catch(e){} } var vs=['$', 'SERIES_DEFS','RELIC','PART_PHOTO','PART_SETS','MIL_CATS','BASE_CATS','LATE_MAPS', 'A', 'A2', 'AC', 'ACH_DEFS', 'AI_TYPES', 'ALL_SEC', 'ART', 'AUCTION_EVERY', 'AUCTION_Q', 'AUCTION_SCENES', 'AVATARS', 'BIG_PUSH', 'BIG_TIERS', 'BLACK_SWANS', 'BONDS', 'BOOT_SLOT', 'BOX_PS_PTS', 'BOX_PS_PTS_BIG', 'BOX_TIERS', 'C', 'CATS', 'CHARS', 'CHARS_F', 'COMM_POOL', 'COURIER_POOL', 'CUR_KEY', 'D', 'DEX_CLASS', 'DEX_LIST', 'DEX_STORY', 'ERAS', 'ESTATE_TYPES', 'EXHIBITS', 'F', 'FEE_PLAN', 'FLASH_POOL', 'FORTUNES', 'FORT_DAYS', 'FUND_KINDS', 'FUND_PLAN', 'GRADES', 'GRADE_P', 'H', 'IMG', 'INV_FUND_OPS', 'INV_TAB', 'ITEM_CATS', 'JUNKS', 'L', 'LIFE_EVENTS', 'LOOT_V18', 'M', 'MAPS', 'MAP_ALIAS', 'MAP_ART', 'MAP_BG', 'MAP_ORDER', 'MAP_PREV', 'MASK_CLOSABLE', 'MILESTONES', 'NEWS_DOWN', 'NEWS_UP', 'OUTFITS', 'P', 'PACK_SCENES', 'PAINTERS', 'PAINT_DIRECT', 'PAINT_TITLES', 'PARK_DESC', 'PARK_HOTS', 'PHOTO', 'PPRE', 'PROBES', 'R', 'RAIN', 'RAIN_CASH_MAX', 'ROLE_META', 'RULES', 'S', 'SAVE_KEY', 'SCENE_NAMES', 'SCENE_SUBS', 'SCENE_TABS', 'SEASONS', 'SECTORS', 'SEC_META', 'SEC_WORDS', 'SET_DEFS', 'SKILLS', 'SLOT_KEYS', 'ST', 'START_MONEY', 'STN_SHORT', 'STOCK_SUF', 'T', 'TABS', 'TALENTS', 'TALENT_LV_COST', 'TICKS_PER_DAY', 'TIER_ORD', 'TITLES', 'TITLE_RAR', 'U', 'UNIQUES', 'UNIQ_TIP', 'W', '_A', '_TIER', '_am', '_avs', '_f', '_fd', '_genBoxLoot0', '_lm', '_lm2', '_logCleaned', '_logRaw', '_q', '_tickTimer', 'a', 'act', 'add', 'after', 'agLv', 'ai', 'aiEst', 'aiRow', 'ais', 'alive', 'aliveN', 'all', 'am', 'amt', 'apLv', 'arr', 'asset', 'aucV', 'avail', 'b', 'back', 'badge', 'base', 'baseErr', 'baseV', 'bb', 'before', 'beta', 'bias', 'bid', 'big', 'bigIdx', 'bondHit', 'bonds', 'boost', 'box', 'boxes', 'bt', 'bull', 'buy', 'bw', 'c', 'c1', 'c2', 'c3', 'c4', 'c5', 'can', 'cands', 'cap', 'capMult', 'capRaw', 'card', 'cash', 'cashV', 'cast', 'cat', 'catHue', 'catKey', 'catOf', 'cats', 'cc', 'ce', 'ceiling', 'cev', 'chars', 'chg', 'ck', 'clone', 'closeRound', 'closedNow', 'cls', 'clues', 'col', 'coldA', 'cols', 'comHtml', 'comm', 'cond', 'conds', 'conf', 'cost', 'costTxt', 'courierV', 'ctx', 'cur', 'cw', 'd', 'd0', 'd30', 'dHtml', 'data', 'day', 'dayChg', 'dc', 'dec', 'detail', 'dev', 'dexC', 'disc', 'distV', 'div', 'done', 'doneN', 'drift', 'dw', 'e', 'el', 'era', 'err', 'est', 'ev', 'evHtml', 'evs', 'f', 'fat', 'fee', 'feeHtml', 'feeRows', 'filled', 'fin', 'fine', 'fk', 'fl', 'fl2', 'flag', 'floor', 'floorR', 'floors', 'forcedEarly', 'fortuneCard', 'from', 'frozen', 'fs', 'full', 'g', 'gBoost', 'gain', 'gd', 'get', 'gone', 'got', 'grid', 'gross', 'guard', 'h', 'hard', 'have', 'he', 'heat', 'held', 'here', 'hi', 'hist', 'hit', 'hle', 'hold', 'holdV', 'home', 'hotA', 'hotList', 'hpl', 'hsK', 'html', 'hue', 'i', 'idx', 'idxs', 'inp', 'int', 'intro', 'invHtml', 'isBuy', 'isFund', 'isPrint', 'isScene', 'isSel', 'isTrue', 'it', 'items', 'iv', 'j', 'junk', 'k', 'key', 'kind', 'last', 'lead', 'leadAi', 'left', 'leftAt', 'legacy', 'legendN', 'len', 'lim', 'list', 'lock', 'lockTxt', 'locked', 'logCard', 'logs', 'loot', 'lot', 'lp', 'lv', 'm', 'mag', 'main', 'mask', 'max', 'maxAmt', 'mck', 'me', 'mh', 'mine', 'miss', 'mk', 'mkt', 'mm', 'moved', 'mult', 'musV', 'mv', 'mw', 'n', 'name', 'name2', 'nb', 'need', 'neg', 'net', 'next', 'nextAucDay', 'nm', 'nmEl', 'now', 'nowF', 'np', 'nw', 'nwv', 'o', 'offer', 'ok', 'old', 'oldSh', 'oldT', 'on', 'opened', 'order', 'othV', 'out', 'own', 'ownC', 'ox', 'p', 'p0', 'pad', 'passTxt', 'pb', 'pct', 'pe', 'pf', 'ph', 'phC', 'phN', 'pick', 'pityUsed', 'pool', 'poor', 'pr', 'prev', 'prevStreak', 'price', 'probed', 'profit', 'prog', 'ps', 'pshowDef', 'pts', 'pu', 'push', 'put', 'putU', 'pv', 'px', 'py', 'q', 'r', 'rank', 'rar', 'raw', 'redHtml', 'ref', 'rentV', 'rep', 'rescue', 'rescueIdx', 'rg', 'risk', 'risky', 'rnd', 'role', 'row', 'rows', 'rp', 'run', 'rw', 's', 'sP', 'scan', 'sd', 'seal', 'sec', 'secFee', 'secLock', 'secN', 'secs', 'seed', 'seen', 'segs', 'sel', 'sf', 'sg', 'sh', 'sh0', 'shock', 'shownMoney', 'sig0', 'sk', 'slip', 'slipTxt', 'sn', 'snap', 'solo', 'sp', 'span', 'spark', 'spawned', 'special', 'src', 'st', 'stalled', 'stat', 'step', 'stepR', 'stocks', 'storeV', 'sum', 'sv', 'sw', 't', 't3', 'tagC', 'tagCls', 'take', 'tal', 'target', 'tax', 'team', 'teamNames', 'tf', 'tgt', 'tick', 'tickerLockUntil', 'tit', 'tk', 'tot', 'totHold', 'total', 'totalRent', 'tp', 'tpl', 'tt', 'ttNow', 'tv', 'tw', 'txt', 'u', 'um', 'unlocked', 'up', 'upCost', 'uq', 'uq0', 'uqd', 'uqs', 'used', 'usedCat', 'v', 'value', 'view', 'visitor', 'vm', 'w', 'waitDays', 'want', 'warn', 'wasTick', 'watcher', 'wrap', 'wt', 'x', 'x0', 'xx', 'y', 'yp', 'yr']; for(var j=0;j<vs.length;j++){ try{ d[vs[j]]=eval(vs[j]); }catch(e){} } if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();
 };

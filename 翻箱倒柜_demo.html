@@ -1939,7 +1939,7 @@ function freshState(){
     age:22, divGot:0, ms:{}, msMiss:{}, lifeCD:{},
     /* V4.41 街区与支线：traffic 是整条老街的人气系数（影响卖价），
        dist 片区承包、street 老街改造、zhou 老周终局、exh 主题展 */
-    traffic:1, dist:null, street:null, zhou:null, exh:{}, exhPerm:0, story:{}, econ:'balanced', colDone:{}, colEmblems:{}, relic:false,
+    traffic:1, dist:null, street:null, zhou:null, exh:{}, exhPerm:0, story:{}, econ:'balanced', econTrial:0, _adTx:[], colDone:{}, colEmblems:{}, relic:false,
     log:[]
   };
 }
@@ -2378,7 +2378,16 @@ const ECON_MODES = {
   rich:     { k:'rich',     n:'爽感版', tag:'门票线性暴涨',
     d:'每件馆藏都按估值的 1/15 天天结算，馆越大日进越多，不设递减。数字涨得最猛，适合躺着数钱；代价是二三十天之后钱就不再是约束。' }
 };
-function econMode(){ return (S && ECON_MODES[S.econ]) ? S.econ : 'balanced'; }
+/* ===== V4.50：切换权收回，只留「试营业」一条限时通道 =====
+   玩家侧不再出现「经济模式 / 平衡版 / 爽感版」——那是开发者视角的选择题。
+   现在的规则：默认平衡；看一段激励视频，免 3 天全额结算；到期自动回落。
+   S.econ==='rich' 保留为永久解锁（内测 ?econ=rich 与老档用），不受 3 天限制。 */
+function econPaid(){ return !!(S && S.econ === 'rich'); }
+function econTrialLeft(){
+  if(!S || !S.econTrial) return 0;
+  return Math.max(0, (S.econTrial | 0) - (S.day | 0) + 1);   /* 点广告当天算第 1 天 */
+}
+function econMode(){ return (econPaid() || econTrialLeft() > 0) ? 'rich' : 'balanced'; }
 function econDef(){ return ECON_MODES[econMode()]; }
 function applyEconParam(){
   if(typeof location === 'undefined' || !S) return;
@@ -2391,10 +2400,65 @@ function applyEconParam(){
   S._econFrom = tag;
   S.econ = m[1];
 }
-function setEcon(m){
-  if(!ECON_MODES[m] || econMode() === m) return;
-  S.econ = m; saveGame(); renderAll();
-  say('经济模式切到「' + ECON_MODES[m].n + '」· ' + ECON_MODES[m].tag + ' · 当前每日门票 ' + money(ticketPay()));
+function setEcon(m){   /* 内测接口，界面不再调用；玩家走 AdBridge */
+  if(!ECON_MODES[m]) return;
+  S.econ = (m === 'rich') ? 'rich' : 'balanced';
+  if(m === 'balanced') S.econTrial = 0;
+  saveGame(); renderAll();
+  say('手感切到「' + ECON_MODES[m].n + '」 · 每日门票 ' + money(ticketPay()));
+}
+/* ===== 广告桥：H5 用内置模拟广告，小游戏端整段替换成 createRewardedVideoAd ===== */
+const AdBridge = {
+  ready(){ return true; },
+  show(opt){
+    return new Promise(function(resolve){
+      let left = 3, done = false;
+      const finish = function(){
+        if(done) return; done = true;
+        window.__adSkip = null;
+        try{ closeMask(); }catch(e){}
+        resolve({ ok:true, txId:'h5ad-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) });
+      };
+      const paint = function(){
+        flash('广告位 · 演示环境', '<div class="center" style="padding:10px 0 2px">' +
+          '<div class="sub" style="margin-bottom:8px">正式版这里挂激励视频，看完才发奖</div>' +
+          '<div style="font-size:34px;color:#d8b45c;letter-spacing:3px">' + left + '</div>' +
+          '</div><button class="btn ghost" style="margin-top:12px" onclick="__adSkip&&__adSkip()">跳过演示</button>');
+      };
+      window.__adSkip = finish;
+      paint();
+      const t = setInterval(function(){ left--; if(left <= 0){ clearInterval(t); finish(); } else paint(); }, 1000);
+    });
+  }
+};
+function grantEconTrial(txId, days){
+  if(txId && (S._adTx || []).indexOf(txId) >= 0) return false;   /* 同一张回执不重复发奖 */
+  S._adTx = (S._adTx || []).concat(txId ? [txId] : []).slice(-12);
+  const base = Math.max(S.day | 0, (S.econTrial | 0) + 1);
+  S.econTrial = base + (days || 3) - 1;
+  saveGame(); renderAll();
+  return true;
+}
+function watchAdEconTrial(){
+  const left = econTrialLeft();
+  if(left > 0){ say('试营业还剩 ' + left + ' 天，到期再开。'); return; }
+  if(!AdBridge.ready()){ say('广告暂时拉不到，过会儿再试。'); return; }
+  AdBridge.show({ placement:'econTrial' }).then(function(r){
+    if(!r || !r.ok){ say('广告没看完，这次不算。'); return; }
+    if(!grantEconTrial(r.txId, 3)) return;
+    say('试营业开始：3 天内门票全额结算，到第 ' + (S.econTrial + 1) + ' 天恢复。', true);
+    renderAll();
+  });
+}
+/* 博物馆页的试营业卡：唯一的入口，不在「我的」页出现任何模式字样 */
+function econTrialCard(){
+  const left = econTrialLeft();
+  if(econPaid()) return '';
+  if(left > 0) return '<div class="card"><h3>试营业 <span class="tag y">还剩 ' + left + ' 天</span></h3>' +
+    '<p class="sub" style="margin:0">每件馆藏都按估值的 1/15 全额结算，不打折。到第 ' + (S.econTrial + 1) + ' 天自动恢复逐件递减。</p></div>';
+  return '<div class="card"><h3>试营业 <span class="tag">未开启</span></h3>' +
+    '<p class="sub" style="margin:0 0 9px">三天之内，每件馆藏都按估值 1/15 全额结算，不打折——馆越大，日票涨得越猛。到期自动回到逐件递减。</p>' +
+    '<button class="btn" onclick="watchAdEconTrial()">看一段广告 · 免费开 3 天</button></div>';
 }
 function museumTicketOf(value, name){
   const t = Math.max(2, Math.round((value || 0) / 15));
@@ -4191,17 +4255,8 @@ function renderMe(){
       '</div>' +
     '</div></div>';
 
-  /* V4.47 经济模式：一局里随时可切，两种手感共用同一份存档 */
-  const em = econDef();
-  const econCard = '<div class="card sec"><div class="sec-h"><b>经济模式</b><span class="tag ' + (econMode() === 'rich' ? 'y' : '') + '">' + em.n + '</span></div>' +
-    '<div class="sec-b"><p class="sub" style="line-height:1.85;margin:0 0 6px">' + em.d + '</p>' +
-    '<p class="sub">当前馆藏 <b>' + S.museum.length + '</b> 件 · 每天门票 <b style="color:#d8b45c">' + money(ticketPay()) + '</b></p>' +
-    '<div class="row" style="gap:8px;margin-top:8px">' +
-      '<button class="btn' + (econMode() === 'balanced' ? '' : ' ghost') + '" onclick="setEcon(\'balanced\')">平衡版</button>' +
-      '<button class="btn' + (econMode() === 'rich' ? '' : ' ghost') + '" onclick="setEcon(\'rich\')">爽感版</button>' +
-    '</div></div></div>';
-
-  el.innerHTML = card + home + fortuneCard + asset + econCard + stat + logCard;
+  /* V4.50：「经济模式」切换卡已下线，入口只剩博物馆页的「试营业」（看广告开 3 天） */
+  el.innerHTML = card + home + fortuneCard + asset + stat + logCard;
 }
 /* 人才班底弹窗：小院「正屋 · 人才」进入；上阵/升级后原地刷新 */
 function openTalentPanel(){
@@ -6131,6 +6186,7 @@ function settleDay(){
     if(x.hist.length > 40) x.hist.shift();
   });
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
+  if(S.econTrial && S.day > S.econTrial){ S.econTrial = 0; say('试营业结束，门票回到逐件递减。'); }
   if(seasonOf(S.day) !== seasonOf(S.day - 1)){
     const sn = seasonOf(S.day);
     say('时令 · ' + sn.tip);
@@ -6385,7 +6441,7 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票 <b>'+money(t)+'</b> · '+(econMode()==='rich'?'估值 6.7%/天 · 爽感版不递减':'估值 6.7%/天 · 平衡版逐件递减')+'</p>' +
+      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+'</p>' +
       (S.museum.length ? (function(){ const tr = museumTicketRows(); return S.museum.map(function(m, i){
         return '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
           (uniqOfName(m.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(m.name).legend ? '传世' : '孤品') + '</span>' : '') +
@@ -6395,6 +6451,7 @@ function renderMuseum(){
       }).join(''); })()
         : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
+    econTrialCard() +
     (function(){
       const run = exhRun();
       const doneN = EXHIBITS.filter(exhDone).length;
