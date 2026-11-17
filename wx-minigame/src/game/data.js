@@ -1677,9 +1677,15 @@ const ECON_MODES = {
 function econMode(){ return (S && ECON_MODES[S.econ]) ? S.econ : 'balanced'; }
 function econDef(){ return ECON_MODES[econMode()]; }
 function applyEconParam(){
-  const q = (typeof location !== 'undefined') ? ((location.search || '') + '#' + (location.hash || '')) : '';
+  if(typeof location === 'undefined' || !S) return;
+  const q = (location.search || '') + '#' + (location.hash || '');
   const m = /econ=(balanced|rich)/.exec(q);
-  if(m) S.econ = m[1];
+  if(!m) return;
+  /* 同一条链接只强制一次：否则玩家在游戏内切回平衡版，一刷新又被 URL 拽回爽感版 */
+  const tag = m[1] + '|' + q;
+  if(S._econFrom === tag) return;
+  S._econFrom = tag;
+  S.econ = m[1];
 }
 function setEcon(m){
   if(!ECON_MODES[m] || econMode() === m) return;
