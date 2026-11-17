@@ -218,8 +218,10 @@
       body: function(){
         var s = B.S;
         if(!s.museum.length){ cur.victim = null; return '后窗的插销被剪断，玻璃碎了一地。展柜是空的，你还没什么可偷的。'; }
-        var idx = 0;
-        for(var i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[idx].value) idx = i;
+        var idx = -1;
+        for(var i=0;i<s.museum.length;i++) if(!s.museum[i].relic && (idx < 0 || s.museum[i].value > s.museum[idx].value)) idx = i;
+        if(idx < 0){ cur.victim = null;
+          return '后窗的插销被剪断，玻璃碎了一地。偷的人盯着镇馆之宝看了半天——那台发动机太重，四个人都没抬动，最后空手走了。'; }
         /* 识货的人不挑最贵的，挑最难得的：馆里有孤品就先偷孤品 */
         for(var j=0;j<s.museum.length;j++) if(uniqOfName(s.museum[j].name)){ idx = j; break; }
         cur.victim = idx;
@@ -534,14 +536,16 @@
         return mx >= 30000;
       },
       body: function(){
-        var s = B.S, k = 0, i;
-        for(i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[k].value) k = i;
+        var s = B.S, k = -1, i;
+        for(i=0;i<s.museum.length;i++) if(!s.museum[i].relic && (k < 0 || s.museum[i].value > s.museum[k].value)) k = i;
+        if(k < 0){ st.kind = (st.kind || 0) + 1; B.save();
+          return '老先生在镇馆之宝前站了半小时，最后摇摇头：这件我知道来路，好好摆着吧。'; }
         return '一个拄拐的老先生在展柜前站了半小时，最后抬头问你：【' + s.museum[k].name + '】，卖不卖？他出价不低。';
       },
       choices: [
         { label:'卖', run: function(){
-            var s = B.S, k = 0, i;
-            for(i=1;i<s.museum.length;i++) if(s.museum[i].value > s.museum[k].value) k = i;
+            var s = B.S, k = -1, i;
+            for(i=0;i<s.museum.length;i++) if(!s.museum[i].relic && (k < 0 || s.museum[i].value > s.museum[k].value)) k = i;
             var it = s.museum[k], p = Math.round(it.value * 1.45 / 10) * 10;
             s.museum.splice(k, 1); B.adjust(p);
             return '他数钱的时候手很稳。东西包好，他抱在怀里，走得比来时慢。<br><br>现金 +' + money(p) + ' · 【' + it.name + '】已出手';

@@ -352,11 +352,12 @@ let S = D.S;
   PAINT_TITLES.forEach(t => PPRE.forEach(pre => reach.add(pre + ' 《' + t + '》')));
   JUNKS.forEach(j => reach.add(j.n));
   PART_SETS.forEach(x => reach.add(x.out));
+  reach.add(RELIC.name);   /* 镇馆之宝：兑换获得 */
   const dead = DEX_LIST.filter(d => !reach.has(d.n)).map(d => d.n);
   ck('图鉴 0 条死条目（每条都能拿到）', dead.length === 0,
     dead.slice(0, 5).join(' / ') + '（共 ' + dead.length + '）');
-  ck('图鉴条数 = 222', DEX_LIST.length === 222, DEX_LIST.length);
-  ck('全收集大奖按 222 种等比', dexRw() === Math.round(88888 * 222 / 100 / 5000) * 5000, dexRw());
+  ck('图鉴条数 = 223（含镇馆之宝）', DEX_LIST.length === 223, DEX_LIST.length);
+  ck('全收集大奖按 223 种等比', dexRw() === Math.round(88888 * 223 / 100 / 5000) * 5000, dexRw());
 
   /* 3. 军品只在后期地图掉落 */
   S0.map = 'home';
@@ -396,6 +397,62 @@ let S = D.S;
   ck('组装取回馆藏部件', S0.museum.length === 0, S0.museum.length);
   ck('取回后日票随之下降', ticketPay() < tk0, tk0 + '→' + ticketPay());
   S0.museum = []; S0._pending = null;
+})();
+
+/* ========== 9. V4.49 系列收藏与镇馆之宝 ========== */
+(function(){
+  const S0 = S;
+  ck('系列 7 个、军械系列 15 条',
+    SERIES_DEFS.length === 7 && seriesNeed(SERIES_DEFS[6]) === 15, seriesNeed(SERIES_DEFS[6]));
+  ck('系列奖金全部为正',
+    SERIES_DEFS.every(d => d.cash > 0), SERIES_DEFS.map(d => d.cash).join(','));
+  /* 残次品不计入系列 */
+  S0.museum = [];
+  ['瓷盘 · 民国','瓷盘 · 近代','瓷盘 · 清代','瓷盘 · 明以前','瓷盘 · 现代仿',
+   '小瓷罐 · 清代','小瓷罐 · 近代','小瓷罐 · 民国','小瓷罐 · 明以前','小瓷罐 · 现代仿']
+    .forEach(n => S0.museum.push({ name:n, value:50000, ticket:3333, art:'', swap:0 }));
+  S0.museum.push({ name:'瓷盘 · 残次', value:80, ticket:5, art:'', swap:0 });
+  ck('窑火系列 10/10（残次不计）', seriesCount(SERIES_DEFS[0]) === 10, seriesCount(SERIES_DEFS[0]));
+  /* 集齐发奖幂等 */
+  const m0 = S0.money;
+  S0.colDone = {}; S0.colEmblems = {};
+  colCheck();
+  ck('窑火集齐奖金 88888', S0.money === m0 + 88888, S0.money - m0);
+  ck('窑火徽记发放', S0.colEmblems.kiln === true);
+  const m1 = S0.money;
+  colCheck();
+  ck('重复检查不发奖（幂等）', S0.money === m1, S0.money - m1);
+  ck('徽记计数 1', emblemCount() === 1, emblemCount());
+  /* 徽记不足不能兑换 */
+  S0.relic = false;
+  claimRelic();
+  ck('徽记不足兑换被拒', S0.relic === false, S0.relic);
+  /* 七枚齐 → 兑换 */
+  SERIES_DEFS.forEach(d => { S0.colDone[d.k] = true; S0.colEmblems[d.k] = true; });
+  const m2 = S0.money;
+  claimRelic();
+  ck('镇馆之宝入馆', S0.museum.some(m => m.name === RELIC.name));
+  ck('兑换不发奖金', S0.money === m2, S0.money - m2);
+  ck('镇馆之宝日票封顶 8000（爽感版也封）',
+    museumTicketOf(RELIC.value, RELIC.name) === 8000, museumTicketOf(RELIC.value, RELIC.name));
+  ck('九霄号入图鉴', !!S0.dex[RELIC.name]);
+  /* 失窃保护：绕开镇馆之宝 */
+  S0.museum = S0.museum.filter(m => m.relic);
+  S0.museum.push({ name:'瓷盘 · 清代', value:60000, ticket:4000, art:'', swap:0 });
+  let victim = -1;
+  S0.museum.forEach((m, i) => { if(!m.relic && (victim < 0 || m.value > S0.museum[victim].value)) victim = i; });
+  ck('失窃候选绕开镇馆之宝', S0.museum[victim].name === '瓷盘 · 清代', S0.museum[victim] && S0.museum[victim].name);
+  /* 16 张专属图就位 */
+  ck('16 张军品图注入 PHOTO',
+    ['mil_skin','mil_wing','mil_panel','mil_seat','mil_turret','mil_track','mil_sight','mil_plate',
+     'mil_band','mil_aim','mil_gear','mil_breech','mil_jet','mil_tank','mil_gun','mil_engine']
+      .every(k => PHOTO[k] && PHOTO[k].indexOf('data:image/jpeg;base64,') === 0), '');
+  /* 部件掉落带专属图 */
+  S0.map = 'customs';
+  let hasPhoto = false;
+  for (let i = 0; i < 3000; i++) { const L = genBoxLoot(88888, 'customs'); if (L && L.name === '战机机身蒙皮' && L.photo === 'mil_skin') { hasPhoto = true; break; } }
+  ck('部件掉落带专属 photo 键', hasPhoto);
+  S0.museum = []; S0.colDone = {}; S0.colEmblems = {}; S0.relic = false; S0.dex = {}; S0.map = 'home';
 })();
 
 /* ---------- 输出 ---------- */
