@@ -1962,7 +1962,16 @@ function readSlot(i){
   }catch(e){ return null; }
 }
 function writeSlot(i, data){
-  try{ localStorage.setItem(SLOT_KEYS[i], JSON.stringify(data)); }catch(e){}
+  try{ localStorage.setItem(SLOT_KEYS[i], JSON.stringify(data)); window.__saveFail = false; return true; }
+  catch(e){
+    /* V4.53：写失败不能静默——以前 quota 满了照样假装存好，玩家关掉页面才发现一整局没了 */
+    if(!window.__saveFail){
+      window.__saveFail = true;
+      try{ say('存档写不进去了（浏览器存储已满）。先清理一下浏览器数据，不然这局不会保存。'); }catch(_){}
+    }
+    try{ console.error('save fail', e); }catch(_){}
+    return false;
+  }
 }
 function slotWorth(o){
   if(!o) return 0;
@@ -1997,12 +2006,30 @@ function secRestore(o){
 function saveGame(){
   if(typeof S._slot !== 'number') S._slot = curSlot();
   const snap = Object.assign({}, S);
+  /* V4.53：拍卖状态里 5 个对手头像是 base64（约 100KB），每场都要写一次。
+     存盘时剥离、读档时按序号补回——否则存档体积一路涨到配额上限，之后所有存档静默失败 */
+  if(snap.auction && Array.isArray(snap.auction.ais)){
+    snap.auction = Object.assign({}, snap.auction, {
+      ais: snap.auction.ais.map(function(a){ const c = Object.assign({}, a); delete c.img; return c; })
+    });
+  }
   snap._sec = secSnapshot();
-  writeSlot(S._slot, snap);
+  return writeSlot(S._slot, snap);
+}
+/* 读档后把拍卖状态的对手头像补回来（顺序与 startAuction 里一致） */
+function hydrateAuction(o){
+  if(!o || !o.auction) return o;
+  const A = o.auction;
+  if(!Array.isArray(A.ais) || !A.tier){ o.auction = null; return o; }
+  if(A.done){ o.auction = null; return o; }
+  A.ais.forEach(function(a, i){ if(!a.img) a.img = IMG['av' + ((i % 6) + 1)]; });
+  A.busy = false; A.paused = true;          /* 读过档的场子先停住，等玩家自己举牌 */
+  if(A.phase !== 'ready') A.phase = 'run';
+  return o;
 }
 function loadGame(){
   const o = readSlot(curSlot());
-  if(o){ secRestore(o); return o; }
+  if(o){ hydrateAuction(o); secRestore(o); return o; }
   /* 兼容 V4.1 及更早的单档：直接吞进当前槽 */
   try{
     const t = localStorage.getItem(SAVE_KEY);
@@ -2048,7 +2075,37 @@ function resumeGame(){
   if(!sv){ newGame(); return; }
   S = sv;
   applyEconParam();   /* V4.47：带 ?econ=rich 打开旧档，也照样切过去 */
-  S.auction = null; S.loot = null; delete S._pending; delete S._quick;
+  /* V4.53：这三行以前会「吃掉」一笔钱和一件货——
+     ① S.auction=null：拍卖中途退出/刷新，场子没了，而那件拍品的 used 已经存进档，等于凭空作废；
+     ② delete S._quick：鉴定完点了变现但没走到重绘，这笔钱再也不会入账；
+     ③ delete S._pending：珍品三选一没选完就退出，付了成交价却什么都没拿到。
+     现在的处理：场子接着打；没出手的自动落袋；没处置的先存库房（满了就变现）。 */
+  S.loot = null;
+  if(S.auction && !S.auction.done){
+    S.auction.busy = false; S.auction.paused = true;
+    if(S.auction.phase !== 'ready') S.auction.phase = 'run';
+  } else S.auction = null;
+  if(S._quick != null){
+    const q = Number(S._quick) || 0;
+    if(q > 0){
+      S.money += q; S.dayAuction = (S.dayAuction || 0) + q;
+      say('上次鉴定完没来得及出手，' + money(q) + ' 已经落袋。');
+    }
+    S._quick = null;
+  }
+  if(S._pending){
+    const pd = S._pending;
+    if(S.store.length < S.storeCap){
+      S.store.push({ name:pd.name, base:pd.base, art:pd.art || '', map:MAPS[S.map].name,
+                     uniq:!!pd.uniq, nw:null });
+      say('上次那件【' + pd.name + '】没来得及处置，先存进库房了。');
+    } else {
+      const v2 = Math.round(sellPrice(pd.base) * fixerMult());
+      S.money += v2;
+      say('库房满了，上次那件【' + pd.name + '】已按行情出手，到手 ' + money(v2) + '。');
+    }
+    S._pending = null;
+  }
   delete S._black; delete S._visitor;   /* 当日瞬态事件不跨页存活，防止死引用挡住上门收购 */
   if(!TALENTS[S.talent]) S.talent = null;  /* 旧档 talent 键失效时重选 */
   /* 旧档博物馆日票按新规则（估值 1/15）迁移重算 */
@@ -2951,7 +3008,7 @@ function collectSell(){
   if(o.src === 'auction') S.dayAuction = (S.dayAuction || 0) + v;
   say('出售【' + o.name + '】，到手 ' + money(v) + (isPaintObj(o) ? ' · 名画直售折价，下次试试拍卖' : '') + (setBonusOf(o.name) > 1 ? ' · 套装加成 ×' + setBonusOf(o.name).toFixed(2) : ''));
   auctionCleanup();
-  S._pending = null; closeMask(); renderAll();
+  S._pending = null; saveGame(); closeMask(); renderAll();
 }
 function collectStore(){
   const o = S._pending;
@@ -3164,7 +3221,7 @@ function collectDonate(){
   colCheck();   /* V4.49 系列集齐：策展奖金 + 徽记 */
   commCheck();
   auctionCleanup();
-  S._pending = null; closeMask(); renderAll();
+  S._pending = null; saveGame(); closeMask(); renderAll();
 }
 
 function upgrade(){
@@ -3545,8 +3602,8 @@ function startAuction(offer){
     passed: ais.map(function(){ return false; }), out: ais.map(function(){ return false; }),
     usedSkills:{},
     ais: ais,
-    round:0, phase:'open', duelCalls:0,
-    done:false, busy:false, reveal:false, accurate:false
+    round:0, phase:'ready', duelCalls:0, _oi: S.offers.indexOf(offer),
+    done:false, busy:false, paused:false, reveal:false, accurate:false
   };
   if(offer.legend) say('传世：【' + offer.tier.name + '】· 图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。行里说，这件东西上一次露面，是三十年前。');
   else if(offer.uniq) say('孤品：【' + offer.tier.name + '】· 世上仅此一件，图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
@@ -3554,7 +3611,19 @@ function startAuction(offer){
   say((offer.trap ? '传闻【' + t.name + '】是做局的局中局，便宜有诈，也可能真是漏儿。' : '进入【' + t.name + '】竞拍') +
     ' · 落槌才付款 · 战术点 ' + (S.ptsBank||0) + '/' + ptsCap());
   switchTab('auction'); renderAll();
-  setTimeout(openRound, 420);
+  saveGame();   /* V4.53：进场即落盘——中途退出/刷新，场子还在，拍品不作废 */
+  say('拍卖师起拍 ' + money(base) + '。你自己开价，不举牌就退场——拍品还挂着。');
+}
+
+/* V4.53：还没举牌就退场——拍品还原回货架，不算今日名额 */
+function cancelAuction(){
+  const A = S.auction; if(!A || A.done || A.busy) return;
+  if(A.leader !== 'none'){ playerPass(); return; }
+  const oi = A._oi;
+  if(typeof oi === 'number' && S.offers[oi] && S.offers[oi].tier === A.tier) S.offers[oi].used = false;
+  S.auction = null; S.didWork = false;
+  saveGame(); renderAll(); switchTab('auction');
+  say('这场先不参与，拍品还在货架上，想好了再点。');
 }
 
 function minInc(est){ return Math.max(10, Math.round(est*0.05)); }
@@ -3600,11 +3669,14 @@ function allIn(){
 
 function playerBid(amount){
   const A = S.auction; if(!A || A.done || A.busy) return;
-  const target = amount || A.price + minInc(A.est);
-  if(target > S.money){ say('资金不足，无法加价到 ' + money(target)); return; }
-  if(target <= A.price) return;
+  const opening = (A.leader === 'none');          /* V4.53：第一口由玩家开，AI 不再抢在玩家前面 */
+  const target = amount || (opening ? A.price : A.price + minInc(A.est));
+  if(target > S.money){ say('资金不足，无法' + (opening ? '起拍' : '加价到 ' + money(target))); return; }
+  if(!opening && target <= A.price) return;
   A.price = target; A.leader = 'player';
+  if(opening){ A.round = 1; A.phase = 'run'; A.paused = false; }
   sfx('bid'); if(navigator.vibrate) navigator.vibrate(8);
+  saveGame();                                      /* 每次举牌都落盘，退出回来能接着打 */
   renderAucLite();
   setTimeout(aiRound, 420);
 }
@@ -3660,6 +3732,7 @@ function aiRound(){
 
   const closeRound = function(){
     if(!S.auction || S.auction !== A || A.done) return;
+    if(A.paused){ A.busy = false; A.phase = 'run'; return; }
     const gone = [];
     A.ais.forEach(function(ai, i){
       if(A.out[i]) return;
@@ -3677,6 +3750,7 @@ function aiRound(){
   const next = function(){
     try{
       if(!S.auction || S.auction !== A || A.done) return;
+      if(A.paused){ A.busy = false; A.phase = 'run'; return; }   /* 切走页面就停手 */
       if(k >= order.length){ closeRound(); return; }
       const i = order[k++], ai = A.ais[i];
       if(A.out[i]){ setTimeout(next, 120); return; }
@@ -3733,6 +3807,7 @@ function waitRound(){
   let k = 0, any = false;
   const step = function(){
     if(!S.auction || S.auction !== A || A.done) return;
+    if(A.paused){ A.busy = false; A.phase = 'run'; return; }
     if(k >= order.length){
       A.busy = false;
       if(any){ renderAucLite(); return; }
@@ -3795,6 +3870,7 @@ function winAuction(){
                   value:0, profit:0, uniq:!!A.uniq, legend:!!A.legend, win:true };
     say('落槌：【' + A.tier.name + '】' + money(A.price) + ' 成交，专家当场鉴定…');
     sfx('win');
+    saveGame();                  /* V4.53：成交价一扣立刻落盘，鉴定弹层没点也不丢账 */
     renderAll();
   } catch(e){}
   setTimeout(function(){
@@ -3904,6 +3980,7 @@ function quickSell(){
   S.money += S._quick; say('变现 ' + money(S._quick));
   S.dayAuction = (S.dayAuction || 0) + S._quick;
   S._quick = null; S.auction = null;
+  saveGame();                    /* V4.53：钱一进账立刻落盘，不等重绘 */
   closeMask(); renderAll();
 }
 
@@ -6205,6 +6282,8 @@ function settleDay(){
   });
   S.day++; S.boxUsed = 0; S._selBox = null; S.probeMode = null; S.didWork = false;
   if(S.econTrial && S.day > S.econTrial){ S.econTrial = 0; say('试营业结束，门票回到逐件递减。'); }
+  /* V4.53：跨夜还挂着的场子必须清掉，否则第二天回拍卖页还是昨天那件，价格还是昨天的 */
+  if(S.auction && !S.auction.done){ S.auction = null; say('打烊了，昨天没拍完的那场到此为止。'); }
   if(seasonOf(S.day) !== seasonOf(S.day - 1)){
     const sn = seasonOf(S.day);
     say('时令 · ' + sn.tip);
@@ -6704,6 +6783,7 @@ function renderAuction(){
     const lock = A.busy ? 'disabled' : '';
     const aliveN = A.ais.filter(function(a,i){ return !A.out[i]; }).length;
     const passTxt = (A.leader === 'player' && !aliveN) ? '等落槌' : '放弃';
+    const opening = (A.leader === 'none');     /* V4.53：等玩家开第一口 */
     const sk = Object.keys(SKILLS).map(k =>
       '<button class="skbtn '+SKILLS[k].cls+'" onclick="useSkill(\''+k+'\')" '+((A.busy||A.done||(S.ptsBank||0)<SKILLS[k].cost||A.usedSkills[k])?'disabled':'')+'>'+
         SKILLS[k].name+'<br><b>'+SKILLS[k].cost+' 点</b></button>').join('');
@@ -6727,7 +6807,9 @@ function renderAuction(){
         (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
         (A.art || '') +
-        '<div class="price" style="font-size:30px">'+money(A.price)+'<small>当前最高价 · 领先：'+lead+' · 场上 '+aliveN+' 人</small></div>' +
+        '<div class="price" style="font-size:30px">'+money(A.price)+'<small>' +
+          (opening ? '起拍价 · 还没人出价 · 场上 '+aliveN+' 人' : '当前最高价 · 领先：'+lead+' · 场上 '+aliveN+' 人') +
+          '</small></div>' +
         (A.phase === 'duel' ? '<div class="sub center" style="color:#c8965a">只剩一位 · 他再加一次就到顶了</div>' : '') +
         '<div class="airow">' + aiRow + '</div>' +
         clues(A) +
@@ -6736,8 +6818,10 @@ function renderAuction(){
         '<div class="skillbar skill2">' + sk + '</div>' +
         (A.trap ? '<p class="sub center" style="color:#c9705a">传闻这件是做局的局，便宜背后有诈，也可能真是漏儿</p>' : '') +
         (bigBidOpen() ? '<button class="btn btn-bid" style="background:linear-gradient(180deg,#8a5a12,#5a3a06);border-color:#e8b84a" onclick="allIn()" '+lock+'>全押 '+money(S.money)+'</button>' : '') +
-        '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>'+(A.busy?'⏳ 对手正在出价…':'加价到 '+money(A.price+minInc(A.est)))+'</button>' +
-        '<button class="btn ghost" onclick="playerPass()" '+lock+'>'+passTxt+'</button>' +
+        '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>' +
+          (A.busy ? '⏳ 对手正在出价…' : (opening ? '起拍 · '+money(A.price) : '加价到 '+money(A.price+minInc(A.est)))) + '</button>' +
+        '<button class="btn ghost" onclick="' + (opening ? 'cancelAuction()' : 'playerPass()') + '" '+lock+'>' +
+          (opening ? '不拍了 · 退场' : passTxt) + '</button>' +
         '<p class="sub" style="margin-top:4px">技能只在轮次间隙释放</p>' +
         '</div>' +
       '</div>' +
@@ -6832,6 +6916,8 @@ document.addEventListener('click', function(e){
 }, true);
 
 function switchTab(name){
+  /* V4.53：玩家离开拍卖页就暂停对手叫价——否则他切去看图鉴，回来发现被 AI 抢完了 */
+  if(S && S.auction && !S.auction.done) S.auction.paused = (name !== 'auction');
   const isScene = SCENE_TABS.indexOf(name) >= 0;   /* 二级场景：隐藏底部导航，只留返回条 */
   const home = isScene ? 'hall' : name;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === home));
