@@ -1,11 +1,11 @@
 {
-  "name": "翻箱倒柜的致富之路",
-  "short_name": "翻箱倒柜",
+  "name": "箱中有宝",
+  "short_name": "箱中有宝",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#15120f",
   "theme_color": "#15120f",
-  "description": "从老旧社区快递站起家，拆包裹、跑拍卖、囤藏品，一路做到古董寄存柜。",
+  "description": "从一间旧仓库开始：拆包裹、跑拍卖、捐博物馆收门票",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }

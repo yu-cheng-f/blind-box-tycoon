@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>翻箱倒柜的致富之路</title>
-<meta name="application-name" content="翻箱倒柜">
-<meta name="apple-mobile-web-app-title" content="翻箱倒柜">
+<title>箱中有宝</title>
+<meta name="application-name" content="箱中有宝">
+<meta name="apple-mobile-web-app-title" content="箱中有宝">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#15120f">
@@ -493,7 +493,7 @@
   .boot.hide{display:none}
   .boot-in{max-width:520px;margin:0 auto}
   .boot-logo{font-size:19px;letter-spacing:1px;color:var(--gold2);text-align:center;margin-top:12px;font-weight:600}
-  .boot-tag{font-size:11px;letter-spacing:5px;color:rgba(200,180,140,.5);text-align:center;margin-top:7px;text-indent:5px}
+  .boot-tag{font-size:11px;letter-spacing:2.5px;color:rgba(200,180,140,.5);text-align:center;margin-top:7px;text-indent:2.5px}
   .boot-sub{text-align:center;color:var(--dim);font-size:12px;margin:9px 0 20px;letter-spacing:1px;line-height:1.7}
   .slot{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;
         display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .15s}
@@ -617,8 +617,8 @@
 <canvas id="fx"></canvas>
 <div id="boot" class="boot hide">
   <div class="boot-in">
-    <div class="boot-logo">翻箱倒柜</div>
-    <div class="boot-tag">的 致 富 之 路</div>
+    <div class="boot-logo">箱中有宝</div>
+    <div class="boot-tag">从一间旧仓库开始</div>
     <div class="boot-sub" id="boot-sub"></div>
     <div id="boot-body"></div>
   </div>
@@ -2407,6 +2407,11 @@ function setEcon(m){   /* 内测接口，界面不再调用；玩家走 AdBridge
   saveGame(); renderAll();
   say('手感切到「' + ECON_MODES[m].n + '」 · 每日门票 ' + money(ticketPay()));
 }
+/* ===== 内测开关 =====
+   DEV_FREE_TRIAL = true  → 内测期：点一下直接发 3 天，不弹广告（方便自己和朋友试）
+   DEV_FREE_TRIAL = false → 上线：走 AdBridge 真广告，看完才发
+   只改这一个值，其它逻辑与文案自动跟着变。 */
+const DEV_FREE_TRIAL = true;
 /* ===== 广告桥：H5 用内置模拟广告，小游戏端整段替换成 createRewardedVideoAd ===== */
 const AdBridge = {
   ready(){ return true; },
@@ -2442,6 +2447,11 @@ function grantEconTrial(txId, days){
 function watchAdEconTrial(){
   const left = econTrialLeft();
   if(left > 0){ say('试营业还剩 ' + left + ' 天，到期再开。'); return; }
+  if(DEV_FREE_TRIAL){
+    if(!grantEconTrial('dev-' + S.day + '-' + (S.econTrial||0), 3)) return;
+    say('试营业开始：3 天内门票全额结算，到第 ' + (S.econTrial + 1) + ' 天恢复。', true);
+    renderAll(); return;
+  }
   if(!AdBridge.ready()){ say('广告暂时拉不到，过会儿再试。'); return; }
   AdBridge.show({ placement:'econTrial' }).then(function(r){
     if(!r || !r.ok){ say('广告没看完，这次不算。'); return; }
@@ -2458,7 +2468,7 @@ function econTrialCard(){
     '<p class="sub" style="margin:0">每件馆藏都按估值的 1/15 全额结算，不打折。到第 ' + (S.econTrial + 1) + ' 天自动恢复逐件递减。</p></div>';
   return '<div class="card"><h3>试营业 <span class="tag">未开启</span></h3>' +
     '<p class="sub" style="margin:0 0 9px">三天之内，每件馆藏都按估值 1/15 全额结算，不打折——馆越大，日票涨得越猛。到期自动回到逐件递减。</p>' +
-    '<button class="btn" onclick="watchAdEconTrial()">看一段广告 · 免费开 3 天</button></div>';
+    '<button class="btn" onclick="watchAdEconTrial()">' + (DEV_FREE_TRIAL ? '免费开启 3 天 <span style="opacity:.55;font-size:11px">（内测）</span>' : '看一段广告 · 免费开 3 天') + '</button></div>';
 }
 function museumTicketOf(value, name){
   const t = Math.max(2, Math.round((value || 0) / 15));

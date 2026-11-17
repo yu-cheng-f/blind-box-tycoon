@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>翻箱倒柜的致富之路 · 答辩与产品化评估</title>
+<title>箱中有宝 · 答辩与产品化评估</title>
 <style>
 :root{
   --ink:#1b1a17; --ink2:#4a463e; --ink3:#7d766a;
@@ -112,7 +112,7 @@ footer{border-top:1px solid var(--rule);padding:26px 0 60px;font-size:12.5px;col
 
 <header class="top">
   <div class="kicker">Project Review · 答辩 / 立项 / 产品化</div>
-  <h1>翻箱倒柜的致富之路<br>怎么讲、缺什么、能不能撑住</h1>
+  <h1>箱中有宝<br><span style="font-size:.62em;opacity:.55">从一间旧仓库开始</span><br>怎么讲、缺什么、能不能撑住</h1>
   <p class="sub">针对当前 V4.49（单文件 H5 + 微信小游戏骨架）的一次整体评估：答辩叙事、系统架构、数据库取舍、反作弊与合规、商业化接口、仓库规划、产品化缺口。</p>
   <div class="meta">
     <span><b>代码规模</b> 10 042 行 / 4.8 MB 单文件</span>
@@ -232,7 +232,7 @@ rich:     ticket = Σ min(8000, value) 只封顶孤品        // 全额线性</c
 <h2><span class="num">04</span>现在的架构</h2>
 <p>一句话：<strong>无分层的单文件应用，全局可变状态 + 事件驱动的整页重渲染。</strong></p>
 
-<div class="arch"><span class="d">┌─ 翻箱倒柜_demo.html（4.8 MB / 10 042 行 / 零外部依赖）──────────┐</span>
+<div class="arch"><span class="d">┌─ 箱中有宝_demo.html（4.8 MB / 10 042 行 / 零外部依赖）──────────┐</span>
 <span class="d">│</span>
 <span class="d">│</span>  <span class="k">数据层</span>（声明式常量，约 60%）
 <span class="d">│</span>    ITEM_CATS 品类×时代矩阵   DEX_LIST 图鉴 223 条
@@ -441,7 +441,7 @@ if (S.log.length &gt; 200) S.log = S.log.slice(-200);   // 环形缓冲，避免
 <div class="card warn">
 <h4>三条最实际的建议</h4>
 <p><b>1. 现在就把概率公示做进去。</b> 这个不需要版号、不需要公司，纯产品动作：图鉴页加一个"掉落说明"，写清每个品类在某地图的基础概率、军品的 14% 分流、系列件的相对权重。做了这一步，以后审版号时不用返工，而且玩家信任度直接上一个台阶。</p>
-<p><b>2. 把"盲盒"这个词从对外文案里拿掉。</b> <b>已执行（2026-11-17）</b>：作品名改为《翻箱倒柜的致富之路》（显示名《翻箱倒柜》），界面"盲盒"全清（盲盒仓→待拆仓、盲盒区→散货市、快递盲盒→快递包裹、超级盲盒雨→天降包裹雨），"拍卖行"改"拍卖行"，"拍卖师"改"拍卖师"。微信审核的阻力小一半。</p>
+<p><b>2. 把"盲盒"这个词从对外文案里拿掉。</b> <b>已执行（2026-11-17）</b>：作品名改为《箱中有宝》（副标「从一间旧仓库开始」），界面"盲盒"全清（盲盒仓→待拆仓、盲盒区→散货市、快递盲盒→快递包裹、超级盲盒雨→天降包裹雨），"拍卖行"改"拍卖行"，"拍卖师"改"拍卖师"。微信审核的阻力小一半。</p>
 <p><b>3. 永远不要做提现。</b> 哪怕只有 1% 的人想要。一旦开了这个口，"虚拟币—随机—现金"的链条成立，性质就变了。</p>
 </div>
 </section>
