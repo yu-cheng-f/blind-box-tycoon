@@ -245,8 +245,57 @@ let S = D.S;
     S0.museum = new Array(500).fill(0).map((_, i) => ({ name: 'x' + i, value: 1000, ticket: 66 }));
     hasCap = S0.museum.length < 500 || typeof get('museumCap') === 'function';
   } catch (e) { /* ignore */ }
-  if (!hasCap) warn('博物馆没有容量上限：藏品可无限捐，门票收入随馆藏线性膨胀（设计层待定）');
+  if (!hasCap) warn('博物馆无容量上限：平衡版靠 0.9 递减收敛（上限约 8 万/天），爽感版线性膨胀——两种手感各自成立');
   S0.museum = [];
+})();
+
+/* ========== 6. 双经济模式 ========== */
+(function econ() {
+  const S0 = get('S'), ticketPay = get('ticketPay'), mt = get('museumTicketOf');
+  const mk = n => new Array(n).fill(0).map((_, i) => ({ name: '藏品' + i, value: 100000, ticket: 6667 }));
+  const pay = () => { S0.museum = mk(20); return ticketPay(); };
+
+  S0.econ = 'balanced';
+  const b1 = (S0.museum = mk(1), ticketPay());
+  const b2 = (S0.museum = mk(2), ticketPay());
+  const b20 = pay();
+  ck('平衡版：加一件门票确实变多', b2 > b1, b1 + ' → ' + b2);
+  /* 边际递减：第 2 件的增量必须大于第 20 件的增量 */
+  const S19 = (S0.museum = mk(19), ticketPay());
+  ck('平衡版：第 20 件的增量小于第 2 件（边际递减）',
+    (b20 - S19) < (b2 - b1), '第2件+' + (b2 - b1) + ' vs 第20件+' + (b20 - S19));
+  ck('平衡版：20 件总额约为线性累加的 44%（等比数列收敛）',
+    Math.abs(b20 / (20 * 6667) - 0.439) < 0.03, (b20 / (20 * 6667)).toFixed(3));
+
+  S0.econ = 'rich';
+  const r20 = pay();
+  ck('爽感版：20 件 = 全额线性累加', Math.abs(r20 - 20 * 6667) < 5, r20);
+  ck('爽感版门票高于平衡版', r20 > b20, r20 + ' vs ' + b20);
+
+  /* 单件封顶：平衡版对普通藏品也封 8000；爽感版不封 */
+  S0.econ = 'balanced';
+  const capB = mt(10000000, '天价藏品');
+  S0.econ = 'rich';
+  const capR = mt(10000000, '天价藏品');
+  ck('平衡版单件封顶 8000', capB === 8000, capB);
+  ck('爽感版普通藏品不封顶', capR > 8000, capR);
+
+  /* 切换幂等 + 非法值兜底 */
+  const setEcon = get('setEcon');
+  S0.econ = 'balanced';
+  try { setEcon('rich'); } catch (e) { warn('setEcon 抛错', e.message); }
+  ck('切到爽感版生效', S0.econ === 'rich');
+  setEcon('rich');
+  ck('重复切换同一模式不报错', S0.econ === 'rich');
+  setEcon('nonsense');
+  ck('非法模式被忽略', S0.econ === 'rich');
+
+  /* 存档保留选择 */
+  S0.econ = 'rich'; get('saveGame')();
+  const back = get('loadGame')();
+  ck('经济模式随存档保留', back && back.econ === 'rich', back && back.econ);
+
+  S0.econ = 'balanced'; S0.museum = [];
 })();
 
 /* ========== 7. 长周期推进 ========== */
