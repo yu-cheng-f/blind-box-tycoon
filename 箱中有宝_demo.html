@@ -442,8 +442,10 @@
   .skillbar .skbtn.probing{border-color:#d8b45c;color:var(--text);background:#241f1a}
   /* ---- 拍卖 UI（对标参考图2） ---- */
   .auc-stage{position:relative;overflow:hidden;background:linear-gradient(175deg,#241d12,#171208);border-color:#3a2a22}
-  .auc-stage .auc-bgimg{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;opacity:.42;
-    filter:saturate(.85)}
+  /* V4.52：拍卖台背景从内联 <img> 改为常驻 CSS 背景——每场 AI 加价都会重绘整场，
+     <img src="104KB data URI"> 反复重建会让手机端内存暴涨（iOS 直接白屏） */
+  .auc-stage::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;opacity:.42;
+    filter:saturate(.85);background-position:center;background-size:cover;background-repeat:no-repeat;pointer-events:none}
   .auc-stage .auc-fg{position:relative}
   .auc-title{font-size:17px;font-weight:800;color:#e6e1d6;text-align:center;letter-spacing:1px;}
   .auc-stage .illo{width:min(150px,52vw);height:min(150px,52vw);border-radius:10px;
@@ -1930,7 +1932,7 @@ function freshState(){
     map:'home', unlocked:{home:true}, winsByMap:{home:0,area:0,cont:0,air:0,customs:0,old:0,rich:0,sea:0,anti:0},
     unboxCount:0, museum:[], store:[], storeCap:6, dayCourier:0, dayAuction:0, dayOther:0,
     dex:{}, megaCount:0, ptsBank:3,
-    streak:0, offers:[], auction:null, loot:null,
+    streak:0, offers:[], auction:null, lastAuc:null, loot:null,
     market:1, marketCat:'杂项', marketForce:null,
     invest:[], ach:{}, brokeLock:false,
     /* 称号 / 人才扩展 / 套装 / 委托 / 机遇 */
@@ -3603,7 +3605,7 @@ function playerBid(amount){
   if(target <= A.price) return;
   A.price = target; A.leader = 'player';
   sfx('bid'); if(navigator.vibrate) navigator.vibrate(8);
-  renderAll();
+  renderAucLite();
   setTimeout(aiRound, 420);
 }
 
@@ -3629,14 +3631,14 @@ function openRound(){
   let k = 0;
   const step = function(){
     if(!S.auction || S.auction !== A || A.done) return;
-    if(k >= cast.length){ A.busy = false; A.phase = 'run'; renderAll(); return; }
+    if(k >= cast.length){ A.busy = false; A.phase = 'run'; renderAucLite(); return; }
     const i = cast[k++], ai = A.ais[i];
     const need = A.price + Math.max(minInc(A.est), Math.round(A.price * rnd(0.03, 0.07)));
     if(need <= ai.cap){
       A.price = need; A.leader = i;
       say(ai.name + ' 举牌 ' + money(need));
       tone(320 + i*60, 0.06, 'square', 0.025);
-      renderAll();
+      renderAucLite();
       setTimeout(step, 520);
     } else setTimeout(step, 140);
   };
@@ -3733,7 +3735,7 @@ function waitRound(){
     if(!S.auction || S.auction !== A || A.done) return;
     if(k >= order.length){
       A.busy = false;
-      if(any){ renderAll(); return; }
+      if(any){ renderAucLite(); return; }
       /* 没人再加：两轮空转就落槌；还没走满三轮的继续问价，给对手留话 */
       A.dead = (A.dead || 0) + 1;
       if((A.round || 0) < 3 && (A.dead || 0) < 2){ aiRound(); return; }
@@ -3748,7 +3750,7 @@ function waitRound(){
     A.price = need; A.leader = i; any = true; A.dead = 0;
     say(ai.name + ' 加价到 ' + money(need));
     tone(300 + i*70, 0.06, 'square', 0.028);
-    renderAll();
+    renderAucLite();
     setTimeout(step, 480);
   };
   step();
@@ -3789,6 +3791,8 @@ function winAuction(){
     S.winsByMap[A.map] = (S.winsByMap[A.map]||0) + 1;
     if(A.price <= A.est * 0.7){ S.stats.bargainWins = (S.stats.bargainWins||0) + 1; }  /* 议价高手称号进度 */
     if(A.uniq){ const um = uniqState(A.uniq); um.hold = S.day; um.win = (um.win || 0) + 1; um.day = S.day; um.paid = A.price; }
+    S.lastAuc = { name:A.tier.name, art:A.art || '', who:'你', price:A.price, est:A.est,
+                  value:0, profit:0, uniq:!!A.uniq, legend:!!A.legend, win:true };
     say('落槌：【' + A.tier.name + '】' + money(A.price) + ' 成交，专家当场鉴定…');
     sfx('win');
     renderAll();
@@ -3907,37 +3911,40 @@ function quickSell(){
 function endAuction(who){
   const A = S.auction; if(!A) return;
   A.done = true;
-  if(who === 'none'){
+  /* V4.52：落槌结果直接摊在拍卖台上——先写结果、再清场、最后渲染，
+     任何一步抛错都有兜底，不会再出现「结算完就白屏」 */
+  try {
+    if(who === 'none'){
+      S.lastAuc = { name:A.tier.name, art:'', void:true, win:false };
+      S.auction = null;
+      say(A.tier.name + ' 流拍，没人举牌。');
+      renderAll(); switchTab('auction');
+      return;
+    }
+    const ai = A.ais[A.leader] || { name:'一位熟客' };
+    const _lm2 = rollLotMult(false);
+    const mult = A.big ? rollBigMult() : (1 + (_lm2 - 1) * mapLotK());
+    const value = Math.max(5, Math.round(A.est * mult));
+    const profit = value - A.price;
+    const snap = { name:A.tier.name, art:A.art || '', who:ai.name, est:A.est,
+                   value:value, price:A.price, profit:profit,
+                   uniq:!!A.uniq, legend:!!A.legend, win:false };
+    S.lastAuc = snap;
     S.auction = null;
-    say('无人出价，' + A.tier.name + ' 流拍。');
-    flash('流拍', '<p class="sub center">这件拍品没人举牌，拍卖师落了槌。<br>好在没付钱，转身去下一件。</p>' +
-      '<button class="btn" onclick="closeMask();switchTab(\'auction\')">返回拍卖行</button>');
-    renderAll(); return;
+    if(A.uniq){
+      const um = uniqState(A.uniq);
+      um.gone = S.day; um.hold = 0; um.buyer = ai.name;
+      tickerCelebrate((A.legend ? '传世之物易主：【' : '孤品易主：【') + A.tier.name + '】被' + ai.name + '以 ' + money(A.price) + ' 收走，此生多半再难见到。');
+    }
+    say(ai.name + ' 以 ' + money(A.price) + ' 拍下【' + A.tier.name + '】，鉴定' + (profit >= 0 ? '赚了' : '亏了'));
+    sfx(profit >= 0 ? 'lose' : 'win');
+    renderAll(); switchTab('auction');
+  } catch(e){
+    S.auction = null; S.lastAuc = null;
+    say('这一场收尾出了岔子，已经回到拍卖行。');
+    try{ renderAll(); switchTab('auction'); }catch(_){}
+    try{ console.error('endAuction', e); }catch(_){}
   }
-  const ai = A.ais[A.leader];
-  const _lm2 = rollLotMult(false);
-  const mult = A.big ? rollBigMult() : (1 + (_lm2 - 1) * mapLotK());
-  const value = Math.max(5, Math.round(A.est * mult));
-  const profit = value - A.price;
-  S.auction = null;
-  if(A.uniq){
-    const um = uniqState(A.uniq);
-    um.gone = S.day; um.hold = 0; um.buyer = ai.name;
-    tickerCelebrate((A.legend ? '传世之物易主：【' : '孤品易主：【') + A.tier.name + '】被' + ai.name + '以 ' + money(A.price) + ' 收走，此生多半再难见到。');
-  }
-  say(ai.name + ' 以 ' + money(A.price) + ' 拍下【' + A.tier.name + '】，鉴定' + (profit >= 0 ? '赚了' : '亏了'));
-  sfx(profit >= 0 ? 'lose' : 'win');
-  flash(ai.name + ' 拍下了',
-    (A.art || '') +
-    '<div class="center"><span class="tag">'+A.tier.name+'</span>' +
-      (A.uniq ? ' <span class="tag y">' + (A.legend ? '传世易主' : '孤品易主') + '</span>' : '') + '</div>' +
-    '<div class="price">'+money(value)+'<small>鉴定价值 · 成交价 '+money(A.price)+' · '+
-      (profit>=0 ? '他赚了 ' : '他亏了 ') + money(Math.abs(profit))+'</small></div>' +
-    '<p class="sub center">'+(A.uniq
-      ? (A.legend ? '传世之物易主。这类东西一进别人的库房，外面就再没有第二件。' : '孤品易主。拍场从此不再挂它——除非哪天它自己流回来。')
-      : (profit >= 0 ? '他赌对了，这件东西没白抢。' : '他看走眼了，这件东西砸手里了。'))+'</p>' +
-    '<button class="btn" onclick="closeMask();switchTab(\'auction\')">收起</button>');
-  renderAll();
 }
 
 /* ================= 天赋 ================= */
@@ -6322,7 +6329,18 @@ function renderAll(){
   $('#h-name').textContent = S.name || '无名仓主';
   $('#h-log') && ($('#h-log').innerHTML = S.log.join('<br>'));
   achCheck();
-  renderHall(); renderCourier(); renderAuction(); renderMuseum(); renderStore(); renderMe();
+  /* V4.52：逐场景隔离——以前任一渲染函数抛错，后面的场景就全成空壳，切过去就是白屏 */
+  [['hall',renderHall],['courier',renderCourier],['auction',renderAuction],
+   ['museum',renderMuseum],['store',renderStore],['me',renderMe]].forEach(function(x){
+    try{ x[1](); }
+    catch(e){
+      const el = document.getElementById('scene-' + x[0]);
+      if(el && !el.innerHTML) el.innerHTML = '<div class="card"><h3>这块出了点岔子</h3>' +
+        '<p class="sub">换个页面再回来，通常就恢复了。若反复出现，把这段文字发给我：<br>' +
+        '<span style="opacity:.7">' + String(e && e.message || e).slice(0,120) + '</span></p></div>';
+      try{ console.error('render-' + x[0], e); }catch(_){}
+    }
+  });
   renderMarket(); renderAch();
   if(investUnlocked()) renderInvest();
   else { const _iv=$('#scene-invest'); if(_iv && !_iv.dataset.locked){ _iv.dataset.locked='1'; _iv.innerHTML =
@@ -6631,6 +6649,42 @@ function probeUp(){
 }
 
 
+/* V4.52 落槌结果：直接摊在拍卖台上，不再「后台结算 + 弹个窗」 */
+function aucResultCard(){
+  const r = S.lastAuc; if(!r) return '';
+  const win = !!r.win;
+  const tag = r.void ? '流拍' : (win ? '你拍下了' : '被拍走');
+  const body = r.void
+    ? '<p class="sub" style="margin:0">没人举牌，槌落了。好在没花钱，转身等下一件。</p>'
+    : win
+    ? '<div class="price">' + money(r.price) + '<small>成交价 · 钱已付</small></div>' +
+      '<p class="sub" style="margin:0">你举到最后，槌落成交。专家当场鉴定，结果见刚才那一屏。</p>'
+    : '<div class="price">' + money(r.price) + '<small>成交价 · 鉴定值 ' + money(r.value) +
+        ' · ' + (r.profit >= 0 ? '他赚了 ' : '他亏了 ') + money(Math.abs(r.profit)) + '</small></div>' +
+      '<p class="sub" style="margin:0">' + r.who + ' 以 ' + money(r.price) + ' 拿走' +
+        (r.uniq ? (r.legend ? '，传世之物易主，外面再没有第二件。' : '，孤品易主，拍场从此不再挂它。') : '。') + '</p>';
+  return '<div class="card" style="border-color:#5a4526">' +
+    '<h3>' + (r.art || '') + '<span style="display:block;margin-top:4px">' + r.name + '</span>' +
+      '<span class="tag ' + (win ? 'y' : '') + '" style="margin-left:6px">' + tag + '</span></h3>' +
+    body +
+    '<button class="btn ghost" style="margin-top:9px" onclick="clearAucResult()">知道了</button>' +
+  '</div>';
+}
+function clearAucResult(){ S.lastAuc = null; renderAll(); }
+
+/* V4.52：拍卖进行中只重绘拍卖台——整页 renderAll 会重建 6 个场景的内联 base64 背景，
+   一场拍卖 AI 要加价十几次，手机端内存反复冲高（iOS 白屏的直接诱因） */
+function renderAucLite(){ try{ renderAuction(); }catch(e){} try{ renderMoney(); }catch(e){} }
+
+/* V4.52：拍卖台背景只注入一次，浏览器只解码一次 */
+(function(){
+  try{
+    const st = document.createElement('style');
+    st.textContent = '.auc-stage::before{background-image:url(' + IMG.stage + ')}';
+    document.head.appendChild(st);
+  }catch(e){}
+})();
+
 function renderAuction(){
   const A = S.auction;
   if(A && (!A.ais || !A.tier || typeof A.leader === 'undefined')){
@@ -6666,7 +6720,7 @@ function renderAuction(){
     }).join('');
     $('#scene-auction').innerHTML =
       '<div class="card auc-stage">' +
-        '<img class="auc-bgimg" src="' + IMG.stage + '" alt="">' +
+
         '<div class="auc-fg">' +
         '<div class="auc-title">' + A.tier.name + '</div>' +
         '<div class="center sub">图录估值 ' + money(A.est) + ' · 落槌才付款，鉴定才见真章</div>' +
@@ -6701,6 +6755,7 @@ function renderAuction(){
     $('#scene-auction').innerHTML =
       banner('auction','仓库拍卖行', sceneSub('auction')) +
       mapToggleBar() +
+      aucResultCard() +
       '<div class="card"><h3>今日休市 <span class="tag">还有 '+daysToAuction()+' 天</span></h3>' +
         '<p>拍卖会每 '+AUCTION_EVERY+' 天开一场；当前地图【'+m.name+'】'+m.desc+'。</p>' +
         '<button class="btn ghost" onclick="switchTab(\'courier\')">去快递站拆箱子</button>' +
@@ -6712,6 +6767,7 @@ function renderAuction(){
   $('#scene-auction').innerHTML =
     banner('auction', m.name + ' · 拍卖会', m.desc) +
     mapToggleBar() +
+    aucResultCard() +
     '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
       '<div class="rk"><b>七成五靠谱</b><span>75% · 实价 0.2–2 倍</span></div>' +
       '<div class="rk"><b>两成有漏</b><span>20% · 值 3–20 倍</span></div>' +
