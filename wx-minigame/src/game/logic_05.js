@@ -3,7 +3,7 @@
 /* ============================================================
    V4.28 拍场 · 整批盲拍
    一场三件，逐件上拍。主持人老陈报幕，冷场会流拍。
-   拍中三选：当场拆 / 拉回盲盒仓 / 整批转手。
+   拍中三选：当场拆 / 拉回待拆仓 / 整批转手。
    拆出来的真品逐件问去处：卖、存库房、捐博物馆。
    独立模块：包装 renderAuction，旧函数体 0 行改动。
    ============================================================ */
@@ -405,7 +405,7 @@
       B.toast('资金不足，已放弃该批');
       s.a = null; s.idx++; s.phase = 'ready'; save(); paint(); return;
     }
-    if(kind === 'store' && s.batches.length >= s.cap){ B.toast('盲盒仓满了，先腾一批'); return; }
+    if(kind === 'store' && s.batches.length >= s.cap){ B.toast('待拆仓满了，先腾一批'); return; }
 
     B.adjust(-a.price);
     var b = a.b;
@@ -425,7 +425,7 @@
       s.batches.push(b);
       s.won++;
       s.a = null; s.idx++; s.phase = 'ready'; save();
-      B.toast(b.n + ' 件拉回盲盒仓');
+      B.toast(b.n + ' 件拉回待拆仓');
       try{ renderAll(); }catch(e){ paint(); }
       return;
     }
@@ -698,7 +698,7 @@
     var s = state(), cost = capCost();
     if(B.S.money < cost){ B.toast('钱不够扩仓'); return; }
     B.adjust(-cost); s.cap += C.capStep; save();
-    B.toast('盲盒仓扩到 ' + s.cap + ' 批');
+    B.toast('待拆仓扩到 ' + s.cap + ' 批');
     paint();
   }
 
@@ -957,7 +957,7 @@
     var c = B.state('chen');
     var named = !!c.met;
     return '<div class="host"><div class="bar"></div><div style="flex:1">' +
-      '<div class="who">' + (named ? ('拍卖师<b>' + HOST + '</b>　行里叫他老陈') : '<span class="anon">拍卖师 · 还没通过姓名</span>') +
+      '<div class="who">' + (named ? ('主拍人<b>' + HOST + '</b>　行里叫他老陈') : '<span class="anon">主拍人 · 还没通过姓名</span>') +
         (extra ? '<span style="float:right;font-size:10px;color:#776d5c;letter-spacing:.6px">' + extra + '</span>' : '') + '</div>' +
       '<q>「' + quote + '」</q></div></div>';
   }
@@ -1103,9 +1103,9 @@
       hostLine('一手交钱，一手交货。拆不拆，你说了算。') +
       '<div class="pick3" onclick="__lot.take(\'open\')">' +
         '<div class="t">当场拆开</div>' +
-        '<div class="d">不占盲盒仓，拆出来的东西逐件问你卖、存还是捐。</div></div>' +
+        '<div class="d">不占待拆仓，拆出来的东西逐件问你卖、存还是捐。</div></div>' +
       '<div class="pick3" onclick="__lot.take(\'store\')" style="' + (full ? 'opacity:.4' : '') + '">' +
-        '<div class="t">拉回盲盒仓</div>' +
+        '<div class="t">拉回待拆仓</div>' +
         '<div class="d">' + (full ? '仓里满了，先腾一批。' : '占 1 格，之后一件一件拆。') + '</div></div>' +
       '<div class="pick3" onclick="__lot.take(\'flip\')">' +
         '<div class="t">整批转手 ' + m(flip) + '</div>' +
@@ -1124,7 +1124,7 @@
         '<div class="pl-name" style="margin:0">散场了</div>' +
         '<div class="pl-sub" style="margin-top:6px">椅子归位，灯一盏盏关掉。今天的货放完了，明天再来。</div>' +
       '</div>' +
-      '<p class="sub" style="font-size:11.5px">盲盒仓里的还能拆，拆出来的去藏品仓处理。</p>';
+      '<p class="sub" style="font-size:11.5px">待拆仓里的还能拆，拆出来的去藏品仓处理。</p>';
   }
 
   function warehouseHTML(){
@@ -1145,11 +1145,11 @@
         '<button class="btn ghost" style="margin-top:8px" onclick="__lot.resell(' + i + ')">整批转手 ' + m(price) + '</button>' +
         '</div>';
     }).join('');
-    if(!list) list = '<p class="sub">盲盒仓是空的。</p>';
+    if(!list) list = '<p class="sub">待拆仓是空的。</p>';
 
     var pending = s.deal ? s.deal.items.filter(function(x){ return !x.act; }).length : 0;
 
-    return '<div class="card"><h3>盲盒仓 <span class="tag">' + s.batches.length + '/' + s.cap + ' 批</span></h3>' +
+    return '<div class="card"><h3>待拆仓 <span class="tag">' + s.batches.length + '/' + s.cap + ' 批</span></h3>' +
       '<p class="sub" style="margin:0 0 10px;font-size:11.5px">按批占格，不管里头几件。拆一件格不腾，整批拆空才还回来。</p>' +
       (pending ? '<button class="btn" onclick="__lot.deal()">还有 ' + pending + ' 件没处置</button>' : '') +
       list +

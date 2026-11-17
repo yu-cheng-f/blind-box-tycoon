@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>仓底有宝 · 答辩与产品化评估</title>
+<style>
+:root{
+  --ink:#1b1a17; --ink2:#4a463e; --ink3:#7d766a;
+  --paper:#fbf9f4; --card:#fffefb; --rule:#e2dbcc;
+  --accent:#8a4f2b; --red:#a8322a; --green:#3f6b4f; --blue:#2f5c78;
+  --code:#f3efe6;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  letter-spacing:.01em;
+}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+header.top{padding:64px 0 40px;border-bottom:1px solid var(--rule)}
+.kicker{font-size:12px;letter-spacing:.22em;color:var(--ink3);text-transform:uppercase}
+h1{
+  font-family:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif;
+  font-size:38px;line-height:1.25;margin:14px 0 10px;font-weight:600;letter-spacing:.01em;
+}
+.sub{color:var(--ink2);font-size:15px;max-width:760px}
+.meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:22px;font-size:12.5px;color:var(--ink3)}
+.meta b{color:var(--ink);font-weight:600}
+
+.layout{display:grid;grid-template-columns:212px 1fr;gap:48px;padding:44px 0 80px}
+nav.toc{position:sticky;top:28px;align-self:start;font-size:13px;line-height:1.9}
+nav.toc a{display:block;color:var(--ink3);text-decoration:none;padding:2px 0 2px 10px;border-left:2px solid transparent}
+nav.toc a:hover{color:var(--accent);border-left-color:var(--accent)}
+nav.toc .grp{font-size:11px;letter-spacing:.16em;color:#b3ab9b;margin:18px 0 4px;padding-left:10px}
+nav.toc a:first-child{margin-top:0}
+
+main{min-width:0}
+section{margin:0 0 58px;scroll-margin-top:24px}
+h2{
+  font-family:"Songti SC","Source Han Serif SC",Georgia,serif;
+  font-size:23px;margin:0 0 6px;font-weight:600;letter-spacing:.02em;
+  padding-bottom:10px;border-bottom:1px solid var(--rule);
+}
+h2 .num{color:var(--accent);font-size:14px;font-family:ui-monospace,monospace;margin-right:10px;vertical-align:2px}
+h3{font-size:15.5px;margin:26px 0 8px;font-weight:600;color:var(--ink)}
+h4{font-size:13.5px;margin:18px 0 6px;font-weight:600;color:var(--ink2)}
+p{margin:10px 0;color:var(--ink2)}
+p.lead{font-size:16px;color:var(--ink);line-height:1.8}
+ul,ol{margin:10px 0;padding-left:20px;color:var(--ink2)}
+li{margin:5px 0}
+strong{color:var(--ink);font-weight:600}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:1.5px 5px;border-radius:3px;color:#5a3a24}
+pre{background:#26241f;color:#e8e2d4;padding:16px 18px;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.7;margin:12px 0}
+pre code{background:none;color:inherit;padding:0;font-size:inherit}
+.hl{background:rgba(138,79,43,.1);border-bottom:1px solid rgba(138,79,43,.3);padding:0 2px}
+
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--ink);font-size:12.5px;letter-spacing:.04em;background:#f6f2e9;border-bottom:1px solid #d5cbb8}
+td{color:var(--ink2)}
+td b{color:var(--ink)}
+tbody tr:hover{background:#fdfbf6}
+
+.card{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:18px 22px;margin:14px 0}
+.card.warn{border-left:3px solid var(--red);background:#fdf7f5}
+.card.ok{border-left:3px solid var(--green);background:#f7fbf8}
+.card.note{border-left:3px solid var(--blue);background:#f7fafc}
+.card h4{margin-top:0}
+
+.arch{background:#26241f;color:#cfc7b6;border-radius:6px;padding:20px 22px;margin:16px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.9;overflow-x:auto;white-space:pre}
+.arch .k{color:#e0b98a}
+.arch .g{color:#8fae94}
+.arch .d{color:#7d7869}
+.arch .r{color:#d98a7f}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.toc{position:static;display:flex;flex-wrap:wrap;gap:4px 14px;border-bottom:1px solid var(--rule);padding-bottom:12px}nav.toc .grp{width:100%;margin:8px 0 0}.grid2,.grid3{grid-template-columns:1fr}h1{font-size:28px}}
+
+.pill{display:inline-block;font-size:11px;padding:1.5px 8px;border-radius:20px;border:1px solid var(--rule);color:var(--ink3);margin-right:5px;vertical-align:1px}
+.pill.r{color:var(--red);border-color:#e5c8c3;background:#fdf4f2}
+.pill.g{color:var(--green);border-color:#c9ddd0;background:#f3f9f5}
+.pill.y{color:#8a6a1f;border-color:#e8dcbb;background:#fdf9ee}
+
+.qa{border-top:1px solid var(--rule);padding:14px 0}
+.qa .q{font-weight:600;color:var(--ink);font-size:14px}
+.qa .q:before{content:"Q ";color:var(--accent);font-family:ui-monospace,monospace}
+.qa .a{color:var(--ink2);margin-top:4px;font-size:13.5px}
+.qa .a:before{content:"A ";color:var(--green);font-family:ui-monospace,monospace;font-weight:600}
+
+.tl{border-left:2px solid var(--rule);margin-left:6px;padding-left:20px}
+.tl .it{position:relative;margin:0 0 20px}
+.tl .it:before{content:"";position:absolute;left:-26px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--paper);border:2px solid var(--accent)}
+.tl .it.now:before{background:var(--accent)}
+.tl .v{font-family:ui-monospace,monospace;font-size:12px;color:var(--accent);letter-spacing:.05em}
+.tl .t{font-weight:600;margin:2px 0 3px}
+.tl .d{font-size:13px;color:var(--ink2)}
+
+footer{border-top:1px solid var(--rule);padding:26px 0 60px;font-size:12.5px;color:var(--ink3)}
+@media print{
+  body{background:#fff}
+  nav.toc{display:none}.layout{grid-template-columns:1fr;padding:20px 0}
+  section{page-break-inside:avoid}
+  .arch{background:#f4f1e8;color:#333}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="kicker">Project Review · 答辩 / 立项 / 产品化</div>
+  <h1>仓底有宝<br>怎么讲、缺什么、能不能撑住</h1>
+  <p class="sub">针对当前 V4.49（单文件 H5 + 微信小游戏骨架）的一次整体评估：答辩叙事、系统架构、数据库取舍、反作弊与合规、商业化接口、仓库规划、产品化缺口。</p>
+  <div class="meta">
+    <span><b>代码规模</b> 10 042 行 / 4.8 MB 单文件</span>
+    <span><b>内容量</b> 223 条图鉴 · 7 系列 · 9 场景</span>
+    <span><b>测试</b> 83 项自动审计 + 226 项回归</span>
+    <span><b>形态</b> 纯前端 · 零后端 · 零依赖</span>
+    <span><b>仓库</b> yu-cheng-f/blind-box-tycoon</span>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav class="toc">
+  <div class="grp">讲什么</div>
+  <a href="#s1">01 一句话定位</a>
+  <a href="#s2">02 答辩脚本（8 分钟）</a>
+  <a href="#s3">03 真正的亮点在哪</a>
+  <div class="grp">怎么搭</div>
+  <a href="#s4">04 现在的架构</a>
+  <a href="#s5">05 产品化后的架构</a>
+  <a href="#s6">06 数据库：要不要</a>
+  <div class="grp">风险</div>
+  <a href="#s7">07 能不能刷钱</a>
+  <a href="#s8">08 合规红线</a>
+  <a href="#s9">09 广告接口怎么留</a>
+  <div class="grp">交付</div>
+  <a href="#s10">10 版本与仓库规划</a>
+  <a href="#s11">11 有钱有人还缺什么</a>
+  <a href="#s12">12 提问预案</a>
+</nav>
+
+<main>
+
+<!-- ============ 01 ============ -->
+<section id="s1">
+<h2><span class="num">01</span>一句话定位</h2>
+<p class="lead">先承认一件事：这是个"开箱经营"品类，市面上同类不少。所以答辩时<strong>不要卖创意，卖工程</strong>。创意讲三句就够，剩下时间讲你怎么让一万行随机逻辑不出错。</p>
+
+<h3>三个版本的自我介绍，按场合用</h3>
+<table>
+<thead><tr><th style="width:16%">场合</th><th>说法</th><th style="width:26%">它在暗示什么</th></tr></thead>
+<tbody>
+<tr><td><b>给评委<br>（30 秒）</b></td><td>一个"破产即结束"的旧货仓寻宝经营模拟。玩家靠拆箱、竞拍、捐赠馆藏三条路径滚资产，核心机制是<strong>随机收益 + 可计算期望 + 长期收集目标</strong>。我做它想验证一个问题：不靠付费抽卡，只靠经营决策和收集目标，能不能撑住 30 天留存。</td><td>有研究问题，不是"我做了个游戏"</td></tr>
+<tr><td><b>给投资人<br>（60 秒）</b></td><td>超休闲 + 模拟经营的交叉品类，单人可全链路交付、单包 4.8 MB、H5 与微信小游戏同源。变现走激励视频，不做内购，避开版号里最贵的抽卡资质。风险在买量成本，所以优先自然量。</td><td>知道自己在哪个赛道、成本结构是什么</td></tr>
+<tr><td><b>给朋友<br>（10 秒）</b></td><td>拆包裹、跑竞价、捐博物馆收门票，破产就重开。有两个难度：正常版和"钱多到离谱"版。</td><td>—</td></tr>
+</tbody>
+</table>
+
+<div class="card note">
+<h4>为什么"卖工程"比"卖创意"划算</h4>
+<p>创意这件事无法验证，评委听多了会疲劳；工程细节可以追问、可以当场打开代码看，可信度完全不一样。你手上真正稀缺的东西是那 83 项自动审计和"223 条图鉴每一条都可达"这件事——这两样比"我设计了一个盲盒玩法"值钱得多。</p>
+</div>
+</section>
+
+<!-- ============ 02 ============ -->
+<section id="s2">
+<h2><span class="num">02</span>答辩脚本（8 分钟）</h2>
+<p>按这个节奏走，每段都有"可被追问的钩子"，不怕评委往下挖。</p>
+
+<table>
+<thead><tr><th style="width:10%">时长</th><th style="width:20%">段落</th><th>要讲的内容</th></tr></thead>
+<tbody>
+<tr><td>0:00–0:40</td><td><b>是什么</b></td><td>30 秒定位那句话。现场直接跑一局：拆三个箱子、卖一件、捐一件，让观众看到"钱在动"。</td></tr>
+<tr><td>0:40–2:00</td><td><b>核心循环</b></td><td>拆箱（随机）→ 鉴定（信息不完全）→ 三条出口：卖（快钱）、捐（慢钱，日票）、留（组装/凑系列）。<span class="pill y">钩子</span>这里埋一句："同一件东西，三条出口的期望收益不一样，玩家的决策就是在这三条之间做配置。"</td></tr>
+<tr><td>2:00–3:20</td><td><b>三层目标</b></td><td>日目标（今天不破产）、周目标（集齐一个系列拿徽记）、月目标（七徽记换镇馆之宝）。讲清"为什么需要三层"：单层目标在第 3 天就腻了。</td></tr>
+<tr><td>3:20–4:40</td><td><b>双经济参数</b></td><td>同一套代码，两个开关跑出两种曲线：平衡版门票按估值降序 × 0.9^(n-1) 且单件封顶 8000；爽感版全额线性、只封顶孤品。<span class="pill y">钩子</span>"这不是两个版本，是一个参数化模型的两个取值。"</td></tr>
+<tr><td>4:40–6:00</td><td><b>工程怎么保证不错</b></td><td>一万行随机逻辑，靠 83 项自动审计兜底：费用口径、图鉴去重、孤品状态机、存档往返、120 天自动推进。现场演示 <code>node test/audit.js</code> 全绿。<span class="pill g">最加分</span></td></tr>
+<tr><td>6:00–7:00</td><td><b>一次真实的翻车</b></td><td>讲 210 条图鉴里有 80 条是"死条目"——掉落规则根本刷不出来。怎么发现的（交叉比对掉落源 × 图鉴表）、怎么修的（按可达规则重建到 222，再补镇馆之宝到 223）。<span class="pill g">最加分</span>真 bug 比任何设计都可信。</td></tr>
+<tr><td>7:00–8:00</td><td><b>边界与反思</b></td><td>主动交代：数值只有模型推算、没有真人留存数据；单机存档可被改；版号是硬门槛。主动认短板，评委就不会拿这个打你。</td></tr>
+</tbody>
+</table>
+
+<div class="card warn">
+<h4>别踩的两个坑</h4>
+<p><b>一、别说"这是原创玩法"。</b> 开箱经营在海外有一整类产品（Storage Wars 系），一被点破就崩。改成"我在这个成熟品类里做了一个具体的取舍"。</p>
+<p><b>二、别把 4.8 MB 单文件当优点讲。</b> 它是<strong>阶段性的取舍</strong>，不是设计目标。正确说法："demo 阶段刻意零依赖，保证任何设备双击就能玩、任何链接分享就有人能开；产品化时必然拆模块。"——同一件事，说成取舍就是成熟，说成卖点就是外行。</p>
+</div>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="s3">
+<h2><span class="num">03</span>真正的亮点在哪</h2>
+<p>下面四条，按"评委追问后的深度"排序。能讲透前两条，这个项目就立住了。</p>
+
+<h3>① 内容池与掉落规则的一致性验证 <span class="pill g">最硬</span></h3>
+<p>图鉴有 223 条，每条背后必须有一个"能被玩家真实获得"的路径。这个约束很容易破：改了掉率、加了新地图、限定了时代，图鉴里就会留下永远刷不出来的条目。</p>
+<p>你的做法是把它变成可验证的：<strong>图鉴条目 × 掉落源（地图 × 品类 × 概率 × 时代过滤）× 是否被上游规则屏蔽</strong>，三者交叉比对，找出零路径的条目。第一次跑出来 80 条死条目（快递日用品 42、仿品名错位 22、残次只认首件 12），重构后归零。</p>
+<p>这件事可以抽象成一句能上台的话：<span class="hl">内容表的每一行，都必须能在规则引擎里找到至少一条生成路径，否则它就是数据债。</span>这句话放在任何有掉落/奖励系统的项目里都成立，评委听得懂。</p>
+
+<h3>② 参数化经济模型（一个开关，两种体验）</h3>
+<p>不是写两套代码，是把"门票"抽成 <code>ECON_MODES</code> 两张参数表，同一份结算函数读不同参数：</p>
+<pre><code>balanced: ticket = Σ min(8000, value/15) × 0.9^rank   // 按估值降序，边际递减
+rich:     ticket = Σ min(8000, value) 只封顶孤品        // 全额线性</code></pre>
+<p>实测：平衡版 20 件约 5.9 万/天（相当于线性方案的 44%），数学上限约 8 万/天；爽感版满馆（约 180 件）约 144 万/天。</p>
+<p>可讲的设计判断：<strong>为什么平衡版要按估值降序而不是按捐赠顺序</strong>——降序保证"先捐贵的收益高"，玩家的最优策略天然是"把最好的东西捐掉"，这跟博物馆的真实逻辑一致；按顺序算的话，玩家会先塞垃圾占位，行为反直觉。</p>
+
+<h3>③ 分层收集结构（短期/中期/长期目标）</h3>
+<table>
+<thead><tr><th>层级</th><th>目标</th><th>达成条件</th><th>奖励</th></tr></thead>
+<tbody>
+<tr><td>短期</td><td>单件</td><td>开出来 / 拍到</td><td>即时变现或入馆</td></tr>
+<tr><td>中期</td><td>七个系列（窑/玉/铜/音/钟/兵器/军品）</td><td>集齐 N 件（10～25 件不等）</td><td>策展奖金 8.9 万～55.6 万 + 馆藏徽记</td></tr>
+<tr><td>中期+</td><td>部件合成（战机/装甲/火炮 12 件）</td><td>四件部件凑整机</td><td>整机估值 = 部件和 × 3.0～3.4</td></tr>
+<tr><td>长期</td><td>镇馆之宝「九霄号」</td><td>七枚徽记齐</td><td>5200 万，只展不卖，失窃偷不走</td></tr>
+</tbody>
+</table>
+<p>可讲：<strong>奖励为什么是"徽记"而不是直接给钱</strong>——给钱会破坏经济曲线（通胀），给徽记是纯收集凭证，不进入流通。这是"奖励不一定要是货币"的一个具体例子。</p>
+
+<h3>④ 83 项自动审计</h3>
+<p>覆盖五类：费用口径（税率/手续费/年费是否真的入账）、内容一致性（图鉴去重、可达性）、状态机（孤品被偷后能否重新捐、幂等性）、存档往返（存→读→比对）、时间推进（120 天压测不崩）。</p>
+<p>能讲的一句：<span class="hl">"随机系统最难的不是写对，是证明它一直对。所以我把它变成每次改完都能一键验的东西。"</span></p>
+<p>顺便说一句：这个审计脚本本身抓出过真 bug——美股 TAF 费率写成 0.0012（应为 0.000166，多收 7.2 倍）、片区派件费只在结算单显示从不入账（还照扣 6 万年费）。这两个都是"看起来在跑、其实一直在错"的典型，很适合当案例讲。</p>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="s4">
+<h2><span class="num">04</span>现在的架构</h2>
+<p>一句话：<strong>无分层的单文件应用，全局可变状态 + 事件驱动的整页重渲染。</strong></p>
+
+<div class="arch"><span class="d">┌─ 仓底有宝_demo.html（4.8 MB / 10 042 行 / 零外部依赖）──────────┐</span>
+<span class="d">│</span>
+<span class="d">│</span>  <span class="k">数据层</span>（声明式常量，约 60%）
+<span class="d">│</span>    ITEM_CATS 品类×时代矩阵   DEX_LIST 图鉴 223 条
+<span class="d">│</span>    SERIES_DEFS 七系列         PART_SETS 部件合成表
+<span class="d">│</span>    PHOTO / PART_PHOTO 内嵌图（base64，276 KB 军品 + 主体图集）
+<span class="d">│</span>
+<span class="d">│</span>  <span class="k">规则层</span>（纯逻辑，不碰 DOM）
+<span class="d">│</span>    genBoxLoot()  掉落   ← 地图/品类/时代/军品概率分流
+<span class="d">│</span>    settleDay()   日结   ← 门票 + 租金 + 派件费 + 事件
+<span class="d">│</span>    ticketPay()   门票   ← ECON_MODES 参数驱动
+<span class="d">│</span>    colCheck()    系列结算（幂等）
+<span class="d">│</span>
+<span class="d">│</span>  <span class="k">状态</span>   S：单一可变全局对象（钱/库存/馆藏/图鉴/系列/日期…）
+<span class="d">│</span>         ↓ 所有规则函数直接读写 S
+<span class="d">│</span>  <span class="k">视图层</span>  renderAll() → 九个场景 DOM 重建（innerHTML 整体替换）
+<span class="d">│</span>         二级场景按需重渲染（switchTab 不自动刷新，靠调用方补）
+<span class="d">│</span>
+<span class="d">│</span>  <span class="k">持久化</span>  localStorage：3 个槽位，每槽一份 JSON 明文快照
+<span class="d">│</span>         无版本迁移（靠 d.v18 字段判断）、无签名、无校验
+<span class="d">│</span>
+<span class="d">│</span>  <span class="k">外部</span>    唯一网络请求：访问统计（no-cors，无 cookie，无个人信息）
+<span class="d">└──────────────────────────────────────────────────────────────┘</span></div>
+
+<h3>这个架构的取舍，要能自己说清</h3>
+<table>
+<thead><tr><th style="width:22%">选择</th><th style="width:34%">换来了什么</th><th>付出了什么</th></tr></thead>
+<tbody>
+<tr><td>单文件 / 零依赖</td><td>双击即玩、任何静态托管都能放、发给朋友不用教</td><td>无模块边界、无法按需加载、首屏 4.8 MB</td></tr>
+<tr><td>全局可变状态 S</td><td>写起来快、调试时能在控制台直接看</td><td>无法追踪"谁改的"、无法撤销、并发/时序 bug 难查</td></tr>
+<tr><td>innerHTML 整页重建</td><td>不用管 diff、状态与视图永远一致</td><td>每次全量重排、输入框焦点会丢、移动端有卡顿风险</td></tr>
+<tr><td>localStorage 明文快照</td><td>零后端、零成本、零合规义务</td><td>可被任意修改、换设备丢档、无法多端</td></tr>
+</tbody>
+</table>
+<p>答辩时主动把这张表摆出来，等于告诉评委"我知道自己在欠什么债"。比被问出来强十倍。</p>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="s5">
+<h2><span class="num">05</span>产品化后的架构</h2>
+<p>真要上线（尤其是接广告、开排行榜），必须变成这样。这张图是你答辩里最能体现"我知道下一步"的东西。</p>
+
+<div class="arch"><span class="d">┌── 客户端（H5 / 微信小游戏 / App，同一份领域层）───────────────────┐</span>
+<span class="d">│</span>  <span class="k">表现层</span>   Renderer 接口 ──┬── DOM 实现（H5 现状）
+<span class="d">│</span>                          └── Canvas 实现（小游戏，已有 ui.js）
+<span class="d">│</span>  <span class="k">应用层</span>   用户操作 → <span class="g">命令对象</span> { type:'open_box', mapId, boxId, seq }
+<span class="d">│</span>            ← 只发意图，<span class="r">不发结果</span>
+<span class="d">│</span>  <span class="k">领域层</span>   纯函数规则（掉落/估值/门票/系列）← <span class="g">与服务器同一份代码</span>
+<span class="d">│</span>  <span class="k">适配层</span>   Storage / AdBridge / Payment / Analytics / Auth（全部接口桩）
+<span class="d">└────────────────────────────────────────────────────────────────┘</span>
+                    <span class="d">↓ HTTPS</span>
+<span class="d">┌── 服务端（权威）────────────────────────────────────────────────┐</span>
+<span class="d">│</span>  <span class="k">接入</span>    鉴权 → 限频 → <span class="g">幂等键去重</span>（同一 seq 只处理一次）
+<span class="d">│</span>  <span class="k">校验</span>    余额够不够 / 冷却到没到 / 该地图能不能出这个品类
+<span class="d">│</span>  <span class="k">复算</span>    种子 = H(用户, seq, 服务器盐) → 调<span class="g">同一份</span> genBoxLoot()
+<span class="d">│</span>  <span class="k">记账</span>    append-only 事件流（谁、何时、做了什么、结果）
+<span class="d">│</span>  <span class="k">存储</span>    快照（每 50 事件打一次）+ 事件日志（可重放、可对账）
+<span class="d">└────────────────────────────────────────────────────────────────┘</span></div>
+
+<h3>三个关键设计，逐个能讲</h3>
+<h4>① 同源规则（deterministic replay）</h4>
+<p>掉落算法写成纯函数，输入 <code>(种子, 地图, 品类表, 概率表)</code>，输出结果。客户端用它算"显示什么"，服务端用<strong>同一个文件</strong>算"到底给了什么"。只要种子一致，两边结果必然一致——客户端改 JS 也没用，服务端不认。</p>
+<p>这是把"防作弊"从"加密"变成"复算"。加密在客户端永远防不住（密钥也在客户端），复算才防得住。</p>
+
+<h4>② 事件流而不是状态快照</h4>
+<p>现在是"每天覆盖写一份完整 JSON"。改成"追加一条操作记录"。差别很大：</p>
+<table>
+<thead><tr><th style="width:24%">维度</th><th>快照（现状）</th><th>事件流</th></tr></thead>
+<tbody>
+<tr><td>出 bug 怎么查</td><td>只知道结果错了，不知道哪一步错的</td><td>重放日志，定位到具体那一条</td></tr>
+<tr><td>能不能回滚</td><td>不能，覆盖了就是覆盖了</td><td>截断到某条事件即可</td></tr>
+<tr><td>能不能对账</td><td>不能，无凭据</td><td>累加事件 = 当前余额，随时校验</td></tr>
+<tr><td>能不能迁移</td><td>格式一变就要写迁移器</td><td>换存储只是换个写入目标</td></tr>
+<tr><td>成本</td><td>每次写 4 KB</td><td>每次写 100 字节（但要定期压缩成快照）</td></tr>
+</tbody>
+</table>
+<p>这句话可以直接背下来：<span class="hl">"存档的本质不是'当前状态'，而是'到达当前状态的过程'。存过程，状态随时能算出来；存状态，过程就永远丢了。"</span></p>
+
+<h4>③ 客户端只发意图</h4>
+<p>反例（现在）：客户端算完 "<code>S.money += 12000</code>"，然后存档。服务端看到的只是"你现在有 100 万"。<br>
+正例：客户端发 <code>{cmd:'open_box', mapId:'customs', seq:1043}</code>，服务端回 <code>{ok:true, item:'jet_engine', money:982400}</code>，客户端<strong>只做展示</strong>。</p>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="s6">
+<h2><span class="num">06</span>数据库：要不要做</h2>
+<p class="lead">直说：<strong>现在不需要，而且现在加是负收益。</strong> 但有一件事现在就该做——不是数据库，是<strong>把存档从"快照"改成"快照 + 事件日志"</strong>。这一步零成本，却决定了以后能不能平滑接数据库。</p>
+
+<table>
+<thead><tr><th style="width:26%">场景</th><th style="width:16%">要 DB 吗</th><th>为什么</th></tr></thead>
+<tbody>
+<tr><td>答辩 / 单机 demo / 发给朋友</td><td><span class="pill g">不要</span></td><td>localStorage 够。加了 DB 就要备案、要隐私政策、要防拖库，纯亏</td></tr>
+<tr><td>云存档（换设备不丢档）</td><td><span class="pill y">要（轻）</span></td><td>一张 <code>saves(user_id, slot, blob, ver, updated_at)</code> 就够，别搞复杂</td></tr>
+<tr><td>排行榜</td><td><span class="pill r">必须</span></td><td>没有服务端权威，榜单就是假的，而且会立刻被刷</td></tr>
+<tr><td>接广告发奖</td><td><span class="pill r">必须</span></td><td>发奖要幂等（同一笔订单只发一次），这只能是服务端的事</td></tr>
+<tr><td>看留存 / 调数值</td><td><span class="pill y">要（埋点）</span></td><td>不是"业务库"，是日志表。没这个你永远在猜</td></tr>
+<tr><td>微信小游戏上线</td><td><span class="pill g">云开发够</span></td><td>微信云开发自带鉴权、免运维，小体量完全不用自建</td></tr>
+</tbody>
+</table>
+
+<div class="card ok">
+<h4>现在该做的最小动作（半天工作量）</h4>
+<pre><code>// 在 settleDay / openBox / donate / bid 的末尾各加一行
+S.log.push({ t: S.day, a: 'open_box', p: {map, boxId}, r: {item, value}, m: S.money });
+if (S.log.length &gt; 200) S.log = S.log.slice(-200);   // 环形缓冲，避免存档膨胀</code></pre>
+<p>好处立刻就有：出了问题能看"钱是怎么变成这个数的"；以后接后端，<code>S.log</code> 直接就是一串可上传的事件；做数据分析时这是唯一的真数据源。</p>
+</div>
+
+<div class="card note">
+<h4>技术选型（如果真要做）</h4>
+<p>别上 Kubernetes 那套。这个体量：<b>Postgres 单实例 + 一个 Node/Go 服务</b>就够撑到日均十万级 DAU 的单机休闲游戏。真要省事，微信小游戏直接用<b>云开发</b>（云函数 + 云数据库），连服务器都不用买。<b>唯一不能省的是"服务端复算"这一步</b>，其他都能凑合。</p>
+</div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="s7">
+<h2><span class="num">07</span>能不能刷钱</h2>
+<p class="lead">能。一行代码。打开控制台敲 <code>S.money = 1e8; save()</code> 就行；或者直接改 localStorage 里那份 JSON。<strong>没有任何防护</strong>——全文没有签名、没有校验、没有服务端。</p>
+
+<p>但先给一个准确的判断，别自己吓自己：</p>
+
+<table>
+<thead><tr><th style="width:34%">前提</th><th>刷钱算不算漏洞</th><th>为什么</th></tr></thead>
+<tbody>
+<tr><td>单机、无排行榜、无交易、无提现</td><td><span class="pill g">不算</span></td><td>改的是自己的存档，只影响自己的体验。跟单机游戏用修改器一个性质</td></tr>
+<tr><td>有排行榜</td><td><span class="pill r">致命</span></td><td>榜单立刻全是 999 亿，正常玩家直接流失</td></tr>
+<tr><td>有云存档 / 多端同步</td><td><span class="pill r">致命</span></td><td>脏数据会同步到所有设备，且污染服务端数据</td></tr>
+<tr><td>广告发奖</td><td><span class="pill r">致命</span></td><td>刷存档 → 反复领奖 → 广告主/平台结算异常，会被封号甚至追责</td></tr>
+<tr><td>任何"钱能换现实价值"</td><td><span class="pill r">红线</span></td><td>这就不是漏洞了，是涉赌风险，见下一节</td></tr>
+</tbody>
+</table>
+
+<h3>三层防护，按成本排序</h3>
+<h4>第 0 层（现在就能加，2 小时）：存档签名</h4>
+<pre><code>function save(){
+  const body = JSON.stringify(S);
+  const sig  = fnv1a(body + '&lt;salt&gt;');        // 简单哈希即可
+  localStorage.setItem(KEY, sig + '|' + body);
+}</code></pre>
+<p>能挡掉 90% "打开控制台改数字"的玩家，挡不住会看源码的人（盐就在源码里）。<strong>必须说清它是什么</strong>：提高门槛，不是安全保障。答辩时如果说"我加密了所以安全"，是会被追问到崩的。</p>
+
+<h4>第 1 层（接后端时）：服务端复算</h4>
+<p>客户端只发意图，服务端用同源规则重算，并校验"余额够不够、冷却到没到、这个地图能不能出这个品类"。这是唯一有效的方案。</p>
+
+<h4>第 2 层：异常检测（有留存数据后）</h4>
+<p>不追求拦住，追求"发现"：资产增速超过理论上限（比如日增 &gt; 门票上限 + 最高单价）、开箱次数异常密集、同一设备多账号。抓到就标记，人工看。</p>
+
+<div class="card warn">
+<h4>一条必须记住的原则</h4>
+<p><b>客户端的一切加密都是纸糊的。</b> 密钥在客户端 = 没有密钥。混淆能提高门槛，但永远不是安全边界。<span class="hl">安全边界只能划在服务器上。</span>这句话在答辩里说出来，比任何"我做了加密"都专业。</p>
+</div>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="s8">
+<h2><span class="num">08</span>合规红线</h2>
+<p class="lead">这一节是整份文档里最该认真看的。你踩了两个高压词：<strong>"盲盒"</strong>和<strong>"拍卖"</strong>。国内这两个词都有明文规范和司法定性，不是"注意一下"的量级。</p>
+
+<table>
+<thead><tr><th style="width:14%">风险点</th><th style="width:30%">规范 / 定性</th><th>对你的具体要求</th><th style="width:10%">等级</th></tr></thead>
+<tbody>
+<tr>
+<td><b>盲盒</b></td>
+<td>市场监管总局《盲盒经营行为规范指引》（2023.6）</td>
+<td>① 不得向未满 8 周岁销售；8 周岁以上需监护人同意<br>② <b>公示抽取规则与概率</b>（每一档都要公示）<br>③ 单个盲盒售价不宜超过 200 元<br>④ 不得设置空盒</td>
+<td><span class="pill r">高</span></td>
+</tr>
+<tr>
+<td><b>拍卖 / 竞价</b></td>
+<td>《拍卖法》+ 涉赌认定（虚拟币双向兑换）</td>
+<td><b>绝对不能做</b>：虚拟币↔人民币双向兑换、玩家间交易、道具提现、代币场外交易。<br>一旦"投入—随机—变现"闭环成立，就可能被认定为赌博</td>
+<td><span class="pill r">红线</span></td>
+</tr>
+<tr>
+<td><b>版号</b></td>
+<td>《网络出版服务管理规定》</td>
+<td>国内<b>任何收费或含广告变现</b>的游戏必须取得 ISBN 版号。审批周期通常 6–12 个月，需公司主体 + 软著前置</td>
+<td><span class="pill r">高</span></td>
+</tr>
+<tr>
+<td><b>实名 / 防沉迷</b></td>
+<td>国家新闻出版署实名认证系统</td>
+<td>必须接入；未成年人时段、时长、充值三重限制。小游戏由平台代接，但仍需申报</td>
+<td><span class="pill y">中</span></td>
+</tr>
+<tr>
+<td><b>隐私</b></td>
+<td>《个人信息保护法》</td>
+<td>现在这个统计是 no-cors、无 cookie、无个人信息的，风险很低（做得对）。但一旦加账号、加广告 SDK，就必须有隐私政策 + 用户协议 + 小程序隐私指引</td>
+<td><span class="pill y">中</span></td>
+</tr>
+<tr>
+<td><b>微信审核</b></td>
+<td>小游戏类目规则</td>
+<td>"盲盒""抽奖"是重点审查词，可能要求额外资质或直接驳回。<b>建议小游戏版改名</b>：仓库寻宝 / 旧货铺经营 / 老宅清仓</td>
+<td><span class="pill y">中</span></td>
+</tr>
+<tr>
+<td><b>AI 生图版权</b></td>
+<td>著作权登记实务</td>
+<td>纯 AI 生成图在部分场景难以主张著作权，商用有争议。建议：保留提示词与生成记录、关键图换人工重绘、软著只申报代码</td>
+<td><span class="pill y">中</span></td>
+</tr>
+</tbody>
+</table>
+
+<div class="card warn">
+<h4>三条最实际的建议</h4>
+<p><b>1. 现在就把概率公示做进去。</b> 这个不需要版号、不需要公司，纯产品动作：图鉴页加一个"掉落说明"，写清每个品类在某地图的基础概率、军品的 14% 分流、系列件的相对权重。做了这一步，以后审版号时不用返工，而且玩家信任度直接上一个台阶。</p>
+<p><b>2. 把"盲盒"这个词从对外文案里拿掉。</b> <b>已执行（2026-11-17）</b>：作品名改为《仓底有宝》，界面"盲盒"全清（盲盒仓→待拆仓、盲盒区→散货市、快递盲盒→快递包裹、超级盲盒雨→天降包裹雨），"拍卖行"改"竞价场"，"拍卖师"改"主拍人"。微信审核的阻力小一半。</p>
+<p><b>3. 永远不要做提现。</b> 哪怕只有 1% 的人想要。一旦开了这个口，"虚拟币—随机—现金"的链条成立，性质就变了。</p>
+</div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="s9">
+<h2><span class="num">09</span>广告接口怎么留</h2>
+<p>你的直觉是对的：<strong>不做内购，走激励视频</strong>。这条路在合规上最轻（不涉及充值、不涉及概率售卖），而且和"无付费强度"的定位自洽。但接口必须现在留，否则以后每个发奖点都要改。</p>
+
+<h3>接口长什么样（现在写成桩，不做实现）</h3>
+<pre><code>// ad_bridge.js —— 一个文件，三个方法，全平台同签名
+const AdBridge = {
+  isReady(placement)            { return false; },        // 广告位是否可用
+  show(placement)               { return Promise.resolve({ok:false, reason:'no_sdk'}); },
+  // 关键：发奖与播放解耦，用 placement + txId 做幂等
+  async reward(placement, txId, apply) {
+    const key = 'ad_r_' + placement + '_' + txId;
+    if (localStorage.getItem(key)) return;                // 已发过，直接返回
+    const r = await this.show(placement);
+    if (!r.ok) return;
+    localStorage.setItem(key, '1');                       // 先标记再发奖
+    apply();                                              // 真正的游戏内奖励
+  }
+};</code></pre>
+<p>四个要点：<b>① 播放和发奖分离</b>（以后换成服务端校验，只改 <code>show</code>）；<b>② txId 幂等</b>（微信回调会重试，不幂等就重复发奖）；<b>③ placement 字符串常量</b>（一个广告位一个名字，方便统计每个位的 eCPM）；<b>④ 先标记再发奖</b>（宁可漏发，不可重发）。</p>
+
+<h3>能放的广告位（不破坏经济）</h3>
+<table>
+<thead><tr><th style="width:24%">广告位</th><th style="width:26%">给什么</th><th>为什么安全</th></tr></thead>
+<tbody>
+<tr><td><code>extra_box</code></td><td>每日额外一次开箱机会</td><td>加次数不加概率，不改变单次期望</td></tr>
+<tr><td><code>bailout</code></td><td>破产时借一笔钱（要还，带利息）</td><td>是贷款不是赠予，救急但不破坏曲线</td></tr>
+<tr><td><code>hint</code></td><td>提示某箱里"最贵那件的估值区间"</td><td>卖信息不卖结果，符合"鉴定"主题</td></tr>
+<tr><td><code>dex_fill</code></td><td>补一个"已见过的品类"里的随机件</td><td>不给新品类、不给高稀有度，只补图鉴空白</td></tr>
+</tbody>
+</table>
+
+<div class="card warn">
+<h4>绝对不能做的广告位</h4>
+<p><b>❌ 看广告提升出货概率</b>（"看广告必出稀有"）——这就把广告变成了付费抽卡，合规上等于内购，白瞎了你"不做内购"的定位。<br>
+<b>❌ 看广告解锁后期地图</b>——把核心内容锁在广告后面，留存会崩，且审核容易判"诱导观看"。<br>
+<b>❌ 强制插屏打断开箱流程</b>——开箱是这个游戏最高频的爽点，任何打断都是自杀。</p>
+</div>
+
+<h3>顺带说埋点</h3>
+<p>广告要算账（eCPM × 展示次数 vs 留存损失），所以必须埋：<code>ad_request / ad_show / ad_complete / ad_reward / ad_close_early</code> 五个事件 + 每个 placement 的日展示量。没有这五个数，你没法判断"加这个广告位到底是赚了还是亏了"。</p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+<h2><span class="num">10</span>版本与仓库规划</h2>
+<p>仓库已经有了（<code>yu-cheng-f/blind-box-tycoon</code>，8 个 commit，主线干净）。但按现在的方式继续提，半年后会有两个具体麻烦。</p>
+
+<h3>两个必须先解决的问题</h3>
+<table>
+<thead><tr><th style="width:24%">问题</th><th>现状</th><th>后果 / 解法</th></tr></thead>
+<tbody>
+<tr>
+<td><b>大文件进 git</b></td>
+<td>4.8 MB 单文件，每次改动都是一份完整副本。现在 8 个 commit ≈ 38 MB</td>
+<td>100 个 commit 就 500 MB，clone 要等几分钟，GitHub 会警告。<br><b>解法</b>：① 短期上 Git LFS ② 中期把 base64 图片抽成 <code>assets/*.jpg</code>，用外链或构建时注入</td>
+</tr>
+<tr>
+<td><b>仓库没有边界</b></td>
+<td><code>generated-images/</code>（中间产物）、<code>assets/</code>、<code>wx-minigame/assets-src/</code> 全在库里</td>
+<td>历史里堆积不可复现的中间文件。<br><b>解法</b>：<code>.gitignore</code> 排除 generated-images；assets-src 只保留最终采用的图</td>
+</tr>
+</tbody>
+</table>
+
+<h3>建议的目录与分支</h3>
+<div class="arch"><span class="k">blind-box-tycoon/</span>
+├── <span class="g">web/</span>              index.html（发布产物，GitHub Pages 直接指向这里）
+├── <span class="g">src/</span>              v5 拆分后：data/ logic/ view/（现在先不动）
+├── <span class="g">minigame/</span>         微信小游戏（现有 wx-minigame 迁入）
+├── <span class="g">tools/</span>            extract.py · publish.sh · 截图回归脚本
+├── <span class="g">test/</span>             audit.js（83 项）· smoke.js
+├── <span class="g">docs/</span>             PRD.md · CHANGELOG.md · 答辩.md · 数值说明.md
+├── .github/workflows/audit.yml    <span class="d">每次 push 跑 audit + 语法检查</span>
+├── LICENSE          <span class="d">不开源就写"保留所有权利"，别留空</span>
+└── README.md        <span class="d">现在 94 KB 太长了，压到 8 KB，版本史挪进 CHANGELOG</span></div>
+
+<h3>版本路线（按"能不能拿出来"排，不按功能排）</h3>
+<div class="tl">
+  <div class="it now">
+    <div class="v">v4.49 · 当前</div>
+    <div class="t">封版，只修 bug</div>
+    <div class="d">双经济 + 军品 + 七系列已齐。这个状态已经够答辩、够发给朋友玩。</div>
+  </div>
+  <div class="it">
+    <div class="v">v5.0 · 可交付</div>
+    <div class="t">工程化 + 合规最小集（约 2 周）</div>
+    <div class="d">拆目录、AdBridge 桩、存档签名、<b>概率公示页</b>、CHANGELOG 分离、CI 跑 audit、LICENSE。<b>这一版的目标是"别人 clone 下来能跑、能看懂"。</b></div>
+  </div>
+  <div class="it">
+    <div class="v">v5.1 · 小游戏</div>
+    <div class="t">Phase 2a：主循环接真实逻辑</div>
+    <div class="d">现在 9100 行逻辑层已在 Node 里跑通，缺的是把 render 从 DOM 换成 Canvas 场景绑定。这是纯体力活，估 1–2 周。</div>
+  </div>
+  <div class="it">
+    <div class="v">v6.0 · 可选联网</div>
+    <div class="t">云存档 / 排行榜 / 服务端复算</div>
+    <div class="d">只有在"确实要拉留存和社交"时才做。没有这个需求就别做——每加一个后端能力，就多一份运维和合规义务。</div>
+  </div>
+</div>
+
+<h3>分支策略（别搞复杂）</h3>
+<p><code>main</code> 只放能跑能发的；<code>dev</code> 日常开发；功能分支 <code>feat/xxx</code> 用完即删。tag 打版本号（<code>v4.49</code>）。<strong>双版本（平衡/爽感）不要开分支</strong>——它是运行时参数，你已经做对了。</p>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+<h2><span class="num">11</span>有钱有人还缺什么</h2>
+<p>假设明天给你一笔钱和两个人。按"不做就会死"的顺序排：</p>
+
+<table>
+<thead><tr><th style="width:6%">序</th><th style="width:20%">缺口</th><th style="width:38%">具体缺什么</th><th style="width:14%">投入</th><th>不做的后果</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>数据埋点</b></td><td>次留/7留、平均时长、首次破产天数、图鉴收敛速度、卡点位置。现在完全是黑盒</td><td>3–5 天</td><td>所有数值调整都是猜，调完也不知道好坏</td></tr>
+<tr><td>2</td><td><b>真人数值校准</b></td><td>5.9 万/天是模型算的。真人会不会 3 天破产？爽感版会不会 2 天就腻？</td><td>找 20 个人测，2 周</td><td>第一印象崩掉，留存死在 D1</td></tr>
+<tr><td>3</td><td><b>前 10 分钟</b></td><td>现在开局要填名字、填仓库名，是"表格式 boot"，对玩家极不友好</td><td>3 天</td><td>这是转化率最高的一段，浪费了等于白做</td></tr>
+<tr><td>4</td><td><b>音效</b></td><td>0 音效。开箱、进账、中奖、破产全靠视觉</td><td>1 周 + 素材费</td><td>爽感直接打七折。抽卡类游戏一半的爽来自音效</td></tr>
+<tr><td>5</td><td><b>美术统一性</b></td><td>99 张 AI 图，风格有漂移。玩家能感觉到"不是一个世界的东西"</td><td>2–4 周（或换美术）</td><td>显得廉价，直接影响付费/广告 eCPM 的观感</td></tr>
+<tr><td>6</td><td><b>性能</b></td><td>4.8 MB 单文件，4G 下首屏 3–8 秒。小游戏主包 4 MB 已经贴脸</td><td>拆包 1 周</td><td>H5 分享场景流失过半</td></tr>
+<tr><td>7</td><td><b>软著 + 版号</b></td><td>软著未提交（代码 1 万行完全够）；版号需公司主体</td><td>软著 1 月 / 版号 6–12 月</td><td>不能合规变现，只能纯免费</td></tr>
+<tr><td>8</td><td><b>内容更新节奏</b></td><td>223 条图鉴能吃多久？算过吗？按每天 3 件算，约 70 天见底</td><td>需要内容管线</td><td>70 天后无新内容，留存断崖</td></tr>
+</tbody>
+</table>
+
+<div class="card note">
+<h4>一个必须自己算的数</h4>
+<p>这款是超休闲 + 模拟经营，变现靠激励视频。<b>行业参考</b>：这类产品 ARPDAU 大致在 0.1–0.5 元区间，eCPM 波动极大。<b>如果买量 CPI 要 3–5 元，而你 D30 LTV 只有 1–2 元，那就是纯亏。</b>所以路线只有两条：① 靠自然量/短视频内容，② 把留存做到品类头部（D30 &gt; 8%）。这个账要提前算，别等到上线才发现。</p>
+</div>
+
+<h3>内容消耗速度：算一下</h3>
+<table>
+<thead><tr><th>项</th><th>数量</th><th>假设</th><th>见底时间</th></tr></thead>
+<tbody>
+<tr><td>图鉴条目</td><td>223</td><td>每天新见 3 条</td><td><b>约 74 天</b></td></tr>
+<tr><td>七个系列</td><td>7</td><td>平均 10 天一个</td><td><b>约 70 天</b></td></tr>
+<tr><td>军品整机</td><td>3</td><td>后期才开，玩家不一定凑得齐</td><td>视运气，30–90 天</td></tr>
+<tr><td>镇馆之宝</td><td>1</td><td>七徽记齐</td><td>约 80–100 天</td></tr>
+</tbody>
+</table>
+<p>结论：<strong>当前内容量撑得住约两个半月的核心玩家。</strong> 这个数其实不算差——但要有第二季内容预案（新地图 / 新系列 / 赛季重置），否则 75 天左右会有一波集中流失。</p>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+<h2><span class="num">12</span>提问预案</h2>
+<p>每条都按"评委真会这么问"来写。答的核心原则：<strong>不辩解，直接说边界在哪。</strong></p>
+
+<div class="qa"><div class="q">这不就是个盲盒游戏吗，跟市面上的有什么区别？</div>
+<div class="a">玩法上确实是成熟品类的组合。我的差别在取舍：不做付费抽卡，只做经营决策 + 收集目标，验证"公平模型能不能撑留存"。另外我做了一件多数同类不做的事——把内容池的可达性做成可验证的（223 条图鉴零死条目）。</div></div>
+
+<div class="qa"><div class="q">数值怎么定的？有依据吗？</div>
+<div class="a">三档参数（估值曲线、税率、门票系数），用 120 天自动推进压测破产率，目标区间是首周破产 15–25%。<b>但必须承认，这是模型推算，没有真人数据。</b>下一步是找 20 个人测，用真实破产分布反过来校准。</div></div>
+
+<div class="qa"><div class="q">一万行塞一个文件，怎么维护？</div>
+<div class="a">这是 demo 阶段的刻意取舍：零依赖意味着双击就能玩、任何静态托管都能放、分享链接就能开。代价是没有模块边界。所以配套写了 83 项自动审计，每次改动一键验。v5 会拆目录，那时候再加构建链。</div></div>
+
+<div class="qa"><div class="q">玩家开挂刷钱怎么办？</div>
+<div class="a">现在就能刷，控制台一行代码。但这在当前形态下不是漏洞——单机、无排行榜、无交易，改的是自己的存档。一旦要联网（排行榜/云存档/广告发奖），必须改成服务端复算：客户端只发意图，服务端用同一份规则重算。<b>客户端加密不是安全边界，这点我很清楚。</b></div></div>
+
+<div class="qa"><div class="q">为什么不做内购？那不是更赚钱？</div>
+<div class="a">两个原因。一是合规：内购 + 概率 = 抽卡，要版号、要概率公示、要过审，周期 6–12 个月，而且未成年充值限制会砍掉大半收入。二是定位：这个游戏的核心乐趣是"决策"，一旦引入付费强度，决策就变成"谁充得多"，玩法本身崩掉。</div></div>
+
+<div class="qa"><div class="q">存档存在哪？换手机怎么办？</div>
+<div class="a">localStorage，三个槽位。换设备会丢档，这是已知短板。做云存档不难（一张表就够），但现在没做，因为不想在没有留存数据之前先背运维和合规成本。</div></div>
+
+<div class="qa"><div class="q">那些图是 AI 画的吧？版权归谁？</div>
+<div class="a">是 AI 生成的，我保留了提示词和生成记录。纯 AI 生成物在著作权登记上有争议，所以软著只申报代码，不申报美术；上线前关键图会人工重绘。这一块是我目前的薄弱项，不回避。</div></div>
+
+<div class="qa"><div class="q">为什么还做了微信小游戏版本？</div>
+<div class="a">分发成本。H5 分享靠链接，小游戏靠微信生态，后者对这类休闲品类的获取成本低一个量级。技术上把渲染层从 DOM 换成 Canvas，领域层（9100 行）零改动——这也是当初坚持"规则层不碰 DOM"的原因。</div></div>
+
+<div class="qa"><div class="q">这个项目最大的难点是什么？</div>
+<div class="a">不是写玩法，是<b>让随机系统一直正确</b>。一万行逻辑里有几十处概率、费率、状态机，任何一处口径不一致都不会报错，只会让数值慢慢跑偏。我抓到的两个真 bug 都是这样：TAF 费率多收了 7.2 倍、片区派件费从来没进过账。所以最后做的是审计脚本，不是新功能。</div></div>
+
+<div class="qa"><div class="q">如果给你一笔钱和两个人，下一步做什么？</div>
+<div class="a">先做埋点和真人测试，不做新功能。现在最贵的不是缺内容，是<b>不知道玩家在哪里流失</b>。有了数据再决定是补内容、调数值还是改开局。</div></div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <div>评估基于 V4.49 代码实测（10 042 行 / 4.8 MB / 223 条图鉴 / 83 项审计）、PRD v1.6、README 版本史、微信小游戏移植手册。</div>
+  <div style="margin-top:6px">文中"行业参考"数值为公开区间估计，非精确数据；合规条目以现行规范条文为准，上线前请核对最新版本。</div>
+</footer>
+
+</div>
+</body>
+</html>

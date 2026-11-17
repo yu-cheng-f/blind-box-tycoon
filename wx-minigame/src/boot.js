@@ -9,7 +9,7 @@ let showInfo = false;
 
 function scene(engine) {
   const root = h('col', { padding: 24, gap: 14, bg: '#1c150c' }, [
-    h('text', { text: '盲盒拍卖财富模拟器', fontSize: 22, fontWeight: 'bold', color: '#e8b84a', align: 'center', margin: 40 }),
+    h('text', { text: '仓底有宝', fontSize: 22, fontWeight: 'bold', color: '#e8b84a', align: 'center', margin: 40 }),
     h('text', { text: '微信小游戏移植版 · 骨架演示', fontSize: 12, color: '#8a8272', align: 'center' }),
     h('spacer', { height: 30 }),
     h('btn', { label: '开一局（演示）', fontSize: 15, bg: '#c8102e', borderRadius: 8, padding: 10, align: 'center',

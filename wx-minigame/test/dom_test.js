@@ -24,12 +24,12 @@ const { document, $, toNode, evalInline } = createDocument(G);
 const hallHTML =
   '<div class="park-strip"><span>行情 ×1.03 · 平稳</span>' +
     '<span>包裹 3/8</span>' +
-    '<span>拍卖 2 天后</span>' +
+    '<span>竞价 2 天后</span>' +
     '<span style="color:#d8b45c">净资产 ¥12.4万</span></div>' +
   '<div class="park-wrap" id="park-wrap">' +
     '<img id="park-img" class="park-img" src="https://CDN/park.jpg" alt="" onload="layoutPark()">' +
     '<div class="park-title">古玩仓储园区<i>老城西仓 · 第 128 天</i></div>' +
-    '<div id="hot-auc" class="hot" onclick="parkTap(\'auction\')"><b>拍卖行</b><span>今天休市</span></div>' +
+    '<div id="hot-auc" class="hot" onclick="parkTap(\'auction\')"><b>竞价场</b><span>今天休市</span></div>' +
     '<div id="hot-me" class="park-me" onclick="openWardrobe()" title="点击换装"><i>陈三宝</i></div>' +
   '</div>' +
   '<p class="sub center" style="margin:0">点建筑进入 · 点小人换装</p>';

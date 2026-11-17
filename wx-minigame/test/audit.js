@@ -402,6 +402,12 @@ let S = D.S;
 /* ========== 9. V4.49 系列收藏与镇馆之宝 ========== */
 (function(){
   const S0 = S;
+  /* 预领全部成就/纪念：兑换九霄号（5200万）会使净资产骤破各档纪念线（如「三年之约」2000万→奖金200万）——
+     那是成就/纪念系统的正确行为，但属于前置 section 的状态残留，不应算进本节的收支断言 */
+  S0.ach = S0.ach || {}; S0.ms = S0.ms || {}; S0.msMiss = S0.msMiss || {};
+  const _achDefs = get('ACH_DEFS') || [], _msDefs = get('MILESTONES') || [];
+  _achDefs.forEach(d => { S0.ach[d.k] = true; });
+  _msDefs.forEach(m => { S0.ms[m.k] = 1; S0.msMiss[m.k] = true; });
   ck('系列 7 个、军械系列 15 条',
     SERIES_DEFS.length === 7 && seriesNeed(SERIES_DEFS[6]) === 15, seriesNeed(SERIES_DEFS[6]));
   ck('系列奖金全部为正',
