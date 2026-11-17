@@ -751,8 +751,41 @@ const ITEM_CATS = [
   { cat:'手工摆件', shape:'不规则摆件', metal:0, smell:'木屑味',     sound:'实心木料声',     items:['木雕摆件','根雕'],     a:'chair', photo:'wood' },
   { cat:'邮票',     shape:'薄纸本',   metal:0, smell:'浆糊和旧纸味', sound:'轻微纸张摩擦声', items:['集邮册'],              a:'stamps', photo:'stamps' },
   { cat:'纪念币',   shape:'圆片',     metal:1, smell:'金属抛光味',   sound:'实心硬物声',     items:['纪念币套装'],          a:'coin', photo:'coin' },
-  { cat:'老唱片',   shape:'圆盘',     metal:0, smell:'胶木味',       sound:'脆薄圆盘声',     items:['黑胶唱片'],            a:'tv', photo:'vinyl' }
+  { cat:'老唱片',   shape:'圆盘',     metal:0, smell:'胶木味',       sound:'脆薄圆盘声',     items:['黑胶唱片'],            a:'tv', photo:'vinyl' },
+  /* ===== V4.48 军品重货 =====
+     只在前四站之后的地图出现，且拆成部件：单个部件能卖能捐，凑齐一套可以组装成整机。
+     部件不带时代后缀（"战机仪表盘 · 民国"念着别扭），估值仍按时代系数走。 */
+  { cat:'军机',     shape:'航空残件', metal:1, smell:'航空煤油和旧漆味', sound:'空腔金属回响', items:['战机机身蒙皮','战机机翼残段','战机仪表盘','战机弹射座椅'], a:'toolbox', photo:'weapon', late:1, noEra:1 },
+  { cat:'装甲',     shape:'铸钢件',   metal:1, smell:'防锈油和柴油味',   sound:'沉闷铸钢声',   items:['坦克炮塔铸件','坦克履带节','坦克观瞄镜','坦克车体铭牌'], a:'toolbox', photo:'weapon', late:1, noEra:1 },
+  { cat:'火炮',     shape:'重铸铜件', metal:1, smell:'铜锈和硝烟味',     sound:'厚重铜鸣',     items:['火炮炮管铜箍','火炮瞄准具','火炮炮架齿轮','火炮炮闩'], a:'toolbox', photo:'weapon', late:1, noEra:1 }
 ];
+const MIL_CATS = ITEM_CATS.filter(function(c){ return c.late; });
+/* 常规池：军品不混进来——否则前期开箱也会摸到坦克铸件 */
+const BASE_CATS = ITEM_CATS.filter(function(c){ return !c.late; });
+/* 后期地图：前四站（家/片区/园区/航站）不出军品，海关之后才开始摸到 */
+const LATE_MAPS = ['customs','old','rich','sea','anti'];
+function isLateMap(k){ return LATE_MAPS.indexOf(k) >= 0; }
+/* ===== V4.48 军品组装 =====
+   部件单独能卖能捐，凑齐一套可以拼成整机：整机估值 = 部件估值之和 × mul。
+   这是一条给后期开箱的"长线目标"——开到重复的部件不再是废纸，是另一套的进度。 */
+const PART_SETS = [
+  { k:'jet',    n:'退役战机', out:'退役战机（整机）', mul:3.4,
+    parts:['战机机身蒙皮','战机机翼残段','战机仪表盘','战机弹射座椅'],
+    story:'机身上的编号被人用角磨机磨掉了，只剩蒙皮铆钉的排布还认得出型号。' },
+  { k:'tank',   n:'主战坦克', out:'主战坦克（整机）', mul:3.2,
+    parts:['坦克炮塔铸件','坦克履带节','坦克观瞄镜','坦克车体铭牌'],
+    story:'铭牌上还留着出厂批次，铸件厚重得两个人抬不动——这是它最值钱的地方。' },
+  { k:'cannon', n:'岸防火炮', out:'岸防火炮（整机）', mul:3.0,
+    parts:['火炮炮管铜箍','火炮瞄准具','火炮炮架齿轮','火炮炮闩'],
+    story:'铜箍上的锈是海风咬出来的，瞄准具的玻璃还在，齿轮咬合时仍能转动。' }
+];
+function partSetOf(name){
+  for(let i = 0; i < PART_SETS.length; i++){
+    if(PART_SETS[i].parts.indexOf(name) >= 0) return PART_SETS[i];
+  }
+  return null;
+}
+function isPartName(name){ return !!partSetOf(name); }
 
 /* ---- 年代版本：同外观价值差距巨大，开箱瞬间判定，图鉴分开收录 ---- */
 const ERAS = [
@@ -850,14 +883,16 @@ function genBoxLoot(price, mk, mode){
     T = T.map(function(x){ return x * k; });
   }
   if(r < T[0]) return { type:'empty', pity:pityUsed };
-  if(r < T[1]) return { type:'broken', cat:pick(ITEM_CATS), pity:pityUsed };
-  if(r < T[2]) return { type:'fake',   cat:pick(ITEM_CATS), pity:pityUsed };
+  if(r < T[1]) return { type:'broken', cat:pick(BASE_CATS), pity:pityUsed };
+  if(r < T[2]) return { type:'fake',   cat:pick(BASE_CATS), pity:pityUsed };
   if(r < T[3]) return { type:'print',  paint:genPaint(), pity:pityUsed };
   if(r < T[4]){
     const j = pick(JUNKS);
     return { type:'junk', name:j.n, base:int(5,30), a:j.a, photo:j.photo, pity:pityUsed };
   }
-  const cat = pick(ITEM_CATS);
+  let cat = pick(BASE_CATS);
+  /* V4.48：后期地图有 14% 的箱子摸到军品部件，前期地图一件不出 */
+  if(!cat.paint && isLateMap(S.map) && Math.random() < 0.14) cat = pick(MIL_CATS);
   if(cat.paint) return { type:'paint', paint:genPaint(), ps: (big ? ps * 0.6 : ps) * (1 - 0.45 * heat), cap: hard, big, pity:pityUsed };
   const era = weightedPick(ERAS);
   let g = rollGrade();               /* V4.18：所有箱子同一套品级概率 */
@@ -905,7 +940,7 @@ function genBoxLoot(price, mk, mode){
   }
   /* 书画按名称取三种装裱变体（山水/花鸟/书法），避免同场拍品立绘重复 */
   const ph = cat.paint ? ['scroll','scroll2','scroll3'][it.length % 3] : cat.photo;
-  return { type:'treasure', name:it, cat:cat.cat, era:era.n, g, base, a:cat.a, photo:ph,
+  return { type:'treasure', name:it, cat:cat.cat, era:(cat.noEra ? '' : era.n), g, base, a:cat.a, photo:ph,
            cap: hard, big, pity:pityUsed, shape:cat.shape, metal:cat.metal, smell:cat.smell, sound:cat.sound };
 }
 /* 连霉保底：连续 3 箱不划算，次日池子里给一个「开门红」 */
@@ -1161,10 +1196,10 @@ function openBox(bi){
     meta = '<div class="center sub">作者：' + p.painter + ' · 状态：' + p.status + '</div>';
   } else {
     gradeIdx = L.g;
-    name = L.name + ' · ' + L.era;
+    name = L.name + (L.era ? ' · ' + L.era : '');
     base = L.base;
     art = itemArt(L);
-    meta = '<div class="center sub">' + L.cat + ' · ' + L.era + '版本</div>';
+    meta = '<div class="center sub">' + L.cat + (L.era ? ' · ' + L.era + '版本' : ' · 军用部件') + '</div>';
   }
   const gd = GRADES[gradeIdx];
   dexDiscover(name);
@@ -2462,21 +2497,23 @@ function sellVal(o, bonus){
 /* ================= 旧物集图鉴（全物品收集） ================= */
 const DEX_LIST = (function(){
   const seen = {}, out = [];
-  const catOf = { junk:'残次', goods:'普通', treasure:'珍品' };
-  /* V4.21o 修复：原 add 期望对象却收到字符串，图鉴永远只有地图风味 13 条；
-     现按名字收录，并补全真品/残次/仿品/全部画类条目 */
   const add = function(n, cat, a, photo){
     if(!n || seen[n]) return;
     seen[n] = true;
     out.push({ n:n, a:a, photo:photo, cat:cat });
   };
-  COURIER_POOL.forEach(function(r){ r.items.forEach(function(it){ add(it.n, r.tier, it.a, it.photo); }); });
+  /* ===== V4.48 图鉴重建：只收真正能拿到的东西 =====
+     旧版把快递包裹里的日用品、地图场景文字也塞了进来，还硬造了「· 仿品」这种
+     永远不会生成的名字（实际生成的是「· 现代仿」），结果 210 条里有 80 条永远打不开钩，
+     全收集大奖成了不可达的摆设。现在严格按掉落规则生成：
+     器物 × 5 个时代 + 军品部件 + 72 幅画 + 残次 + 杂物 + 组装整机。 */
   ITEM_CATS.forEach(function(c){
+    if(c.paint) return;
     c.items.forEach(function(n){
-      const ph = c.paint ? 'scroll' : c.photo;
-      add(n + ' · 近代', '真品', c.a, ph); add(n + ' · 清代', '真品', c.a, ph);
-      add(n + ' · 残次', '残次', c.a, ph); add(n + ' · 仿品', '仿品', c.a, ph);
+      if(c.noEra) add(n, '军品', c.a, c.photo);
+      else ERAS.forEach(function(e){ add(n + ' · ' + e.n, '真品', c.a, c.photo); });
     });
+    if(c.items[0]) add(c.items[0] + ' · 残次', '残次', c.a, c.photo);
   });
   const PPRE = ['不知名习作','普通装饰画','印刷复刻名画','名家临摹作','佚名老画','近代画家作品','名家真迹','早期大师作品','大师真迹'];
   PAINT_TITLES.forEach(function(t, ti){
@@ -2484,20 +2521,14 @@ const DEX_LIST = (function(){
       add(pre + ' 《' + t + '》', '画', 'fan', ['scroll','scroll2','scroll3'][(ti + pi) % 3]);
     });
   });
-  Object.keys(MAPS).forEach(function(k){
-    const fl = MAPS[k].flavors || MAPS.home.flavors;
-    ['junk','goods','treasure'].forEach(function(f){
-      (fl[f] || []).forEach(function(it){
-        if(typeof it === 'string') add(it, catOf[f]);
-        else add(it.n, catOf[f], it.a, it.photo);
-      });
-    });
-  });
+  JUNKS.forEach(function(j){ add(j.n, '坑件', j.a, j.photo); });
+  /* 组装整机：只有凑齐一套部件才会在游戏里出现 */
+  PART_SETS.forEach(function(s){ add(s.out, '军品', 'toolbox', 'weapon'); });
   return out;
 })();
 /* 画类收录名带「 · 画家 · 状态」后缀，归一化到图鉴键 */
 function dexKeyOf(n){ return (n && n.indexOf('《') >= 0) ? n.split(' · ')[0] : n; }
-const DEX_CLASS = { '坑件':'t0','残次':'t0','仿品':'t0','普通':'t1','惊喜':'t2','珍品':'t2','真品':'t2','稀有':'t3','画':'t3' };
+const DEX_CLASS = { '坑件':'t0','残次':'t0','仿品':'t0','普通':'t1','惊喜':'t2','珍品':'t2','真品':'t2','稀有':'t3','画':'t3','军品':'t3' };
 /* 每件旧物的来历（点开档案看故事） */
 const DEX_STORY = {
   '日用品套装':'洗衣液、牙膏、毛巾码得整整齐齐，像是谁搬家时最后打包的一箱。',
@@ -2640,12 +2671,12 @@ function giftScale(){
   return BOX_TIERS[poolTier()][8] / 1888;   /* 跟随包裹物价档：身家越高，奖励越值钱 */
 }
 function genGiftLoot(g){
-  const cats = ITEM_CATS.filter(function(c){ return !c.paint; });
+  const cats = BASE_CATS.filter(function(c){ return !c.paint; });
   const cat = pick(cats);
   const era = weightedPick([{n:'民国',mult:1.1,p:0.3},{n:'清代',mult:2.0,p:0.45},{n:'明以前',mult:3.2,p:0.25}]);
   let base = Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult * giftScale() / 10) * 10;
   base = Math.max(50, base);
-  return { name:pick(cat.items) + ' · ' + era.n, base:base, art:itemArt({a:cat.a, photo:cat.photo}), g:g };
+  return { name:pick(cat.items) + (cat.noEra ? '' : ' · ' + era.n), base:base, art:itemArt({a:cat.a, photo:cat.photo}), g:g };
 }
 function grantGift(g, why){
   const it = genGiftLoot(g);
@@ -2820,6 +2851,66 @@ function collectStore(){
   say('【' + o.name + '】存入库房（' + S.store.length + '/' + S.storeCap + '）');
   auctionCleanup();
   S._pending = null; closeMask(); renderAll();
+}
+/* ===== V4.48 军品组装 =====
+   一套四件，库房和博物馆里的都算进度；组装时馆里那几件会被取回（日票相应下降）。
+   整机估值 = 四件部件估值之和 × mul，属于"收集奖励"，卖价仍按行情走。 */
+function partSetState(set){
+  const rows = [];
+  (set.parts || []).forEach(function(name){
+    const st = [], mu = [];
+    (S.store || []).forEach(function(it){ if(it.name === name) st.push(it); });
+    (S.museum || []).forEach(function(it){ if(it.name === name) mu.push(it); });
+    rows.push({ name:name, st:st, mu:mu, got:st.length + mu.length });
+  });
+  const have = rows.filter(function(r){ return r.got > 0; }).length;
+  return { set:set, rows:rows, have:have, need:set.parts.length,
+           ready:have >= set.parts.length, short:set.parts.length - have };
+}
+function synthSet(k){
+  const set = PART_SETS.filter(function(s){ return s.k === k; })[0];
+  if(!set) return;
+  const st = partSetState(set);
+  if(!st.ready){ say('还差 ' + st.short + ' 件部件，凑齐才能组装'); return; }
+  const killS = [], killM = [];
+  let sum = 0, fromM = 0;
+  st.rows.forEach(function(r){
+    if(r.st.length){ killS.push(r.st[0]); sum += (r.st[0].base || 0); }
+    else { killM.push(r.mu[0]); sum += (r.mu[0].value || r.mu[0].base || 0); fromM++; }
+  });
+  S.store = (S.store || []).filter(function(it){ return killS.indexOf(it) < 0; });
+  S.museum = (S.museum || []).filter(function(it){ return killM.indexOf(it) < 0; });
+  const val = Math.max(1000, Math.round(sum * set.mul / 10) * 10);
+  dexDiscover(set.out);
+  collectModal({
+    name:set.out, base:val, from:'军品组装',
+    art:itemArt({ a:'toolbox', photo:'weapon' }),
+    gradeTag:'<span class="tag y">整机</span>',
+    meta:'<div class="center sub" style="margin-top:4px">四件部件合计 ' + money(sum) + ' · 组装溢价 ×' + set.mul +
+         (fromM ? ' · 其中 ' + fromM + ' 件取自馆藏，日票已相应下降' : '') + '</div>' +
+         '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' + (set.story || '') + '」</p>'
+  });
+  say('组装完成：【' + set.out + '】估值 ' + money(val));
+}
+function synthCardHTML(){
+  const list = PART_SETS.map(partSetState).filter(function(s){ return s.have > 0; });
+  if(!list.length) return '';
+  let h = '<div class="card"><h3>军品组装 <span class="tag">部件凑整机</span></h3>' +
+          '<p class="sub" style="margin:0 0 8px">后期仓库里的军品是拆开卖的：四件凑齐能拼成整机，估值按部件之和再乘 3~3.4 倍。</p>';
+  list.forEach(function(s){
+    h += '<div style="padding:8px 0;border-top:1px solid rgba(200,180,140,.14)">' +
+      '<div class="row" style="justify-content:space-between;align-items:center"><b>' + s.set.n + '</b>' +
+      '<span class="sub">' + s.have + ' / ' + s.need + '</span></div>' +
+      s.rows.map(function(r){
+        return '<div class="sub" style="padding:2px 0;' + (r.got ? '' : 'opacity:.42') + '">' +
+          (r.got ? '✓ ' : '· ') + r.name +
+          '<span style="float:right;opacity:.7">' + (r.got ? (r.st.length ? '库房' : '馆藏') : '未获得') + '</span></div>';
+      }).join('') +
+      '<button class="btn' + (s.ready ? '' : ' ghost') + '" style="margin-top:6px" onclick="synthSet(\'' + s.set.k + '\')" ' +
+        (s.ready ? '' : 'disabled') + '>' +
+        (s.ready ? '组装成「' + s.set.out + '」' : '还差 ' + s.short + ' 件') + '</button></div>';
+  });
+  return h + '</div>';
 }
 /* 套装集齐只播报一次 */
 function setCheckAnnounce(name){
@@ -3067,11 +3158,11 @@ function auctionLot(){
     paint = p;
     gtag = '<span class="tag y">' + p.status + '</span>';
   } else if(r < 0.82){
-    const cat = pick(ITEM_CATS);
+    const cat = pick(BASE_CATS);
     const era = weightedPick(ERAS);
     let g = rollGrade();
     if(_q && Math.random() < _q * 0.55) g = Math.min(5, g + 1);   /* 好场子偶尔高一级成色（V4.18：封顶红色，金彩只走事件/成就） */
-    name = pick(cat.items) + ' · ' + era.n;
+    name = pick(cat.items) + (cat.noEra ? '' : ' · ' + era.n);
     base = Math.max(30, Math.round(rnd(GRADES[g].v[0], GRADES[g].v[1]) * era.mult / 10) * 10);
     art = itemArt({a:cat.a, photo: cat.paint ? pick(['scroll','scroll2','scroll3']) : cat.photo});
     gtag = '<span style="color:' + GRADES[g].c + '" class="tag">' + GRADES[g].n + '</span>';
@@ -5691,7 +5782,7 @@ function rainOpen(){
         if(L.cap && base > L.cap) base = Math.round(L.cap * rnd(0.55, 1) / 10) * 10;   /* 一键开箱同样吃大箱硬顶 */
         art = itemArt({a:'fan', photo:'scroll'});
       } else {
-        name2 = L.name + ' · ' + L.era;
+        name2 = L.name + (L.era ? ' · ' + L.era : '');
         base = L.base;
         art = itemArt(L);
       }
@@ -6217,6 +6308,7 @@ function renderStore(){
   const cost = (window.CFG && CFG.store && CFG.store.cost) ? CFG.store.cost(S.storeCap) : 2000 * Math.pow(2, S.storeCap - 6);
   $('#scene-store').innerHTML =
     banner('store', '私人库房', sceneSub('store') || '藏品入库 · 囤货等牛市') +
+    synthCardHTML() +
     '<div class="card"><h3>私人库房 <span class="tag">'+S.store.length+'/'+S.storeCap+' 格</span></h3>' +
       '<button class="btn ghost" onclick="expandStore()" '+(S.money<cost?'disabled':'')+'>扩容 +2 格 '+money(cost)+'</button>' +
       (S.store.length ? S.store.map((it,i) =>
@@ -8429,7 +8521,7 @@ window.addEventListener('hashchange', function(){ if(location.hash === '#quick')
       if(L.cap && base2 > L.cap) base2 = Math.round(L.cap * rnd(0.55,1) / 10) * 10;
       art = itemArt({ a:'fan', photo:'scroll' });
     } else {
-      name2 = L.name + ' · ' + L.era;
+      name2 = L.name + (L.era ? ' · ' + L.era : '');
       base2 = L.base;
       art = itemArt(L);
     }

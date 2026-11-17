@@ -324,6 +324,80 @@ let S = D.S;
   ck('季节映射全年不越界', seasonOk);
 })();
 
+/* ========== 8. V4.48 军品组装与图鉴可达性 ========== */
+(function(){
+  const S0 = S;  /* 借用当前存档 */
+  /* 1. PART_SETS 结构自洽 */
+  ck('军品 3 套、每套 4 件部件',
+    PART_SETS.length === 3 && PART_SETS.every(x => x.parts.length === 4), PART_SETS.length);
+  const allParts = PART_SETS.flatMap(x => x.parts);
+  ck('部件名互不重复',
+    new Set(allParts).size === allParts.length, allParts.length);
+  ck('整机名不与部件重名',
+    PART_SETS.every(x => !x.parts.includes(x.out)), '');
+  ck('整机估值倍数在 3~3.5 之间',
+    PART_SETS.every(x => x.mul >= 3 && x.mul <= 3.5), PART_SETS.map(x => x.mul).join(','));
+
+  /* 2. 图鉴可达率：每条都能被实际生成规则覆盖 */
+  const reach = new Set();
+  ITEM_CATS.forEach(function(c){
+    if (c.paint) return;
+    c.items.forEach(function(n){
+      if (c.noEra) reach.add(n);
+      else ERAS.forEach(e => reach.add(n + ' · ' + e.n));
+    });
+    if (c.items[0]) reach.add(c.items[0] + ' · 残次');
+  });
+  const PPRE = ['不知名习作','普通装饰画','印刷复刻名画','名家临摹作','佚名老画','近代画家作品','名家真迹','早期大师作品','大师真迹'];
+  PAINT_TITLES.forEach(t => PPRE.forEach(pre => reach.add(pre + ' 《' + t + '》')));
+  JUNKS.forEach(j => reach.add(j.n));
+  PART_SETS.forEach(x => reach.add(x.out));
+  const dead = DEX_LIST.filter(d => !reach.has(d.n)).map(d => d.n);
+  ck('图鉴 0 条死条目（每条都能拿到）', dead.length === 0,
+    dead.slice(0, 5).join(' / ') + '（共 ' + dead.length + '）');
+  ck('图鉴条数 = 222', DEX_LIST.length === 222, DEX_LIST.length);
+  ck('全收集大奖按 222 种等比', dexRw() === Math.round(88888 * 222 / 100 / 5000) * 5000, dexRw());
+
+  /* 3. 军品只在后期地图掉落 */
+  S0.map = 'home';
+  let earlyMil = 0;
+  for (let i = 0; i < 3000; i++) { const L = genBoxLoot(8888, 'home'); if (L && partSetOf(L.name)) earlyMil++; }
+  ck('前期地图摸不到军品部件', earlyMil === 0, earlyMil);
+  S0.map = 'customs';
+  let lateMil = 0;
+  for (let i = 0; i < 3000; i++) { const L = genBoxLoot(88888, 'customs'); if (L && partSetOf(L.name)) lateMil++; }
+  ck('海关能摸到军品部件（约 10%~18%）', lateMil >= 200 && lateMil <= 700, lateMil);
+  /* 部件名不带时代后缀 */
+  S0.map = 'sea';
+  let badName = null;
+  for (let i = 0; i < 3000; i++) { const L = genBoxLoot(188888, 'sea'); if (L && partSetOf(L.name) && L.name.indexOf(' · ') >= 0) { badName = L.name; break; } }
+  ck('军品部件不带时代后缀', badName === null, badName);
+  S0.map = 'home';
+
+  /* 4. 组装：进度识别与消耗 */
+  S0.store = []; S0.museum = []; S0.dex = {};
+  const jet = PART_SETS[0];
+  jet.parts.forEach(n => S0.store.push({ name:n, base:1000000 }));
+  const st = partSetState(jet);
+  ck('组装进度 4/4', st.ready && st.have === 4, st.have);
+  synthSet('jet');
+  ck('组装消耗全部 4 件部件', S0.store.length === 0, S0.store.length);
+  ck('整机估值 = 部件和 × 3.4', S0._pending && S0._pending.base === 13600000,
+    S0._pending && S0._pending.base);
+  ck('组装播报并弹三选一', !!S0._pending && S0._pending.name === jet.out, S0._pending && S0._pending.name);
+  S0._pending = null;
+
+  /* 5. 馆藏里的部件也计入进度，组装会取回（日票下降） */
+  S0.store = []; S0.museum = []; S0.dex = {};
+  PART_SETS[1].parts.forEach(n => S0.museum.push({ name:n, value:2000000, ticket:8000, art:'', swap:0 }));
+  const tk0 = ticketPay();
+  ck('馆藏部件计入组装进度', partSetState(PART_SETS[1]).ready, '');
+  synthSet('tank');
+  ck('组装取回馆藏部件', S0.museum.length === 0, S0.museum.length);
+  ck('取回后日票随之下降', ticketPay() < tk0, tk0 + '→' + ticketPay());
+  S0.museum = []; S0._pending = null;
+})();
+
 /* ---------- 输出 ---------- */
 console.log('\n通过 ' + P + ' 项，失败 ' + F + ' 项，提示 ' + W + ' 项');
 if (fails.length) { console.log('\n[失败]'); fails.forEach(x => console.log(' ✗ ' + x)); }
