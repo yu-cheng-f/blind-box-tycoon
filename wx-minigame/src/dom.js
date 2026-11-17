@@ -1,0 +1,395 @@
+/* ============================================================
+ * dom.js —— 迷你 DOM 垫片（Phase 1 核心）
+ *
+ * 目标：不改 logic_*.js 一行代码，为它们提供 document / $ / .innerHTML。
+ * 原理：渲染层总共只有 ~39 处 innerHTML、15 处 getElementById，
+ *       产出的 HTML 是一个很小的子集：
+ *         标签   div span b i em p img button input canvas ul li h3
+ *         属性   id class style src onclick onload title alt data-*
+ *       于是：innerHTML setter → 解析成 MiniElement 树 →
+ *             按 class 表映射成 ui.js 的 h() 节点 → Canvas 画出来。
+ *
+ * 对外暴露：
+ *   createDocument(engine) → { document, $, mount, toNode }
+ *     document    塞给 logic 层的 globalThis.document
+ *     $           塞给 globalThis.$（原版同款选择器）
+ *     mount(id)   取某个 #scene-xxx 的 ui.js 根节点，交给 engine.render
+ * ============================================================ */
+/* 非严格模式：onclick 内联串需要 with(G){...} 求值 */
+const { h } = require('./ui.js');
+
+/* ---------- class → ui.js 样式表（对齐原版 CSS 的关键值） ---------- */
+const C = {
+  ink: '#e8dcc0', dim: '#a89b84', faint: '#8a8272', gold: '#d8b45c',
+  cardBg: 'rgba(230,225,214,.07)', line: 'rgba(230,225,214,.14)',
+  btnBg: '#3a2f1f', ghostBg: 'rgba(230,225,214,.06)'
+};
+
+/* 未知 class 的兜底：无样式，照常渲染内容 */
+const CLASS_MAP = {
+  card:      { bg: C.cardBg, borderColor: C.line, borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  notice:    { bg: 'rgba(216,180,92,.08)', borderColor: 'rgba(216,180,92,.3)', borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  sec:       { marginTop: 10 },
+  item:      { bg: 'rgba(230,225,214,.05)', borderRadius: 8, padding: 10, gap: 4 },
+  row:       { gap: 8 },
+  sub:       { color: C.dim, fontSize: 12 },
+  center:    { align: 'center' },
+  big:       { fontSize: 17, color: C.ink },
+  mini:      { fontSize: 11, color: C.faint },
+  money:     { color: C.gold, fontSize: 15 },
+  price:     { color: C.gold },
+  whisper:   { color: C.faint, fontSize: 12 },
+  'sec-h':   { fontSize: 14, color: C.gold, fontWeight: 'bold' },
+  'sec-b':   { fontSize: 12, color: C.dim },
+  plate:     { bg: 'rgba(230,225,214,.06)', borderRadius: 10, padding: 12 },
+  statgrid:  { gap: 8 },
+  field:     { gap: 6 },
+  pad:       { padding: 4 },
+  lotline:   { gap: 4 },
+  'map-link':{ color: C.gold },
+  dn:        { fontSize: 12 },
+  tx:        { fontSize: 12 }
+};
+
+/* ---------- HTML 解析器（子集足够，快而不求全） ---------- */
+/* no-op 2d context：测试/未接真实画布时兜底，任何绘制调用都吞掉 */
+function noopCtx() {
+  return new Proxy({ canvas: null, measureText: t => ({ width: String(t).length * 14 }) }, {
+    get(t, k) { if (k in t) return t[k]; return function () {}; },
+    set(t, k, v) { t[k] = v; return true; }
+  });
+}
+function parseHTML(str) {
+  const root = { tag: '#root', attrs: {}, kids: [] };
+  const stack = [root];
+  let i = 0, n = str.length;
+  const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
+  /* 有自闭合标签就先吃掉纯文本段 */
+  while (i < n) {
+    tagRe.lastIndex = i;
+    const m = tagRe.exec(str);
+    if (!m) { pushText(stack, str.slice(i)); break; }
+    if (m.index > i) pushText(stack, str.slice(i, m.index));
+    const closing = m[0][1] === '/', tag = m[1].toLowerCase(), attrStr = m[2] || '';
+    i = m.index + m[0].length;
+    if (closing) {
+      /* 弹栈到同名标签（容错：找不到就忽略） */
+      for (let k = stack.length - 1; k > 0; k--) {
+        if (stack[k].tag === tag) { stack.length = k; break; }
+      }
+    } else {
+      const el = { tag: tag, attrs: parseAttrs(attrStr), kids: [] };
+      stack[stack.length - 1].kids.push(el);
+      const voids = { img: 1, br: 1, hr: 1, input: 1, meta: 1, link: 1 };
+      if (!voids[tag]) stack.push(el);
+    }
+  }
+  return root;
+}
+function pushText(stack, text) {
+  const t = text.replace(/\s+/g, ' ');
+  if (!t || t === ' ') return;
+  stack[stack.length - 1].kids.push({ tag: '#text', text: t, attrs: {}, kids: null });
+}
+function parseAttrs(s) {
+  const out = {};
+  const re = /([a-zA-Z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
+  let m;
+  while ((m = re.exec(s))) out[m[1].toLowerCase()] = m[3] != null ? m[3] : (m[4] != null ? m[4] : m[5]);
+  return out;
+}
+
+/* ---------- 内联 style 字符串 → ui.js 样式键 ---------- */
+const CSS_KEY = {
+  'font-size': 'fontSize', 'color': 'color', 'background': 'bg', 'background-color': 'bg',
+  'text-align': 'align', 'font-weight': 'fontWeight', 'margin': 'margin', 'margin-top': 'marginTop',
+  'margin-bottom': 'marginBottom', 'padding': 'padding', 'border-radius': 'borderRadius',
+  'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity'
+};
+function parseStyle(str) {
+  const out = {};
+  if (!str) return out;
+  str.split(';').forEach(function (kv) {
+    const c = kv.indexOf(':'); if (c < 0) return;
+    const k = kv.slice(0, c).trim().toLowerCase(), v = kv.slice(c + 1).trim();
+    const ui = CSS_KEY[k]; if (!ui) return;
+    if (ui === 'fontSize' || ui === 'width' || ui === 'height') {
+      const num = parseFloat(v); if (isFinite(num)) out[ui] = num;
+    } else if (ui === 'fontWeight') out[ui] = v.indexOf('bold') >= 0 || v === '600' ? 'bold' : undefined;
+    else if (ui === 'align') out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined);
+    else if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; }
+    else if (ui === 'margin' || ui === 'padding') {
+      const nums = v.match(/-?[\d.]+px/g);
+      if (nums) out[ui] = parseFloat(nums[0]);
+      /* margin:0 0 6px 这类，取第一个当上边距（够用） */
+    } else out[ui] = v;
+  });
+  return out;
+}
+
+/* ---------- MiniElement ---------- */
+function MiniElement(tag, doc) {
+  this.tag = tag;
+  this.doc = doc;
+  this.attrs = {};
+  this.children = [];
+  this.parent = null;
+  this.style = {};        /* 解析后的 ui.js 样式键 */
+  this._cls = [];         /* class 拆分 */
+  this._text = '';
+  this._value = '';
+  this._onclick = null;
+  this._onload = null;
+  this._listeners = {};
+}
+Object.defineProperties(MiniElement.prototype, {
+  className: {
+    get() { return this._cls.join(' '); },
+    set(v) { this._cls = String(v || '').split(/\s+/).filter(Boolean); this.doc._dirty = true; }
+  },
+  id: {
+    get() { return this.attrs.id; },
+    set(v) { this.attrs.id = v; this.doc._reg[v] = this; }
+  },
+  innerHTML: {
+    get() { return this._raw || ''; },
+    set(html) {
+      this._raw = String(html);
+      this.children.length = 0;
+      build(parseHTML(this._raw), this, this.doc);
+      this.doc._dirty = true;
+    }
+  },
+  textContent: {
+    get() { return this._text; },
+    set(v) { this._text = String(v); this._raw = null; this.children.length = 0; this.doc._dirty = true; }
+  },
+  innerText: {
+    get() { return this._text; },
+    set(v) { this.textContent = v; }
+  },
+  value: {
+    get() { return this._value; },
+    set(v) { this._value = String(v); this.doc._dirty = true; }
+  },
+  offsetWidth: { get() { return 380; } }
+});
+/* 把 parseHTML 的裸节点挂到 MiniElement 树上 */
+function build(bare, parentEl, doc) {
+  bare.kids.forEach(function (k) {
+    if (k.tag === '#text') {
+      parentEl.children.push({ text: k.text });
+      return;
+    }
+    const el = new MiniElement(k.tag, doc);
+    el.attrs = k.attrs;
+    el.parent = parentEl;
+    if (k.tag === 'canvas') {
+      /* 行情 K 线等：getContext 交给 doc._ctxFor（小游戏侧接 OffscreenCanvas，测试侧给 no-op） */
+      el.getContext = function () {
+        if (!el._ctx) el._ctx = doc._ctxFor ? doc._ctxFor(el) : noopCtx();
+        return el._ctx;
+      };
+    }
+    if (k.attrs.id) doc._reg[k.attrs.id] = el;
+    if (k.attrs.class) el._cls = k.attrs.class.split(/\s+/).filter(Boolean);
+    el.style = parseStyle(k.attrs.style || '');
+    if (k.attrs.onclick) el._onclick = k.attrs.onclick;
+    if (k.attrs.oninput) el._oninput = k.attrs.oninput;
+    if (k.attrs.onload) el._onload = k.attrs.onload;
+    if (k.attrs.value != null) el._value = k.attrs.value;
+    if (k.tag === 'input') { el.tag = 'input'; el.attrs = k.attrs; }
+    parentEl.children.push(el);
+    build(k, el, doc);
+  });
+}
+/* ---------- 元素行为 ---------- */
+const EP = MiniElement.prototype;
+/* dataset：读写 attrs 里 data-* 键（renderInvest 用 dataset.locked 防重渲染） */
+Object.defineProperty(EP, 'dataset', {
+  get() {
+    const self = this;
+    return new Proxy({}, {
+      get(t, k) { return self.attrs['data-' + k] != null ? self.attrs['data-' + k] : t['_' + k]; },
+      set(t, k, v) { t['_' + k] = v; self.attrs['data-' + k] = v; return true; }
+    });
+  }
+});
+EP.classList = {
+  get _c() {}, /* 占位，实际走下面的方法（每实例覆盖） */
+};
+Object.defineProperty(EP, '_classList', {
+  get() {
+    const self = this;
+    return {
+      add: function () { for (const c of arguments) if (self._cls.indexOf(c) < 0) self._cls.push(c); self.doc._dirty = true; },
+      remove: function () { for (const c of arguments) { const i = self._cls.indexOf(c); if (i >= 0) self._cls.splice(i, 1); } self.doc._dirty = true; },
+      contains: function (c) { return self._cls.indexOf(c) >= 0; },
+      toggle: function (c) { const i = self._cls.indexOf(c); if (i >= 0) { self._cls.splice(i, 1); return false; } self._cls.push(c); return true; }
+    };
+  }
+});
+/* classList 要像对象一样用：el.classList.add(...) —— defineProperty get 即可 */
+Object.defineProperty(EP, 'classList', { get() { return this._classList; } });
+
+EP.appendChild = function (el) {
+  el.parent = this; this.children.push(el);
+  if (el.attrs && el.attrs.id) this.doc._reg[el.attrs.id] = el;
+  this.doc._dirty = true; return el;
+};
+EP.removeChild = function (el) {
+  const i = this.children.indexOf(el);
+  if (i >= 0) this.children.splice(i, 1);
+  this.doc._dirty = true;
+};
+EP.setAttribute = function (k, v) {
+  this.attrs[k] = v;
+  if (k === 'id') this.doc._reg[v] = this;
+  if (k === 'class') this.className = v;
+  if (k === 'style') this.style = parseStyle(v);
+  this.doc._dirty = true;
+};
+EP.getAttribute = function (k) { return this.attrs[k] != null ? this.attrs[k] : (k === 'class' ? this.className : null); };
+EP.addEventListener = function (type, fn) {
+  if (type === 'click' && !this._onclick) this._onclick = fn;
+  else { (this._listeners[type] = this._listeners[type] || []).push(fn); }
+};
+EP.querySelector = function (sel) { return this.querySelectorAll(sel)[0] || null; };
+EP.querySelectorAll = function (sel) {
+  const out = [];
+  walkTree(this, function (el) { if (matchSel(el, sel)) out.push(el); });
+  return out;
+};
+EP.getBoundingClientRect = function () { return { left: 0, top: 0, width: 380, height: 40 }; };
+EP.focus = function () { this.doc._focus = this; };
+EP.blur = function () { this.doc._focus = null; };
+
+function matchSel(el, sel) {
+  if (sel[0] === '#') return el.attrs.id === sel.slice(1);
+  if (sel[0] === '.') return el._cls.indexOf(sel.slice(1)) >= 0;
+  return el.tag === sel.toLowerCase();
+}
+function walkTree(el, fn) {
+  el.children.forEach(function (c) {
+    if (c.tag) { fn(c); walkTree(c, fn); }
+  });
+}
+
+/* ---------- document ---------- */
+function createDocument(G) {
+  const doc = {
+    _reg: {}, _dirty: true, _focus: null, hidden: false,
+    _head: new MiniElement('head', null),
+    body: new MiniElement('body', null)
+  };
+  doc._head.doc = doc; doc.body.doc = doc;
+  /* document.documentElement：承接 setTheme 的 CSS 变量写入（小游戏里样式表无效，仅作缓冲） */
+  const cssVars = {};
+  doc.documentElement = new MiniElement('html', doc);
+  doc.documentElement.style = {
+    setProperty(k, v) { cssVars[k] = v; },
+    getPropertyValue(k) { return cssVars[k] != null ? cssVars[k] : ''; },
+    removeProperty(k) { delete cssVars[k]; }
+  };
+  doc._cssVars = cssVars;
+
+  doc.getElementById = function (id) { return doc._reg[id] || null; };
+  doc.createElement = function (tag) { return new MiniElement(tag, doc); };
+  doc.addEventListener = function (type, fn) { (doc._listeners = doc._listeners || {})[type] = fn; };
+  doc.querySelector = function (sel) {
+    if (sel === '#mask') return doc._reg.mask || null;
+    if (sel === '#mask-box') return doc._reg['mask-box'] || null;
+    return doc.body.querySelector(sel);
+  };
+  doc.querySelectorAll = function (sel) {
+    /* nav button → 底部导航（游戏里静态注册） */
+    if (/nav\s+button/.test(sel)) return doc._navButtons || [];
+    return doc.body.querySelectorAll(sel);
+  };
+  Object.defineProperty(doc, 'head', { get() { return doc._head; } });
+
+  /* $ 选择器：原版同款 */
+  const $ = function (sel) {
+    if (sel[0] === '#') return doc._reg[sel.slice(1)] || null;
+    return doc.body.querySelector(sel);
+  };
+
+  /* onclick 内联串求值：with(G){ ... }，G 是逻辑层导出的全局函数表 */
+  function evalInline(code, extra) {
+    const f = new Function('_G', 'with(_G){ ' + code + ' }');
+    try { f(Object.assign({}, G, extra || {})); }
+    catch (e) { console.warn('[dom] onclick 出错:', code.slice(0, 60), e && e.message); }
+  }
+  doc._evalInline = evalInline;
+
+  /* ---------- MiniElement 树 → ui.js 节点树 ---------- */
+  function toNode(el) {
+    const S = Object.assign({}, styleOfClass(el), el.style || {});
+    if (S.marginTop != null) { S.margin = S.marginTop; }
+    const onTap = el._onclick ? function () { evalInline(el._onclick); } : null;
+
+    if (el.tag === 'img') {
+      const node = h('img', S);
+      const src = el.attrs.src || '';
+      if (src && node.s.width == null) node.s.width = Math.min(340, 340);
+      node.s._src = src;   /* 游戏主循环里用 engine.loadInto 拉真图 */
+      return node;
+    }
+    if (el.tag === 'input') {
+      /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘 */
+      return h('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: C.ink, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
+    }
+    if (el.tag === 'canvas') {
+      /* 行情 K 线等：登记为绘制占位，主循环里调 drawKline 真画 */
+      return h('col', Object.assign({ bg: '#241e16', borderRadius: 8, height: parseFloat(el.attrs.style && el.attrs.style.height) || 150, _canvasId: el.attrs.id }, S), []);
+    }
+    if (el.tag === 'button' || el._cls.indexOf('btn') >= 0) {
+      const label = textOf(el) || S.label || '';
+      return h('btn', Object.assign({
+        label: label, fontSize: S.fontSize || 15,
+        bg: el._cls.indexOf('ghost') >= 0 || el._cls.indexOf('danger') >= 0 ? C.ghostBg : (el._cls.indexOf('on') >= 0 ? C.gold : C.btnBg),
+        color: el._cls.indexOf('on') >= 0 ? '#241a0e' : '#f3ede0',
+        borderColor: el._cls.indexOf('danger') >= 0 ? '#a05a4a' : undefined,
+        borderWidth: el._cls.indexOf('danger') >= 0 ? 1 : undefined,
+        borderRadius: 10, padding: 8, onTap: onTap
+      }, S));
+    }
+    if (el._cls.indexOf('tag') >= 0) {
+      return h('tag', Object.assign({
+        text: textOf(el), fontSize: 11,
+        bg: el._cls.indexOf('y') >= 0 ? 'rgba(216,180,92,.15)' : 'rgba(230,225,214,.1)',
+        color: el._cls.indexOf('y') >= 0 ? C.gold : C.dim, borderRadius: 4, padding: 3
+      }, S));
+    }
+    if (el.tag === 'b') return h('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: S.fontSize || 14 }, S));
+    /* div/span/p/h3/b/i/em/li/ul → 容器或文本 */
+    const kids = [];
+    let txt = '';
+    el.children.forEach(function (c) {
+      if (c.text != null) txt += c.text;
+      else { const n = toNode(c); if (n) kids.push(n); }
+    });
+    if (kids.length === 0 && txt) {
+      const st = Object.assign({ text: txt, color: S.color || C.ink, fontSize: S.fontSize || 14 }, S);
+      if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
+      return h('text', st);
+    }
+    return h('col', S, kids);
+  }
+  function styleOfClass(el) {
+    const out = {};
+    el._cls.forEach(function (c) {
+      const m = CLASS_MAP[c]; if (m) Object.assign(out, m);
+    });
+    return out;
+  }
+  function textOf(el) {
+    let t = '';
+    el.children.forEach(function (c) { t += c.text != null ? c.text : textOf(c); });
+    return t;
+  }
+
+  return { document: doc, $: $, toNode: toNode, evalInline: evalInline };
+}
+
+module.exports = { createDocument, parseHTML, parseStyle, CLASS_MAP };

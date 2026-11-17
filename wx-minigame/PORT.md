@@ -43,8 +43,8 @@ wx-minigame/
 | 阶段 | 内容 | 量级 |
 |---|---|---|
 | 0 | 合规材料（见下节），**与开发并行**，软著排队要 1~2 个月 | 办手续 |
-| 1 | DOM 垫片：为 logic_*.js 提供假 `document`（getElementById/innerHTML 分流），把 innerHTML 字符串翻译成 ui.js 节点树 | 最大的一块，约 20+ 个渲染函数 |
-| 2 | 场景逐个搬：园区(主页) → 拍卖行 → 库房/博物馆 → 投资 → 图鉴/成就 → 支线 | 每个场景 1~3 天 |
+| 1 | ✅ **已完成（本次）**：`src/dom.js` 迷你 DOM 垫片（innerHTML→节点树→ui.js 映射，onclick 走 with(G) 求值）；`src/game/shell.js` 静态骨架（33 个 id）；extract.py 补作用域导出。**整合验证 17 项全绿**：9100 行真实逻辑层在垫片上跑通 #quick 开局 → 九场景 renderAll → openMapPicker 弹层 → localStorage 存档，零异常。测试：`test/integration.js` | 完成 |
+| 2 | 场景逐个搬：园区(主页) → 拍卖行 → 库房/博物馆 → 投资 → 图鉴/成就 → 支线。**垫片已产出节点树，剩下的是 game.js 主循环接线 + 滚动/触摸 + 真机 K 线画布（doc._ctxFor 接 OffscreenCanvas）** | 每个场景 0.5~1 天（垫片减负后） |
 | 3 | 音效（WebAudio 兼容层已通）、震动、开屏求签 | 1~2 天 |
 | 4 | 体验版真机调 → 提审 → 发布 | 审核数天 |
 

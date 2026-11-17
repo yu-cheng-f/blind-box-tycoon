@@ -52,12 +52,31 @@ def main():
         path = os.path.join(ROOT, fn)
         # 主数据块导出 IMG；逻辑块原样保留（require 时即执行，与 H5 的顺序一致）
         if fn.endswith('data.js'):
-            b2 = 'module.exports = function(){\n' + b2 + '\n};'
+            # H5 里这是全局作用域，函数/顶层变量对后续 <script> 可见。
+            # 包成模块后作用域封闭 —— 在函数体内追加 dump，把函数与
+            # 顶层 const/let/var 通过 eval 收进 __ctx.dump，加载器再挂到全局。
+            fn_names = sorted(set(re.findall(r'\bfunction\s+([A-Za-z_$][\w$]*)\s*\(', b2)))
+            var_names = sorted(set(re.findall(r'(?:^|\n)\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)', b2)))
+            dump = ('\n;(function(){ var d={};'
+                    ' var ns=' + repr(fn_names) + ';'
+                    ' for(var i=0;i<ns.length;i++){ try{ d[ns[i]]=eval(ns[i]); }catch(e){} }'
+                    ' var vs=' + repr(var_names) + ';'
+                    ' for(var j=0;j<vs.length;j++){ try{ d[vs[j]]=eval(vs[j]); }catch(e){} }'
+                    ' if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();')
+            b2 = 'module.exports = function(){\n' + b2 + dump + '\n};'
         else:
             b2 = '(function(){\n' + b2 + '\n})();'
         with open(path, 'w', encoding='utf-8') as f:
             f.write(b2)
         out.append((fn, len(b2)))
+    # ---- 3) 抽静态页面骨架（header/nav/scene 容器/mask，垫片初始化 DOM 用） ----
+    i = s.index('<div id="app">')
+    j = s.rindex('</body>')
+    shell = re.sub(r'<script>.*?</script>', '', s[i:j], flags=re.S)
+    with open(os.path.join(ROOT, 'src/game/shell.js'), 'w', encoding='utf-8') as f:
+        f.write('/* 自动生成：H5 静态页面骨架，勿手改 —— tools/extract.py */\nmodule.exports = ' + repr(shell) + ';\n')
+    print('静态骨架：%d 字节，%d 个 id -> src/game/shell.js' % (len(shell), len(set(re.findall(r'id="([^"]+)"', shell)))))
+
     print('脚本抽取：')
     for fn, sz in out:
         print('  %-24s %6.1f KB' % (fn, sz / 1024))
