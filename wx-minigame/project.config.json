@@ -1,0 +1,7 @@
+{
+  "appid": "touristappid",
+  "projectname": "bbt-fortune-minigame",
+  "compileType": "game",
+  "libVersion": "latest",
+  "setting": { "es6": true, "minified": true, "urlCheck": true }
+}

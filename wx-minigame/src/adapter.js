@@ -1,0 +1,64 @@
+/* ============================================================
+ * V1.0 适配层：把微信小游戏环境伪装成「半个浏览器」
+ * 让上层逻辑代码尽量少改就能跑。
+ * 覆盖：屏幕尺寸 / localStorage / 音频 / 图片加载 / 定时器（原生已有）
+ * ============================================================ */
+'use strict';
+
+function install() {
+  const sys = wx.getSystemInfoSync();
+
+  /* ---- 屏幕（CSS 逻辑像素，渲染层自己再乘 DPR） ---- */
+  globalThis.__SCREEN = { w: sys.windowWidth, h: sys.windowHeight, dpr: sys.pixelRatio || 2 };
+
+  /* ---- localStorage：游戏存档是纯 JSON，wx 存储足够 ---- */
+  const mem = {};   /* wx 存储异常时的内存兜底 */
+  globalThis.localStorage = {
+    getItem(k) { try { const v = wx.getStorageSync(k); return v === '' ? null : v; } catch (e) { return mem[k] || null; } },
+    setItem(k, v) { try { wx.setStorageSync(k, v); } catch (e) { mem[k] = v; } },
+    removeItem(k) { try { wx.removeStorageSync(k); } catch (e) { delete mem[k]; } }
+  };
+
+  /* ---- 音频：游戏用 Web Audio 合成音效（oscillator），微信有兼容层 ----
+     基础库 >= 2.19.0 才有 wx.createWebAudioContext，没有就静默降级为假 AudioContext */
+  function FakeAudio() {
+    const noop = function () { return { start: function(){}, stop: function(){}, connect: function(){}, frequency: { value: 0, setValueAtTime: function(){} }, type: 'sine' }; };
+    return {
+      currentTime: 0, destination: {},
+      createOscillator: noop, createGain: function () { return { gain: { value: 0, setValueAtTime: function(){}, exponentialRampToValueAtTime: function(){}, linearRampToValueAtTime: function(){} }, connect: function(){}, disconnect: function(){} }; },
+      resume: function(){}, close: function(){}
+    };
+  }
+  try {
+    if (typeof wx.createWebAudioContext === 'function') {
+      const c = wx.createWebAudioContext();
+      globalThis.AudioContext = function () { return c; };
+    } else {
+      globalThis.AudioContext = FakeAudio;
+    }
+  } catch (e) { globalThis.AudioContext = FakeAudio; }
+
+  /* ---- 图片：统一从 CDN 拉包体外的资源 ----
+     CDN 域名要在小程序后台「downloadFile 合法域名」里登记 */
+  globalThis.__CDN = 'https://YOUR_CDN_DOMAIN/bbt/';   /* TODO: 换成你自己的 CDN 目录 */
+
+  globalThis.loadImage = function (url, cb) {
+    const img = (typeof canvas !== 'undefined' && canvas.createImage) ? canvas.createImage()
+              : (wx.createImage ? wx.createImage() : null);
+    if (!img) { cb && cb(new Error('no image api')); return; }
+    img.onload = function () { cb && cb(null, img); };
+    img.onerror = function (e) { cb && cb(e); };
+    img.src = url;
+  };
+
+  /* ---- 游戏里用到的 navigator 抖动（小游戏没有 navigator，包一层 try） ---- */
+  try {
+    if (!globalThis.navigator) {
+      Object.defineProperty(globalThis, 'navigator', { value: { vibrate: function () { try { wx.vibrateShort({ type: 'light' }); } catch (e) {} } }, configurable: true });
+    } else if (typeof globalThis.navigator.vibrate !== 'function') {
+      globalThis.navigator.vibrate = function () { try { wx.vibrateShort({ type: 'light' }); } catch (e) {} };
+    }
+  } catch (e) { /* 环境只读就算了，抖动不是核心功能 */ }
+}
+
+module.exports = { install: install };
