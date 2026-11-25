@@ -668,7 +668,7 @@
     if(/nolog/.test(location.hash)) return;                           /* #nolog 不拦 */
     if(location.hash === '#quick') return;                            /* 快速调试不拦 */
 
-    var PFX = 'ckpm_tab_', ALIVE = 20000;
+    var PFX = 'ckpm_test_tab_', ALIVE = 20000;
     var me = PFX + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
 
     function beat(){ try{ localStorage.setItem(me, String(Date.now())); }catch(e){} }
@@ -2382,7 +2382,7 @@ function banner(key,title,sub){
 /* ================= 状态 ================= */
 let S = {};
 let shownMoney = null;
-const SAVE_KEY = 'ckpm_v18_save';
+const SAVE_KEY = 'ckpm_v18_save_test';
 const TABS = ['hall','market','ach','me','courier','auction','museum','store','invest'];
 const SCENE_TABS = ['courier','auction','museum','store','invest'];  /* 从园区热区进入的二级场景 */
 const SCENE_NAMES = { courier:'快递驿站', auction:'拍卖行', museum:'博物馆', store:'私人库房', invest:'交易所' };
@@ -2432,8 +2432,8 @@ function freshState(){
 }
 
 /* ================= V4.2 存档槽位（3 槽）+ 开局立契 ================= */
-const SLOT_KEYS = ['ckpm_slot_1','ckpm_slot_2','ckpm_slot_3'];
-const CUR_KEY  = 'ckpm_cur_slot';
+const SLOT_KEYS = ['ckpm_test_slot_1','ckpm_test_slot_2','ckpm_test_slot_3'];
+const CUR_KEY  = 'ckpm_test_cur_slot';
 let BOOT_SLOT = 0, BOOT_GENDER = 'm';
 
 function curSlot(){
@@ -3226,15 +3226,15 @@ function track(k, once){
 }
 function bbtLocal(k){
   try{
-    const m = JSON.parse(localStorage.getItem('bbt_loc') || '{}');
+    const m = JSON.parse(localStorage.getItem('bbt_loc_test') || '{}');
     m[k] = (m[k] || 0) + 1;
-    localStorage.setItem('bbt_loc', JSON.stringify(m));
+    localStorage.setItem('bbt_loc_test', JSON.stringify(m));
   }catch(e){}
 }
 /* 埋点看板：访问漏斗 + 分布桶，全部读本机 bbt_loc */
 function devBoard(){
   let m = {};
-  try{ m = JSON.parse(localStorage.getItem('bbt_loc') || '{}'); }catch(e){}
+  try{ m = JSON.parse(localStorage.getItem('bbt_loc_test') || '{}'); }catch(e){}
   const FUNNEL = ['pageview','uniquevisitor','boot_done','first_auction','first_win','first_museum','museum_open','econ_trial_on'];
   const LABEL = {
     pageview:'有效访问（动手了）', uniquevisitor:'独立访客（本机首玩）',
