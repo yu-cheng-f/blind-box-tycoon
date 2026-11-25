@@ -1,0 +1,62 @@
+(function(){
+
+/* V4.55 同浏览器多标签互斥
+   localStorage 按「域名 + 浏览器配置」共享：同一浏览器开两个标签玩同一个档，
+   后写的那次会盖掉先写的，玩家会莫名丢进度。开场扫一次心跳键，撞上了就拦住。
+   放在这里（游戏主脚本之前）是为了让拦截早于读档/自动瘦身那些 saveGame()。 */
+(function(){
+  'use strict';
+  window.__tabDup = false;
+  try{
+    if(/[?&](nolog|dev)(=|&|$)/.test(location.search)) return;        /* ?nolog / ?dev 不拦 */
+    if(/nolog/.test(location.hash)) return;                           /* #nolog 不拦 */
+    if(location.hash === '#quick') return;                            /* 快速调试不拦 */
+
+    var PFX = 'ckpm_tab_', ALIVE = 20000;
+    var me = PFX + Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+
+    function beat(){ try{ localStorage.setItem(me, String(Date.now())); }catch(e){} }
+    function others(){
+      var now = Date.now(), ks = [], hit = [], i, k, t;
+      try{ for(i = 0; i < localStorage.length; i++){ k = localStorage.key(i); if(k) ks.push(k); } }
+      catch(e){ return hit; }
+      for(i = 0; i < ks.length; i++){
+        k = ks[i];
+        if(k.indexOf(PFX) !== 0 || k === me) continue;
+        try{ t = parseInt(localStorage.getItem(k), 10) || 0; }catch(e){ t = 0; }
+        if(now - t < ALIVE) hit.push(k);
+        else { try{ localStorage.removeItem(k); }catch(e){} }          /* 过期键顺手清掉 */
+      }
+      return hit;
+    }
+
+    var dup = others().length > 0;
+    window.__tabDup = dup;
+    window.__tabMe = me;
+
+    var timer = null;
+    function startBeat(){
+      if(timer || window.__tabDup) return;
+      beat();
+      timer = setInterval(beat, 5000);
+    }
+    /* 被拦的窗口不心跳，免得它反过来把正在玩的那个窗口也判成「重复」 */
+    window.__tabStartBeat = startBeat;
+    window.__tabRelease = function(){ window.__tabDup = false; startBeat(); };
+
+    /* 真离开时删掉自己的心跳键，否则下次进来会误判「另一个窗口还开着」 */
+    window.addEventListener('pagehide', function(e){
+      if(e && e.persisted) return;
+      try{ if(timer) clearInterval(timer); localStorage.removeItem(me); }catch(_){}
+    });
+    window.addEventListener('pageshow', function(e){ if(e && e.persisted) startBeat(); });
+    /* 手机切后台回来立刻补一次心跳：后台标签的定时器会被浏览器节流，别让对方误判我已经关了 */
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible' && !window.__tabDup) beat();
+    });
+
+    if(!dup) startBeat();
+  }catch(e){ window.__tabDup = false; }
+})();
+
+})();

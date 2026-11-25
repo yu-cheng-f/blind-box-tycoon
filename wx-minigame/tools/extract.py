@@ -10,7 +10,7 @@
 import base64, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HTML = os.path.join(ROOT, '..', '盲盒拍卖财富模拟器_demo.html')
+HTML = os.path.join(ROOT, '..', '箱中有宝_demo.html')
 CDN = 'https://YOUR_CDN_DOMAIN/bbt/'          # 与 src/adapter.js 的 __CDN 保持一致
 
 def main():
