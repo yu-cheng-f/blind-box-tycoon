@@ -6894,11 +6894,11 @@ function feeLineOf(x, act){
   }
   if(x.sec === 'hk')
     return (buy ? '按实时价买入' : '按实时价卖出') + '：佣金万 2.5（最低 5 元）+ 印花税 0.1% + 交易费/征费/结算费，' +
-           '港股一来一回约 0.46%。' + (buy ? ' T+1，今天买的明天才卖得掉。' : '');
+           '港股一来一回约 0.46%。' + (buy ? ' T+0，当日可卖。' : '');
   if(x.sec === 'us')
-    return (buy ? '零佣金买入' : '零佣金卖出，只收 SEC 费与 TAF，合计约 0.003%') + '，另有冲击滑点。' + (buy ? ' T+1。' : '');
+    return (buy ? '零佣金买入' : '零佣金卖出，只收 SEC 费与 TAF，合计约 0.003%') + '，另有冲击滑点。' + (buy ? ' T+0，当日可卖。' : '');
   return (buy ? '按实时价买入：佣金万 2.5（最低 5 元）+ 过户费万 0.1。' : '按实时价卖出：佣金万 2.5（最低 5 元）+ 过户费 + 印花税 0.05%。') +
-         (buy ? ' 今天买的，明天才能卖（T+1）。' : ' 成交后现金立即到账。');
+         (buy ? ' T+0，当日买入当日可卖。' : ' 成交后现金立即到账。');
 }
 /* 费率表：把所有收费项一次讲清楚，写明「哪几类收、收多少」 */
 function feeSheet(){
@@ -6915,10 +6915,10 @@ function feeSheet(){
       row('指数增强', '申购 0.12%；赎回阶梯同上', '申 0.12%') +
       row('稳健配置', '申购 0.08%；赎回 <7 天 1.5%，7~30 天 0.1%，30 天以上免', '申 0.08%') +
       '<div class="sub" style="margin-top:10px;line-height:1.9;text-align:left">' +
-        '· 除了明面上的费，还有<b>冲击滑点</b>：盘子越小、单子越大，成交价越差（上限 0.6%），它压在成交价里，不单列。<br>' +
+        '· 除了明面上的费，还有<b>冲击成本</b>：盘子越小、单子越大，成交价越差；钱再大一点，这笔单本身就会把股价推上去/砸下来（单笔上限 5%），盘口上看得见。<br>' +
         '· <b>基金赎回费按份额加权持有天数算</b>：长期底仓不会因为一次小额补仓被整仓按短期罚。<br>' +
         '· 吃息一族称号：港美股交易费 8 折。<br>' +
-        '· 高频来回做 T 光成本就吃掉大半利润，这是有意为之——现实里也这样。' +
+        '· T+0 当日可卖，来回做 T 的成本不高；但方向做反照样亏——短线靠跟资金流，不是靠刷次数。' +
       '</div>' +
     '</div>' +
     '<button class="btn" onclick="closeMask()">知道了</button>');
@@ -6926,7 +6926,7 @@ function feeSheet(){
 function holdSellable(code){
   const h = (S.hold || {})[code];
   if(!h || !h.shares) return 0;
-  return Math.max(0, h.shares - (h.t1 || 0));
+  return h.shares;   /* V4.98 T+0：当日买入当日可卖 */
 }
 /* 冲击成本：盘子越小、单子越大，成交价越差；基金按净值成交，没有滑点 */
 function slipOf(x, amt){
@@ -6968,7 +6968,6 @@ function tradeSec(code, act, pct){
   const maxAmt = tradeMaxAmt(x, act);
   if(maxAmt < 100){
     if(isBuy) say('钱不够，至少 ¥100');
-    else if(!isFund && holdSharesOf(code) > 0) say('这些股今天是买的，T+1 要等明天才能卖');
     else say(isFund ? '没有可赎回的份额' : '没有可卖出的持仓');
     return;
   }
@@ -7058,18 +7057,19 @@ function tradeGo(code, act, pct, absAmt){
     /* 成本含手续费：这钱是真花出去的，浮盈浮亏要按含费成本算 */
     h.cost = (h.cost * oldSh + amt) / (oldSh + q.sh);
     /* db = 当日收益基准：新买的份额从买入价起算，买入动作本身不制造「今日涨跌」 */
-    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + x.price * q.sh) / (oldSh + q.sh) : x.price;
+    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + q.px * q.sh) / (oldSh + q.sh) : q.px;
     h.shares += q.sh;
-    h.t1 = (h.t1 || 0) + q.sh;                 /* 今天买的，锁到明天 */
+    h.t1 = 0;                                  /* V4.98 T+0：当日买入当日可卖 */
     S.money -= amt;
+    const impTxt = applyImpact(x, amt, '你');   /* V4.98：你的单子够大，就把价格推上去 */
     say('买入 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，' + money(amt) +
       (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
-      '，现金 ' + money(cash) + ' → ' + money(S.money));
+      '，现金 ' + money(cash) + ' → ' + money(S.money) + impTxt);
   } else {
     const h = S.hold[code];
     if(!h || !h.shares){ closeMask(); return; }
     const avail = isFund ? h.shares : holdSellable(code);
-    if(!(avail > 0)){ say('这些股今天是买的，T+1 要等明天才能卖'); closeMask(); return; }
+    if(!(avail > 0)){ say('没有可卖出的持仓'); closeMask(); return; }
     const want = Math.round(absAmt > 0 ? absAmt : h.shares * x.price * pct);
     const q = tradeQuote(x, act, Math.min(want, Math.floor(avail * x.price)));
     if(!(q.sh > 0)){ closeMask(); return; }
@@ -7078,9 +7078,10 @@ function tradeGo(code, act, pct, absAmt){
     h.shares -= q.sh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
     S.money += q.get;
+    const impTxt2 = applyImpact(x, -Math.round(q.get), '你');   /* V4.98：砸盘也会把价格打下去 */
     say('卖出 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，到账 ' + money(q.get) +
       (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
-      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '，现金 ' + money(cash) + ' → ' + money(S.money));
+      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '，现金 ' + money(cash) + ' → ' + money(S.money) + impTxt2);
   }
   if(isFund) useFundOp();
   closeMask(); renderAll();
@@ -7203,6 +7204,7 @@ function renderInvest(){
         }).join('') +
       '</div>' +
     '</div></div>' +
+    '<div class="card" id="flow-card">' + flowCardInner() + '</div>' +
     '<div id="board-slot">' + boardHTML(boardData()) + '</div>' +
     '<div class="card"><h3>消息面 <span class="tag" style="font-size:10px">盘中也会更新</span></h3>' +
       '<div id="newsfeed">' +
@@ -7276,8 +7278,7 @@ function renderInvest(){
             : (x.halt
               ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#c8a24a">停牌</span>'
               : (x.st ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#e05a4a;border-color:#e05a4a">退市风险</span>' : ''));
-          const lockTxt = (h && h.t1 > 0 && x.kind === 'stock')
-            ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#7a6a45">锁 ' + fmtSh(h.t1) + ' 股</span>' : '';
+          const lockTxt = '';   /* V4.98 T+0：不再有锁仓 */
           return '<div class="item"><span><b' + (x.delist ? ' style="color:#8a8272;text-decoration:line-through"' : '') + '>' + nm + '</b>' + flag +
             (fk ? ' <span class="tag" style="font-size:10.5px;padding:0 4px">' + fk.suf.slice(0,2) + '</span>' : '') +
             (held ? ' <span class="tag y" data-hold="' + x.code + '">持仓 ' + money(held) + '</span>' : '') + lockTxt +
@@ -7508,6 +7509,111 @@ function paintSessBar(){
     ? '今日已收盘 · 回园区打烊，进下一个交易日'
     : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘';
 }
+/* ===================== V4.98 市场生态：资金流 · 机构对手盘 · 冲击 · T+0 =====================
+   短线能不能做，看两件事：钱往哪儿流、大单推不推得动价格。旧版两样都没有——
+   板块纯随机漂移，玩家的单子只吃滑点不推动价格，于是「买入就跌」成了必然观感。
+   ① 板块资金流：每 10 秒演化，动量延续 + 噪声 + 主线/牛熊偏置，推着板块内个股同向走；
+   ② 机构对手盘：北向/量化/公募/游资四路角色真金白银扫货砸盘，做全日内的波动；
+   ③ 冲击落地：单子按「金额 ÷ 流通盘」推动现价（不越过涨跌停），钱够大就真能拉抬/砸盘；
+   ④ T+0：当日买当日可卖，短线才成立。 */
+function flowState(){
+  if(!S.flows || S.flows.d !== S.day) S.flows = { d:S.day, by:{}, tv:{} };
+  if(!S.flows.by) S.flows.by = {};
+  if(!S.flows.tv) S.flows.tv = {};
+  SECTORS.forEach(function(s){ if(typeof S.flows.by[s.k] !== 'number') S.flows.by[s.k] = 0; });
+  return S.flows;
+}
+function flowOf(k){ return flowState().by[k] || 0; }
+/* 相对资金流：股市是存量博弈——钱从A板块流出才有钱进B板块。
+   只看绝对流入会让全市场普涨（实测 300 天均价从 40 涨到 132），
+   所以行为判定一律用「本板块 - 全市场均值」，总量只用于展示 */
+function flowBiasOf(k){
+  const F = flowState();
+  const vals = SECTORS.map(function(s){ return F.by[s.k] || 0; });
+  const mean = vals.reduce(function(a, b){ return a + b; }, 0) / Math.max(1, vals.length);
+  return (F.by[k] || 0) - mean;
+}
+/* 资金流演化：主线/升温吸金、退潮失血，牛熊再叠一层；带动量延续，方向不会一秒一变 */
+function stepFlows(){
+  const F = flowState(), ph = S.mktPhase || { type:'side' };
+  SECTORS.forEach(function(s){
+    const role = (S.secRole && S.secRole[s.k]) || 'flat';
+    let bias = role === 'main' ? 0.16 : (role === 'hot' ? 0.08 : (role === 'cold' ? -0.12 : 0));
+    if(ph.type === 'bull') bias += 0.05; else if(ph.type === 'bear') bias -= 0.06;
+    const unit = 9e7 * (0.6 + s.vol * 4);                   /* 单盘口资金基数：几千万到一亿出头 */
+    const d = unit * (bias + rnd(-1, 1) * 0.85) + (F.tv[s.k] || 0) * 0.4;
+    F.by[s.k] = (F.by[s.k] || 0) * 0.988 + d;
+    F.tv[s.k] = d;
+  });
+}
+/* 大单冲击：signedAmt > 0 买入推高，< 0 卖出砸低。返回给玩家看的一句文案 */
+function applyImpact(x, signedAmt, who){
+  if(!x || x.kind === 'fund' || x.delist || x.halt) return '';
+  const mv = x.mv > 0 ? x.mv : 6e8;
+  let imp = signedAmt / mv * 0.35;
+  imp = Math.max(-0.05, Math.min(0.05, imp));                /* 单笔最多推动 5%，再多就成操纵了 */
+  if(!imp) return '';
+  const lim = x.fraud > 0 ? 0.10 : (x.st ? 0.05 : 0.10);
+  const d0 = x.dayOpen > 0 ? x.dayOpen : x.price;
+  const hi = d0 * (1 + lim), lo = d0 * (1 - lim);
+  let np = x.price * (1 + imp);
+  if(np > hi) np = Math.max(hi, x.price);
+  if(np < lo) np = Math.min(lo, x.price);
+  x.price = Math.max(0.12, np);
+  if(!(x.dayHi > 0) || x.price > x.dayHi) x.dayHi = x.price;
+  if(!(x.dayLo > 0) || x.price < x.dayLo) x.dayLo = x.price;
+  /* V4.98 只有玩家的真金白银写回资金流；机构成交不写回，
+     否则会形成「买→流入↑→更多买」的棘轮，把全市场单向推高（实测 60 天 +23%） */
+  if(who === '你'){
+    const F = flowState();
+    F.by[x.sec] = (F.by[x.sec] || 0) + signedAmt;
+  }
+  if(who === '你') return '　（这一笔把股价' + (imp > 0 ? '推高' : '压低') + ' ' + Math.abs(imp * 100).toFixed(1) + '%，冲击已计入盘口）';
+  return '';
+}
+/* 机构对手盘：四路角色各有性格，顺着资金流方向出手，fade 越高越喜欢逆着短线情绪做 */
+const AI_TRADERS = [
+  { n:'北向资金', size:[0.003, 0.008], fade:0.35 },
+  { n:'量化私募', size:[0.0015, 0.004], fade:0.55 },
+  { n:'公募调仓', size:[0.002, 0.006], fade:0.30 },
+  { n:'游资·老赵', size:[0.005, 0.014], fade:0.15 }
+];
+function aiTraderTick(){
+  if(Math.random() > 0.6) return;                            /* 不是每个盘口都有人出手 */
+  const F = flowState();
+  const ranked = SECTORS.map(function(s){ return { s:s, f:F.by[s.k] || 0 }; })
+                         .sort(function(a, b){ return Math.abs(b.f) - Math.abs(a.f); });
+  const sec = (Math.random() < 0.62 ? ranked[0].s : pick(SECTORS));
+  const pool = ALL_SEC.filter(function(y){ return y.sec === sec.k && y.kind === 'stock' && !y.delist && !y.halt; });
+  if(!pool.length) return;
+  const who = pick(AI_TRADERS);
+  const x = pick(pool);
+  const flowDir = flowBiasOf(sec.k) >= 0 ? 1 : -1;   /* 按相对资金流定方向，避免全市场一起买 */
+  const buy = Math.random() < 0.5 + flowDir * (1 - who.fade) * 0.22;
+  const sz = rnd(who.size[0], who.size[1]) * (x.mv > 0 ? x.mv : 6e8);
+  applyImpact(x, buy ? sz : -sz, who.n);
+  if(Math.random() < 0.3){
+    newsFeedPush({ txt: who.n + '在' + sec.n + '板块' + (buy ? '扫货，' : '派发，') + x.name + ' 盘口' + (buy ? '被一笔抬起来' : '被砸下去') + ' ' + (sz / 1e8).toFixed(1) + ' 亿',
+      up: buy, sec: sec.k, tag: '机构' });
+  }
+}
+/* 板块资金流卡片内容（盘中每跳刷新） */
+function flowCardInner(){
+  const F = flowState();
+  const rows = SECTORS.map(function(s){ return { n:s.n, f:F.by[s.k] || 0 }; })
+                      .sort(function(a, b){ return b.f - a.f; });
+  const mx = Math.max.apply(null, rows.map(function(r){ return Math.abs(r.f); }).concat([1]));
+  return '<h3>板块资金流向 <span class="tag" style="font-size:10px">今日主力净流入</span></h3>' +
+    rows.map(function(r){
+      const c = r.f >= 0 ? '#e05a4a' : '#4a9a68';
+      const w = Math.max(4, Math.round(Math.abs(r.f) / mx * 100));
+      return '<div class="item" style="padding:3px 0"><span>' + r.n + '</span>' +
+        '<span style="color:' + c + ';font-size:12px">' + (r.f >= 0 ? '+' : '-') + money(Math.abs(r.f)) + '</span></div>' +
+        '<div style="height:3px;border-radius:2px;background:rgba(255,255,255,.06);margin:0 0 5px"><i style="display:block;height:3px;border-radius:2px;width:' + w + '%;background:' + c + '"></i></div>';
+    }).join('') +
+    '<p class="sub" style="margin-top:6px">钱往哪流，哪的票就有底气——顺着净流入做，比瞎猜涨跌靠谱</p>';
+}
+
 /* ===================== 盘中定价引擎 =====================
    现实里的股价不是围着开盘价来回摆，四件事必须模拟进去：
    ① 趋势会连续：一段行情能连着走好几天，跌起来「你以为到底了它还在跌」；
@@ -7558,6 +7664,8 @@ function tickStock(x){
   const sig0 = Math.max(0.003, Math.min(0.008, (x.vol || 0.06) * 0.048));
   const fat = Math.random() < 0.07 ? 2.4 : 1;   /* 肥尾：偶尔来一下狠的 */
   let c = x.tr * x.vs + rnd(-1, 1) * sig0 * x.vs * fat;
+  /* V4.98 资金流推动：今日净流入越猛，本板块的票每跳越容易往上走（反之向下） */
+  c += Math.max(-0.0016, Math.min(0.0016, flowBiasOf(x.sec) / 1e9 * 0.0011)) * (x.vs || 1);
   x.vs = Math.min(1.9, Math.max(0.66, x.vs * 0.88 + 0.12 * (0.42 + fat * 0.53)));   /* 波动率聚集，长期均值 1.0 */
   if(x.fraud > 0) c = -0.12;                    /* 立案调查期间：无量跌停，不看技术面 */
   const lim = (x.fraud > 0) ? 0.10 : (x.st ? 0.05 : 0.10);
@@ -7576,6 +7684,8 @@ function tickStock(x){
 }
 /* 只推价格，不管时段的调度 */
 function advanceStocks(){
+  stepFlows();            /* V4.98：资金流先走一步，价格跟着钱走 */
+  aiTraderTick();         /* V4.98：机构对手盘出手 */
   ALL_SEC.forEach(function(x){
     if(x.kind !== 'stock') return;            /* 基金净值日更，不参与盘中跳动 */
     tickStock(x);
@@ -7756,6 +7866,8 @@ function stockTick(){
     newsFeedPush({ txt:tpl.t.replace('{s}', sec.n), up:up, sec:sec.k, tag:'快讯' });
     say(sec.n + '板块' + (up ? '异动拉升' : '跳水') + ' ' + (mag>0?'+':'−') + Math.round(Math.abs(mag)*100) + '%');
   }
+  const fc = document.getElementById('flow-card');
+  if(fc) fc.innerHTML = flowCardInner();   /* V4.98：资金流卡片跟着盘口刷 */
   paintPrices();
   const now = Date.now();
   if(now - _tickSaveAt > 25000){ _tickSaveAt = now; saveGame(); }   /* 盘中价定期落盘，刷新不回滚 */
@@ -12208,7 +12320,8 @@ var MAN = [
     '地图按净资产解锁，越贵的图货越好、坑也越多。'],
   ['交易所', '净资产 15 万、开到第 6 张图后解锁。股票：一天 12 个盘口（早/午/尾各 4），走完自动收盘，' +
     '收盘后不能交易；想提前打烊，剩下的盘口也会按收盘价一次性走完，躲不掉。' +
-    '买卖按实时价成交，另有佣金、印花税和冲击滑点；今天买的要等明天才能卖（T+1）。' +
+    '买卖按实时价成交，另有佣金、印花税和冲击成本；大单会推动现价（钱够大能拉抬或砸盘），T+0 当日可卖。' +
+    '板块有资金流向：净流入的板块个股更容易走强，顺着资金做短线比逆势猜底胜率高；机构（北向/量化/公募/游资）也会在里面抢筹派发。' +
     '主板涨跌停 ±10%，戴 *ST 帽的只有 ±5%；收盘价连续三天低于 1 元会被停牌、终止上市，清算只按最后价格的 12% 兑付。' +
     '基金：净值日终更新，每日一次申赎。房产：吃租金，会空置。' +
     '「今日看板」看大盘、涨跌家数和涨跌幅榜。钱压在里面，净资产照算，但也会蒸发。' +
