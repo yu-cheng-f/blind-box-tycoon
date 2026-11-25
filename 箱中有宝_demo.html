@@ -2595,9 +2595,12 @@ function newGame(opts){
   const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
   if(_fd) S.money = Math.round(START_MONEY * _fd.cash);
   /* 新开一局：市场上不该留着上一局的退市、戴帽记录 */
+  S.secPrev = {};   /* V4.93 新局昨收基准重建：新档不走旧档迁移段，缺它首日看板恒 0.00% */
   if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
     if(x.delist || x.st || x.halt){ relistStock(x, true); }
     x.fin = int(52, 92); x.risk = 0; x.fraud = 0; x.trLeft = 0; x.vs = 1; x.dayGap = 0;
+    x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price;   /* V4.93 开盘三件套：首日涨跌有基准 */
+    S.secPrev[x.code] = x.price;
   });
   rollMarket(true);
   uniqSync();     /* V4.44：孤品是否还在你手里，卖了/被偷了就回到市面 */
@@ -6437,6 +6440,13 @@ function secInit(){
     if(typeof x.dayGap !== 'number') x.dayGap = 0;
     if(typeof x.fraud !== 'number') x.fraud = 0;
     if(!(x.price > 0)) x.price = rnd(8, 40);
+    /* V4.93 开盘三件套兜底：新档首日/旧档缺当日开高低与昨收时按现价补齐，
+       否则涨跌无基准，「今日 +0.00%」与大盘看板 0上涨 0下跌 40平盘 恒成立 */
+    if(!(x.dayOpen > 0)) x.dayOpen = x.price;
+    if(!(x.dayHi > 0)) x.dayHi = x.dayOpen;
+    if(!(x.dayLo > 0)) x.dayLo = x.dayOpen;
+    S.secPrev = S.secPrev || {};
+    if(!(S.secPrev[x.code] > 0)) S.secPrev[x.code] = x.price;
     /* V4.40 旧档补股息：港股/美股按板块底子补，主板按原规则重摇 */
     if(typeof x.div !== 'number'){
       const m = SEC_META[x.sec] || {};
@@ -7336,7 +7346,8 @@ function secPrevOf(x){
   const p = (S.secPrev && S.secPrev[x.code]);
   if(typeof p === 'number' && p > 0) return p;
   const h = x.hist || [];
-  return h.length > 1 ? h[h.length-2] : x.price;
+  if(h.length > 1) return h[h.length-2];
+  return (x.dayOpen > 0) ? x.dayOpen : x.price;   /* V4.93 新档首日无昨收：按今日开盘起算涨跌 */
 }
 /* 今日涨跌：按「昨收价 × 持仓」加权，只反映价格变动——买入/卖出不会制造假涨幅 */
 function holdDayChg(){
@@ -7678,13 +7689,30 @@ function closeOutDay(){
     st.t++;
   }
 }
+/* V4.93 出价快捷档：常用倍率一键填进输入框，免手输一长串 0（填完仍按「出这个价」确认） */
+function bidQuick(m){
+  if(typeof A === 'undefined' || !A || A.busy || A.done) return;
+  let v = A.price * m;
+  v = v >= 10000 ? Math.round(v / 1000) * 1000 : Math.round(v);
+  const minV = (A.leader === 'none') ? A.price : A.price + minInc(A.est);
+  if(v < minV) v = minV;
+  bidDraft = String(v);
+  const el = document.getElementById('fbIn'); if(el) el.value = bidDraft;
+  say('已填入 ' + money(v) + '，点「出这个价」落价');
+}
+function bidFollow(){
+  if(typeof A === 'undefined' || !A || A.busy || A.done) return;
+  const v = (A.leader === 'none') ? A.price : A.price + minInc(A.est);
+  bidDraft = String(v);
+  const el = document.getElementById('fbIn'); if(el) el.value = bidDraft;
+  say('已填入 ' + money(v) + '，点「出这个价」落价');
+}
 function stockTickOn(){
   if(_tickTimer) return;
   _tickTimer = setInterval(stockTick, 10000);   /* 10 秒一个盘口：给够看盘与下单的时间 */
 }
 function stockTick(){
-  const view = document.getElementById('scene-invest');
-  if(!view || view.classList.contains('hide') || document.hidden) return;
+  if(document.hidden) return;   /* V4.93 仅锁屏/切后台暂停盘口防节流跳变；前台任何页签行情照走 */
   const st = sessOf();
   if(st.t >= TICKS_PER_DAY) return;              /* 已封盘：价格冻结，不再跳 */
   const moved = advanceStocks();
@@ -8659,12 +8687,16 @@ function renderStore(){
         const cats = Object.keys(groups).sort(function(a, b){ return groups[b].length - groups[a].length; });
         const row = function(x){
           const it = x.it;
+          /* V4.93 收不进的不再亮按钮：馆里已有同款且更值钱/已升级 → 隐藏；可替换 → 标注「可升级」 */
+          const ck = (S.museum && museumCheck(it)) || { st:'new' };
+          const dBtn = (ck.st === 'low' || ck.st === 'used') ? '' :
+            '<button class="btn ghost" onclick="donateStore('+x.i+')">捐赠博物馆'+(ck.st === 'swap' ? ' · 可升级' : '')+'</button>';
           return '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
             (uniqOfName(it.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(it.name).legend ? '传世' : '孤品') + '</span>' : '') +
             '<br><span class="sub">'+(it.map||'')+'</span></span>' +
             '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
           '<div class="row"><button class="btn" onclick="sellStore('+x.i+')">出售 '+money(sellPrice(it.base))+'</button>' +
-          '<button class="btn ghost" onclick="donateStore('+x.i+')">捐赠博物馆</button></div>';
+          dBtn + '</div>';
         };
         /* V4.72 默认整收成一行汇总，点展开才出类别列表 */
         const totalSell = (function(){
@@ -8901,6 +8933,13 @@ function renderAuction(){
             'value="'+(bidDraft ? String(bidDraft).replace(/"/g,'') : '')+'" ' +
             'oninput="bidDraft=this.value" '+lock+'>' +
           '<button class="fbbtn" onclick="freeBid()" '+lock+'>出这个价</button>' +
+        '</div>' +
+        '<div class="skillbar" style="margin:0 0 6px">' +
+          '<button class="skbtn" onclick="bidQuick(1.1)" '+lock+'>×1.1</button>' +
+          '<button class="skbtn" onclick="bidQuick(1.25)" '+lock+'>×1.25</button>' +
+          '<button class="skbtn" onclick="bidQuick(1.5)" '+lock+'>×1.5</button>' +
+          '<button class="skbtn" onclick="bidQuick(2)" '+lock+'>×2</button>' +
+          '<button class="skbtn" onclick="bidFollow()" '+lock+'>跟最低价</button>' +
         '</div>' +
         '<div class="sub center" style="margin:-1px 0 7px;font-size:11.5px">' +
           (opening ? '起拍价 '+money(A.price) : '每次至少加 '+money(minInc(A.est))) +
