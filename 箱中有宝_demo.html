@@ -365,6 +365,10 @@
   .btn{position:relative;overflow:hidden}
   .btn:active{transform:scale(.975);box-shadow:0 inset}
   #mask-box.pop{animation:pop .22s cubic-bezier(.2,1.4,.4,1)}
+  /* V4.96 弹层正文提亮：随机事件/支线弹窗的 .sub 灰字（--dim #8f8a80）在深底上太暗，
+     乍一看读不清。弹层是阅读面，单独提到 #cfc8ba，主界面小字灰不动 */
+  #mask-box .sub{color:#cfc8ba}
+  #mask-box .sub b{color:#e6e1d6}
   @keyframes pop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
   /* ---- 天降包裹雨 ---- */
   .rain-mask{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(8,7,6,.9);z-index:95;display:flex;flex-direction:column;
@@ -5187,7 +5191,6 @@ function useSkill(k){
     A.ais.forEach(a=>a.cap*=rnd(0.7,1.3));
     say('舆论搅局：真假消息满天飞，谁心里那口价都开始晃。'); sfx('bid');
   }
-  armHammer();   /* V4.95：用技能重置落槌倒计时，给足看完提示再举牌的时间 */
   renderAll();
 }
 
@@ -5213,7 +5216,6 @@ function freeBid(){
 
 function playerBid(amount){
   const A = S.auction; if(!A || A.done || A.busy) return;
-  disarmHammer();                                  /* V4.95：举牌就摘掉落槌倒计时 */
   const opening = (A.leader === 'none');          /* V4.53：第一口由玩家开，AI 不再抢在玩家前面 */
   const target = amount || (opening ? A.price : A.price + minInc(A.est));
   if(target > S.money){ say('资金不足，无法' + (opening ? '起拍' : '加价到 ' + money(target))); return; }
@@ -5261,7 +5263,6 @@ function playerBid(amount){
            你跟，他就退、你赢；你不跟，才算他的 */
         A.busy = false; A.phase = 'run'; A.dead = 0;
         rollTells(A);
-        armHammer();   /* V4.95：咬牙顶一口后你跟不跟也是 9 秒倒计时，不跟就落槌 */
         renderAll();
         return;
       }
@@ -5277,7 +5278,6 @@ function playerBid(amount){
 
 function playerPass(){
   const A = S.auction; if(!A || A.done || A.busy) return;
-  disarmHammer();                                  /* V4.95：手动放弃，摘掉落槌倒计时 */
   if(A.leader === 'none'){ endAuction('none'); return; }
   if(A.leader === 'player'){
     const alive = A.ais.some(function(a,i){ return !A.out[i]; });
@@ -5427,29 +5427,6 @@ function waitRound(){
   step();
 }
 
-/* V4.95 自动落槌：AI 领先后你迟迟不举牌，9 秒后拍卖师直接落槌给 TA——
-   不用再手动点「放弃」才结束。举牌、放弃、退场都会摘掉这个计时器 */
-function armHammer(){
-  const A = S.auction;
-  if(!A || A.done || A.busy || A.paused || typeof A.leader !== 'number') return;
-  clearTimeout(A._hammerTimer);
-  A._hammerTimer = setTimeout(hammerFire, 9000);
-}
-function disarmHammer(){
-  const A = S.auction;
-  if(A && A._hammerTimer){ clearTimeout(A._hammerTimer); A._hammerTimer = 0; }
-}
-function hammerFire(){
-  const A = S.auction;
-  if(A) A._hammerTimer = 0;
-  if(!A || A.done || A.busy || A.paused) return;
-  if(typeof A.leader !== 'number') return;
-  const ai = A.ais[A.leader] || { name:'一位熟客' };
-  say('看你迟迟不举牌，拍卖师落槌——' + ai.name + ' 以 ' + money(A.price) + ' 拍得。');
-  sfx('lose');
-  endAuction('ai');
-}
-
 /* 手机切后台/锁屏会冻结定时器，AI 回合可能永久挂起——每秒心跳自愈 */
 setInterval(function(){
   const A = S.auction;
@@ -5458,8 +5435,6 @@ setInterval(function(){
     say('等待超时，本回合自动跳过');
     renderAll();
   }
-  /* 刷新/断线后计时器丢了，靠心跳补挂：AI 领先且不忙就重新起 9 秒落槌倒计时 */
-  if(A && !A.done && !A.busy && !A.paused && typeof A.leader === 'number' && !A._hammerTimer) armHammer();
 }, 1000);
 
 function afterAI(){
@@ -5475,7 +5450,6 @@ function afterAI(){
   }
   if(A.leader === 'none'){ endAuction('none'); return; }
   rollTells(A);   /* V4.66：交还操作权之前，重新观察一圈——玩家看到的就是下一轮的苗头 */
-  armHammer();    /* V4.95：AI 领先交还操作权，起 9 秒落槌倒计时 */
   renderAll();
 }
 
@@ -5483,7 +5457,6 @@ function winAuction(){
   const A = S.auction;
   if(!A || A.done) return;
   A.done = true;
-  disarmHammer();
   track('first_win', true);          /* V4.56 埋点：第一次拍下东西 */
   let saved = false;
   try {
@@ -5631,7 +5604,6 @@ function quickSell(){
 /* AI 拍下后揭晓它的下场：同一件拍品、同一套鉴定逻辑 */
 function endAuction(who){
   const A = S.auction; if(!A) return;
-  disarmHammer();
   A.done = true;
   /* V4.52：落槌结果直接摊在拍卖台上——先写结果、再清场、最后渲染，
      任何一步抛错都有兜底，不会再出现「结算完就白屏」 */
@@ -8977,7 +8949,6 @@ function renderAuction(){
         '<div class="sub center" style="margin:-1px 0 7px;font-size:11.5px">' +
           (opening ? '起拍价 '+money(A.price) : '每次至少加 '+money(minInc(A.est))) +
           ' · 手上 '+money(S.money)+'</div>' +
-        (typeof A.leader === 'number' && !A.busy ? '<p class="sub center" style="margin:0 0 7px;color:#c9705a;font-size:11.5px">你不举牌，9 秒后落槌给 '+((A.ais[A.leader]||{}).name||'对手')+'</p>' : '') +
         '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>' +
           (A.busy ? '⏳ 对手正在出价…' : (opening ? '起拍 · '+money(A.price) : '加价到 '+money(A.price+minInc(A.est)))) + '</button>' +
         '<button class="btn ghost" onclick="' + (opening ? 'cancelAuction()' : 'playerPass()') + '" '+lock+'>' +
