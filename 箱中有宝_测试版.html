@@ -5238,7 +5238,10 @@ function playerBid(amount){
     p = Math.max(0, Math.min(0.62, p));
     if(alive.length && !A.stretch && Math.random() < p){
       /* 咬一口：越过自己的心理价再顶一格。就这一口，你再加他必退 */
-      const capNow = Math.round(S.money * 0.95);
+      /* V4.94 咬牙也要看货值：顶价上限同时锚「手头现金 95%」与「估值 ×2.6」。
+         只锚现金的话，现金一多（测试版无限资金 / 后期大款），300 万的东西喊 1 亿
+         它还咬牙顶 1.1 亿——出价彻底脱离货值，玩家怎么喊都拿不下来 */
+      const capNow = Math.round(Math.min(S.money * 0.95, A.est * 2.6));
       let up = Math.round(A.price * rnd(1.05, 1.18));
       if(up > capNow) up = capNow;
       if(up > A.price){
