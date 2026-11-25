@@ -7316,7 +7316,8 @@ function renderInvest(){
       SECTORS.find(s=>s.k===S.bigMove.sec).n + ' 单日' + (S.bigMove.up ? '大涨' : '大跌') + ' ' +
       (S.bigMove.mag>0?'+':'') + Math.round(S.bigMove.mag*100) + '%，该板块个股同步异动。</p></div>' : '') +
     (S.news ? '<div class="card"><h3>' + (S.news.up ? '利好' : '利空') + '</h3><p>' + S.news.txt +
-      '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
+      '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p>' +
+      '<p class="sub">新闻冲击只在<b>次日开盘价里一次性兑现</b>（基金当日净值生效）；开盘后这只票仍按自己的趋势和波动走——同板块也可能高开低走，不是利好就全天涨。</p></div>' : '') +
     '<div class="card notice"><h3>资产路线参考</h3>' +
       '<p class="sub">稳健 · 房产｜博弈 · 股票基金｜均衡 · 各半</p></div>';
   el.innerHTML = html;
@@ -7325,14 +7326,22 @@ function renderInvest(){
 }
 function secIndexHist(){
   const n = 30, out = [];
-  for(let i = 0; i < n; i++) out.push(100);
   /* 用所有股票历史合成一个指数感 */
-  const len = Math.max.apply(null, ALL_SEC.map(x => (x.hist||[]).length).concat([2]));
+  const alive = ALL_SEC.filter(x => x.kind === 'stock' && !x.delist);
+  const len = Math.max.apply(null, alive.map(x => (x.hist||[]).length).concat([2]));
+  /* V4.97 修假悬崖：旧版缺历史的点填占位符 100，新档只有两三天真实数据时，
+     图上就是「27 天假 100 平台 + 断崖跳到真实价」——看着像大盘暴跌 67%，
+     其实什么都没发生。改为用最早的真实值回填左侧，画成平线 */
+  for(let i = 0; i < n; i++) out.push(null);
   for(let i = 0; i < Math.min(len, n); i++){
     let s = 0, c = 0;
-    ALL_SEC.forEach(x => { const h = x.hist||[]; if(h.length >= i+1){ s += h[h.length-i-1]; c++; } });
-    out[n - Math.min(len,n) + i] = c ? s/c : 100;
+    alive.forEach(x => { const h = x.hist||[]; if(h.length >= i+1){ s += h[h.length-i-1]; c++; } });
+    out[n - Math.min(len,n) + i] = c ? s/c : null;
   }
+  let first = null;
+  for(let i = 0; i < n; i++){ if(out[i] != null){ first = out[i]; break; } }
+  if(first == null) first = 100;
+  for(let i = 0; i < n; i++){ if(out[i] == null) out[i] = first; }
   return out;
 }
 function invHoldValue(){
