@@ -12454,7 +12454,7 @@ G.reg('rival', {
 <script>
 /* ===== 测试版补丁：无限资金 + 图鉴全开 + 地图全开（独立文件，不影响原版） ===== */
 (function(){
-  var MONEY_CAP = 99999999;
+  var MONEY_CAP = 9999999999;   /* 99.99 亿：传世档上亿、拍卖两亿也随便买，金额显示支持到京 */
   function topup(){
     try{
       if (typeof S === 'undefined' || !S) return;
