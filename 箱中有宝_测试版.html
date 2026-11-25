@@ -12473,6 +12473,50 @@ G.reg('rival', {
       if (typeof MAPS !== 'undefined' && S.unlocked) {
         Object.keys(MAPS).forEach(function(k){ if(!S.unlocked[k]){ S.unlocked[k] = true; dirty = true; } });
       }
+      /* 馆藏全满：套装陈列 / 主题展 / 系列收藏三线拉满（只灌一次，存档标记防重） */
+      if (!S._testMuseum && typeof SET_DEFS !== 'undefined' && typeof EXHIBITS !== 'undefined' &&
+          typeof SERIES_DEFS !== 'undefined' && typeof setNeed === 'function' && Array.isArray(S.museum)) {
+        try {
+          S._testMuseum = 1;   /* 防重标记：灌过一次就不再跑 */
+          var seen = {}, wantList = [];
+          function want(nm){ if(nm && !seen[nm]){ seen[nm] = 1; wantList.push(nm); } }
+          function wantPrefix(px, cnt){
+            for (var i = 0; i < cnt; i++) want(px + '（馆藏补件' + '甲乙丙丁戊己庚辛'.charAt(i % 8) + '）');
+          }
+          /* 套装：精确名单 + 前缀类按需造名 */
+          SET_DEFS.forEach(function(d){
+            (d.names || []).forEach(want);
+            if (d.prefix) (Array.isArray(d.prefix) ? d.prefix : [d.prefix]).forEach(function(px){ wantPrefix(px, setNeed(d)); });
+          });
+          /* 主题展展品名单 */
+          EXHIBITS.forEach(function(e){ (e.need || []).forEach(want); });
+          /* 系列：prefix 类每类 5 件，names 类（军械）整单收录 */
+          SERIES_DEFS.forEach(function(d){
+            if (d.names) d.names.forEach(want);
+            else (d.prefix || []).forEach(function(px){ wantPrefix(px, 5); });
+          });
+          var nn = 0;
+          wantList.forEach(function(nm){
+            if (S.museum.some(function(m){ return m.name === nm; })) return;
+            var val = 2000 + nn * 613;
+            var tk = (typeof museumTicketOf === 'function') ? museumTicketOf(val, nm) : Math.round(val * 0.067);
+            var a = '';
+            try { a = artForName(nm) || itemArt({ a: 'goods' }, 1) || ''; } catch(e2) { a = ''; }
+            S.museum.push({ name: nm, value: val, ticket: tk, art: a, swap: 0, uniq: false, nw: null });
+            nn++;
+          });
+          /* 主题展全部标记已办（不再发门票加成事件） */
+          S.exh = S.exh || {}; S.exh.done = S.exh.done || {};
+          EXHIBITS.forEach(function(e){ S.exh.done[e.k] = true; });
+          /* 系列收藏全部标记集齐（直接标 done，绕开 colCheck 的奖金发放） */
+          S.colDone = S.colDone || {}; S.colEmblems = S.colEmblems || {};
+          SERIES_DEFS.forEach(function(d){ S.colDone[d.k] = true; S.colEmblems[d.k] = true; });
+          /* 套装集齐播报静默，避免每次进图弹公告 */
+          S._setAnnounced = S._setAnnounced || {};
+          SET_DEFS.forEach(function(d){ S._setAnnounced[d.k] = true; });
+          dirty = true;
+        } catch(e) {}
+      }
       if (dirty) { try{ saveGame(); }catch(e){} try{ renderAll(); }catch(e){} }
     }catch(e){}
   }
