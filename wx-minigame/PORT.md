@@ -1,5 +1,23 @@
 # 微信小游戏移植手册（箱中有宝）
 
+## 〇、2026-11-26 刷新：已对齐 V4.99（逻辑层自检通过）
+
+- `src/game/` 已用 V4.99 原版重新抽取（data.js 2.6MB + 逻辑 10 块 ~190KB，语法全过）
+- 整合测试 **17/17 全绿**（`node test/integration.js`）：#quick 开局 → 九场景 renderAll →
+  弹层 → 存档，零异常
+- 逻辑自检抓出并已修复的问题：
+  - **BGM 离线预渲染依赖 OfflineAudioContext**——小游戏 WebAudio 兼容层没有这个 API，
+    旧代码 `new OC(...)` 同步 throw 且 `.catch` 挂不上，异常穿透 renderAll。
+    V4.99 已加环境降级：缺 API 就 rejected Promise + `BGM.unsupported` 标记，
+    BGM 静默关闭、音效（oscillator）不受影响。浏览器环境回归实测正常（43.3s 缓存照生成）
+- 垫片补齐（adapter.js）：`window.innerWidth/innerHeight`（特效层/K线定位 15 处引用）、
+  `location.search/hash`（boot 门槛 6 处引用）、`wx.onHide/onShow → __APP_HIDDEN`
+  （接 document.hidden/visibilitychange 的行情暂停与 BGM 停播）
+- **小游戏上的 BGM 方案**（阶段 3 工作，二选一）：
+  1. 首发不带 BGM，只留音效（合规上线最快，后续版本再补）
+  2. 把编配排程改写成 JS 手工合成 PCM → `decodeAudioData` 播放（工作量约 2~3 天，
+     效果与 H5 版一致）
+
 ## 一、现状：骨架已跑通的部分
 
 ```
@@ -73,3 +91,27 @@ wx-minigame/
 - 审核对「模拟炒股 + 开箱（包裹）」组合可能出内容问询：开箱概率已在游戏内公示
   （鉴定风险表），提审材料里主动写清楚「无真实货币、无抽奖付费」会更顺
 - 小游戏没有 web-view，**不存在「套壳上线」的捷径**，这条路就是真移植
+
+## 七、快捷登录与后端：结论（2026-11-26）
+
+**现在不加后端，上线后再考虑云开发。** 依据：
+
+1. **不登录也能上架**：存档走本地 `wx.setStorageSync`（adapter 已接），小游戏不强制登录，
+   没有存档云同步也完全成立。首发减一个变量，审核更快。
+2. **「快捷登录」的本质**：`wx.login` 拿 code 只是一半，换 openid 必须拿 AppSecret 调
+   `code2session`——**AppSecret 绝不能放前端**，所以凡是登录就必然有一个服务端角色。
+   没有纯前端的登录方案。
+3. 三个路线对比（要加的时候按这个选）：
+
+| 路线 | 成本 | 适合 |
+|---|---|---|
+| **微信云开发**（推荐） | 最低套餐约 19.9 元/月，无服务器、无域名、无备案，云函数里调 code2session + 云数据库存 openid→存档 | 个人主体，做云存档/防丢档/简单排行 |
+| 自建后端 | 轻量服务器 + HTTPS 域名 + ICP 备案 + 运维，月成本 30~60 元 | 已有服务器/想完全掌控数据时才划算 |
+| 开放数据域 wx.setUserCloudStorage | 免费、零后端 | 只能做好友排行榜（128KB，仅开放数据域可读），**不能做存档云同步**，别误用 |
+
+4. 云开发接入清单（到时候照抄）：开通云开发 → 建 `login` 云函数（code2session 换 openid，
+   AppSecret 放云函数环境变量）→ 云数据库集合 `saves`（_openid 自动注入，天然防串档）→
+   前端 `wx.cloud.callFunction` + 静默登录（首次 wx.login 不弹任何授权框，符合"快捷"）。
+   注意：openid 是静默可得的，**不需要用户点授权弹窗**；要拿昵称头像才需要 `wx.getUserProfile`。
+
+> 顺带的合规提醒：个人主体小游戏**禁用虚拟支付**，登录/云存档不涉及支付，无冲突。

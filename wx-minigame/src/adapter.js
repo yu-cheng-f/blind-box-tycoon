@@ -11,6 +11,28 @@ function install() {
   /* ---- 屏幕（CSS 逻辑像素，渲染层自己再乘 DPR） ---- */
   globalThis.__SCREEN = { w: sys.windowWidth, h: sys.windowHeight, dpr: sys.pixelRatio || 2 };
 
+  /* ---- window / location 垫片（V4.99 审计补） ----
+     逻辑层有 15 处 window.innerWidth/innerHeight（特效层、K 线定位）和
+     6 处 location.search/hash（boot 门槛 ?nolog/#quick/#dev）。
+     小游戏没有这两个对象，缺了第一屏就 ReferenceError */
+  const win = {
+    innerWidth: sys.windowWidth, innerHeight: sys.windowHeight,
+    devicePixelRatio: sys.pixelRatio || 2,
+    addEventListener: function () {},       /* 游戏的 resize/scroll 监听在小游戏里无意义 */
+    removeEventListener: function () {},
+    requestAnimationFrame: function (fn) { return setTimeout(fn, 16); }
+  };
+  globalThis.window = win;
+  /* location：boot 门槛只读 search/hash，恒空即可全部跳过（小游戏没有 URL） */
+  globalThis.location = { search: '', hash: '', protocol: 'game:', reload: function () {} };
+
+  /* ---- 前后台切换：游戏用 document.hidden / visibilitychange 暂停行情与 BGM ----
+     垫片先记状态并暴露生命周期钩子；boot/game 接好 document 后，把
+     doc.hidden = __APP_HIDDEN 并调 doc._listeners.visibilitychange 即可联动 */
+  globalThis.__APP_HIDDEN = false;
+  wx.onHide && wx.onHide(function () { globalThis.__APP_HIDDEN = true; });
+  wx.onShow && wx.onShow(function () { globalThis.__APP_HIDDEN = false; });
+
   /* ---- localStorage：游戏存档是纯 JSON，wx 存储足够 ---- */
   const mem = {};   /* wx 存储异常时的内存兜底 */
   globalThis.localStorage = {

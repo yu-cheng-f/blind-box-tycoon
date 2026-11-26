@@ -436,6 +436,9 @@ const BOX_PS_PTS_BIG = [[2500,5.2],[6000,15.2],[13000,38],[50000,152],[200000,60
 function boxPsOf(price){
   const p = Math.max(40, price || 0);
   const pts = (p >= 2500) ? BOX_PS_PTS_BIG : BOX_PS_PTS;
+  /* V4.73 修复：低价箱（含免费箱）必须按起点比例缩放——原来这个分支写在插值循环后面，
+     永远走不到；p<88 时插值向左外插出负系数，直接产出负价值藏品（基准价值 -¥138） */
+  if(p <= pts[0][0]) return pts[0][1] * (p / pts[0][0]);
   for(let i = 0; i < pts.length - 1; i++){
     const a = pts[i], b = pts[i+1];
     if(p <= b[0]){
@@ -443,7 +446,6 @@ function boxPsOf(price){
       return a[1] + (b[1] - a[1]) * t;
     }
   }
-  if(p <= pts[0][0]) return pts[0][1] * (p / pts[0][0]);
   const last = pts[pts.length-1];
   return last[1] * (p / last[0]);
 }
@@ -485,7 +487,7 @@ function genBoxLoot(price, mk, mode){
     T = T.map(function(x){ return x * k; });
   }
   if(r < T[0]) return { type:'empty', pity:pityUsed };
-  if(r < T[1]) return { type:'broken', cat:pick(BASE_CATS), pity:pityUsed };
+  if(r < T[1]) return { type:'broken', cat:pick(BASE_CATS), price:(price||0), pity:pityUsed };
   if(r < T[2]) return { type:'fake',   cat:pick(BASE_CATS), pity:pityUsed };
   if(r < T[3]) return { type:'print',  paint:genPaint(), pity:pityUsed };
   if(r < T[4]){
@@ -547,6 +549,26 @@ function genBoxLoot(price, mk, mode){
 }
 /* 连霉保底：连续 3 箱不划算，次日池子里给一个「开门红」 */
 function pityState(){ if(!S.pity) S.pity = { miss:0 }; return S.pity; }
+
+/* ===== V4.74 破损品：残值 + 修补抉择 =====
+   残值不再只是绿色档的 15%，而是「同档残值」与「箱子标价的 3~8%」取大——
+   后期开五万的箱子碰上手气差的，残件也不至于只值二十块。 */
+function brokenResale(cat, p){
+  const base = fakeBaseOf(cat, 1, 0.15);
+  const byPrice = Math.round((p || 0) * rnd(0.03, 0.08));
+  return Math.max(10, Math.round(Math.max(base, byPrice) * fixerMult()));
+}
+/* 修补费：标价三成，修复大师逐级打折 */
+function repairFee(p){
+  const lv = (S.talentLv && S.talentLv.fixer) || 1;
+  const off = hasTalent('fixer') ? [0.85, 0.70, 0.55][lv-1] : 1;
+  return Math.max(10, Math.round((p || 0) * 0.30 * off / 10) * 10);
+}
+/* 修好的概率：无天赋七成，修复大师 75/80/85% */
+function repairRate(){
+  const lv = (S.talentLv && S.talentLv.fixer) || 1;
+  return hasTalent('fixer') ? [0.75, 0.80, 0.85][lv-1] : 0.70;
+}
 function weightedPick(arr){
   let r = Math.random(), acc = 0;
   for(const x of arr){ acc += x.p; if(r <= acc) return x; }
@@ -754,20 +776,25 @@ function openBox(bi){
       '<p class="sub center" style="font-style:italic">「' + (DEX_STORY[L.name] || '没什么价值，但好歹能换口水钱。') + '」</p>' +
       '<div class="center sub">直接出售 +' + money(gain) + '</div>' +
       '<button class="btn" onclick="closeMask()">收下</button>');
-    dexDiscover(L.name); commCheck(); achCheck(); renderAll(); return;
+    dexDiscover(L.name, '驿站包裹'); commCheck(); achCheck(); renderAll(); return;
   }
   if(L.type === 'broken'){
-    const gain = Math.round(fakeBaseOf(L.cat, 1, 0.15) * fixerMult());
-    S.money += gain; S.dayCourier = (S.dayCourier||0) + gain;
+    /* V4.74：残次品不再直接贱卖——给「原样出手 / 花钱修补」两条路 */
+    const cat = L.cat, bp = L.price || 0;
+    const resale = brokenResale(cat, bp), fee = repairFee(bp);
     S.stats.bad = (S.stats.bad||0) + 1;
-    say('拆出残次品【' + L.cat.items[0] + '】，勉强卖 ' + money(gain) + ' · ' + costTxt);
+    S._broken = { name: cat.items[0], a: cat.a, photo: cat.photo, price: bp, resale: resale, fee: fee };
+    saveGame();   /* 待处置的残件也落盘：直接关页面，读档时按残值补回，不白丢 */
+    say('拆出残次品【' + cat.items[0] + '】· 可贱卖也可修补 · ' + costTxt);
     sfx('bad');
-    flash('开箱 · ' + costTxt, itemArt({a:L.cat.a, photo:L.cat.photo}) +
-      '<div class="big" style="color:#d98a76">残次品</div><div class="center" style="font-size:15px">' + L.cat.items[0] + ' · 损坏</div>' +
-      '<p class="sub center">运输途中磕了碰了，十有八九修不起来。</p>' +
-      '<div class="center sub">残件出手 +' + money(gain) + '</div>' +
-      '<button class="btn" onclick="closeMask()">认栽</button>');
-    dexDiscover(L.cat.items[0] + ' · 残次'); commCheck(); achCheck(); renderAll(); return;
+    flash('开箱 · ' + costTxt, itemArt({a:cat.a, photo:cat.photo}) +
+      '<div class="big" style="color:#d98a76">残次品</div><div class="center" style="font-size:15px">' + cat.items[0] + ' · 损坏</div>' +
+      '<p class="sub center">运输途中磕了碰了。原样出手只值个零头，找师傅修一修，兴许还能摆上柜台。</p>' +
+      '<div class="center sub">残件出手 +' + money(resale) + ' · 修补 ' + money(fee) + '，约 ' + Math.round(repairRate()*100) + '% 修得回来</div>' +
+      '<button class="btn" onclick="brokenSellNow()">原样贱卖 +' + money(resale) + '</button>' +
+      '<button class="btn ghost" onclick="brokenRepair()" ' + (S.money < fee ? 'disabled' : '') + '>' +
+        (S.money < fee ? '手头不够修补（' + money(fee) + '）' : '花钱修补 ' + money(fee)) + '</button>', {noClose:true});
+    dexDiscover(cat.items[0] + ' · 残次', '驿站包裹'); commCheck(); achCheck(); renderAll(); return;
   }
   if(L.type === 'fake' || L.type === 'print'){
     const isPrint = L.type === 'print';
@@ -786,7 +813,7 @@ function openBox(bi){
                : '<p class="sub center">做工不差，可惜是新货做旧。</p>') +
       '<div class="center sub">直接出售 +' + money(gain) + '</div>' +
       '<button class="btn" onclick="closeMask()">收下</button>');
-    dexDiscover(nm); commCheck(); achCheck(); renderAll(); return;
+    dexDiscover(nm, '驿站包裹'); commCheck(); achCheck(); renderAll(); return;
   }
   /* 真品藏品（含画类）→ 三向处置 */
   let name, base, art, gradeIdx, meta = '';
@@ -806,7 +833,11 @@ function openBox(bi){
     meta = '<div class="center sub">' + L.cat + (L.era ? ' · ' + L.era + '版本' : ' · 军用部件') + '</div>';
   }
   const gd = GRADES[gradeIdx];
-  dexDiscover(name);
+  dexDiscover(name, '驿站包裹');
+  /* V4.76 出货动感：开出真品当场给声音——品级越高动静越大，紫以上上 rare 号子 */
+  if(gradeIdx >= 4){ sfx('rare'); if(navigator.vibrate) navigator.vibrate([0,30,60,30]); }
+  else if(gradeIdx >= 2){ sfx('win'); if(navigator.vibrate) navigator.vibrate(18); }
+  else { sfx('coin'); if(navigator.vibrate) navigator.vibrate(10); }
   collectModal({ name, base, art, from:'包裹开箱', src:'courier',
     gradeTag:'<span style="color:' + gd.c + ';border-color:' + gd.c + '" class="tag">' + gd.n + '</span>', meta });
   commCheck(); achCheck(); renderAll();
@@ -1023,6 +1054,25 @@ const AI_TELL = {
   '富豪': { act:'环视四周', keen:'环视一圈，冲台上点了点头', tight:'不再看旁人，只盯着台上的价', cold:'转头跟旁边的人低声说起话来' }
 };
 const TELL_HINT = '他们的小动作会说实话——看多了就知道谁在硬撑。';
+/* V4.75 场边闲话：每个对手一句来历，按性格分。
+   它不参与任何判定——看的人多一条推心理价的线索，不看的人出价照旧。 */
+const AI_BG = {
+  '激进': ['上回跟人抢一幅字，抬到两倍价才松手。',
+           '进门不问价，先数有几个人跟他抢。',
+           '号牌举得比谁都早，像是不举就亏了。'],
+  '保守': ['来了三回，回回压到七成才出手。',
+           '只看不举，等到快落槌才喊一口。',
+           '带个小本子，每件都在上头记数。'],
+  '捡漏': ['专挑冷场下手，人多的时候一声不吭。',
+           '上次一件没人要的铜炉，他一百块拿走了。',
+           '眼睛不在台上，在别人的脸上。'],
+  '乱抬价': ['抬价不看东西，纯粹搅局。',
+             '上回把一件破烂抬到天价，自己又不接。',
+             '喊价喊得比谁都快，钱却总差那么一点。'],
+  '富豪': ['不在乎贵贱，在乎有没有人跟他抢。',
+           '坐下先让人上了一壶茶，价也没问。',
+           '举不举牌，只看旁边那位举不举。']
+};
 /* 判定「这一轮他会怎样」，再决定露什么破绽。
    场上五个人一到齐就全写「想要」，等于什么都没说——所以每轮最多露两条，
    按「要走了 > 顶到嗓子眼 > 底子最厚」的优先级挑。看不出的时候也有，留一点不确定 */
@@ -1044,8 +1094,14 @@ function rollTells(A){
   cand.forEach(function(c){
     if(!c.k && maxCap > 0 && c.cap >= maxCap * 0.999 && c.cap > ref * 1.5) c.k = 'keen';
   });
+  /* 教学局：开局谁都还没顶到嗓子眼，算不出状态也得让人露一手——没东西可看，就教不会 */
+  if(A.tut){
+    cand.forEach(function(c){
+      if(!c.k) c.k = (c.cap < ref * 1.35) ? 'tight' : 'keen';
+    });
+  }
   const PRIO = { cold:0, tight:1, keen:2 };
-  const show = cand.filter(function(c){ return c.k && Math.random() > 0.20; })
+  const show = cand.filter(function(c){ return c.k && (A.tut || Math.random() > 0.20); })
                    .sort(function(x, y){ return PRIO[x.k] - PRIO[y.k]; })
                    .slice(0, 2);
   show.forEach(function(c){
@@ -1054,6 +1110,10 @@ function rollTells(A){
     if(c.k === c.a.lastTell) c.a.tellN = (c.a.tellN || 1) + 1; else c.a.tellN = 1;
     c.a.lastTell = c.k;
   });
+}
+function bgHtml(A){
+  if(!A || !A.bg) return '';
+  return '<div class="bgline">听说' + A.bg.name + ' ' + A.bg.txt + '</div>';
 }
 function tellsHtml(A){
   if(!A || !A.ais) return '';
@@ -1064,8 +1124,8 @@ function tellsHtml(A){
       return '<div class="tellline"><b>' + x.a.name + '</b> ' + x.a.tellTxt + n + '</div>';
     });
   if(!rows.length) return '<div class="tellbox"><div class="th">桌上的小动作</div>' +
-    '<div class="tellline" style="color:#8f8677">这一圈谁都没露相。</div></div>';
-  return '<div class="tellbox"><div class="th">桌上的小动作</div>' + rows.join('') + '</div>';
+    '<div class="tellline" style="color:#8f8677">这一圈谁都没露相。</div>' + bgHtml(A) + '</div>';
+  return '<div class="tellbox"><div class="th">桌上的小动作</div>' + rows.join('') + bgHtml(A) + '</div>';
 }
 
 /* 投资系统已升级为  独立子模块（见 renderInvest 区块） */
@@ -1553,7 +1613,7 @@ const OUTFITS = [
 function freshState(){
   return {
     v18:true, money:START_MONEY, day:1, lv:1, free:3, fortune:null, fortuneSeen:false,
-    muOpen:false, aucIntro:0,
+    muOpen:false, aucIntro:0, mil:{}, muList:false, stList:false, noLore:false, aucTut:0, aucTutNudged:0, beats:{},
     tut:0, guideSeen:false,
     didWork:false, sound:true, bgm:true, talent:null,
     name:'无名仓主', repo:'老城西仓', av:0, outfit:0, gender:'m',
@@ -1739,9 +1799,12 @@ function newGame(opts){
   const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
   if(_fd) S.money = Math.round(START_MONEY * _fd.cash);
   /* 新开一局：市场上不该留着上一局的退市、戴帽记录 */
+  S.secPrev = {};   /* V4.93 新局昨收基准重建：新档不走旧档迁移段，缺它首日看板恒 0.00% */
   if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
     if(x.delist || x.st || x.halt){ relistStock(x, true); }
     x.fin = int(52, 92); x.risk = 0; x.fraud = 0; x.trLeft = 0; x.vs = 1; x.dayGap = 0;
+    x.dayOpen = x.price; x.dayHi = x.price; x.dayLo = x.price;   /* V4.93 开盘三件套：首日涨跌有基准 */
+    S.secPrev[x.code] = x.price;
   });
   rollMarket(true);
   uniqSync();     /* V4.44：孤品是否还在你手里，卖了/被偷了就回到市面 */
@@ -1789,10 +1852,22 @@ function resumeGame(){
     }
     S._pending = null;
   }
+  /* V4.74：残件没选完就退出，读档时按残值补回，不让玩家白丢 */
+  if(S._broken){
+    const bd = S._broken, bc = Number(bd.resale) || 0;
+    if(bc > 0){
+      S.money += bc; S.dayCourier = (S.dayCourier||0) + bc;
+      say('上次那件残件【' + bd.name + '】没来得及处置，按残值出了 ' + money(bc) + '。');
+    }
+    S._broken = null;
+  }
   delete S._black; delete S._visitor;   /* 当日瞬态事件不跨页存活，防止死引用挡住上门收购 */
   if(!TALENTS[S.talent]) S.talent = null;  /* 旧档 talent 键失效时重选 */
   /* 旧档博物馆日票按新规则（估值 1/15）迁移重算 */
   S.museum.forEach(function(m){ m.ticket = Math.max(2, Math.round((m.value||0)/15)); });
+  /* V4.73：清洗旧版开箱插值 bug 产出的负价值货（免费箱 + 连热时 base 可为负） */
+  (S.store || []).forEach(function(it){ if(!(it.base > 0)) it.base = 1; });
+  (S.museum || []).forEach(function(m){ if(!(m.value > 0)) m.value = 1; });
   /* 旧档补齐新系统字段：图鉴 / 成就 / 大奖计数 / 上门收购流水 */
   S.dex = S.dex || {}; S.ach = S.ach || {};
   /* V4.66：老档没有 tut 字段，直接标成已看过，别在读档时弹引导 */
@@ -1883,12 +1958,17 @@ function resumeGame(){
   if(S._grandWin) setTimeout(tryGrandShow, 900);   /* 上次没来得及收的全收集大奖，进游戏后补上 */
 }
 
-/* V4.57 背景音乐开关状态同步（旧档没有 bgm 字段就默认开） */
+/* V4.57 背景音乐状态同步。V4.81 起 S.bgmVol 是 0~1 连续值（滑条自由调）；
+   旧档迁移：V4.79 四档档位按对应音量折算，明确关过音乐的保持关。 */
 function bgmSync(){
   if(!S) return;
-  if(S.bgm === undefined) S.bgm = true;
-  const el = $('#bgm');
-  if(el) el.textContent = S.bgm ? '音乐 开' : '音乐 关';
+  if(S.bgmVol === undefined){
+    S.bgmVol = (S.bgmIdx !== undefined)
+      ? BGM_VOL_STEPS[Math.min(3, Math.max(0, S.bgmIdx | 0))]
+      : ((S.bgm === false) ? 0 : 0.35);
+  }
+  S.bgmVol = Math.min(1, Math.max(0, +S.bgmVol || 0));
+  bgmApplyVol();
 }
 
 function say(t, gold){
@@ -2273,84 +2353,649 @@ function ac(){
   if(AC && AC.state === 'suspended'){ try{ AC.resume(); }catch(e){} }
   return AC;
 }
-function tone(f, d, type, vol, when){
+function tone(f, d, type, vol, when, f2){
   if(!S.sound) return;
   const c = ac(); if(!c) return;
   const t = c.currentTime + (when || 0);
   const o = c.createOscillator(), g = c.createGain();
   o.type = type || 'sine';
   o.frequency.setValueAtTime(f, t);
+  if(f2) o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + d);   /* 滑音：让短音不死板 */
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(vol || 0.06, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g); g.connect(c.destination);
+  o.connect(g); g.connect(masterOut() || c.destination);
   o.start(t); o.stop(t + d + 0.03);
 }
-function sfx(kind){
-  if(kind === 'click') tone(560, 0.05, 'square', 0.035);
-  else if(kind === 'coin'){ [740,988,1245].forEach((f,i)=>tone(f, 0.1, 'sine', 0.045, i*0.05)); }   /* V4.56：变现入账 */
-  else if(kind === 'bad'){ tone(196, 0.16, 'sawtooth', 0.04); tone(147, 0.22, 'sine', 0.04, 0.08); } /* V4.56：坏消息/亏本 */
-  else if(kind === 'bid'){ tone(420, 0.07, 'triangle', 0.05); tone(640, 0.08, 'triangle', 0.04, 0.05); }
-  else if(kind === 'receive'){ tone(880, 0.06, 'sine', 0.04); tone(1180, 0.08, 'sine', 0.035, 0.05); }
-  else if(kind === 'win'){ [523,659,784].forEach((f,i)=>tone(f, 0.18, 'sine', 0.06, i*0.08)); }
-  else if(kind === 'lose'){ tone(230, 0.22, 'sawtooth', 0.04); tone(150, 0.28, 'sine', 0.045, 0.09); }
-  else if(kind === 'rare'){ [784,988,1175,1568].forEach((f,i)=>tone(f, 0.24, 'triangle', 0.055, i*0.075)); }
+/* 主输出链：一层低通把毛刺滤掉，所有声音都过这里，整体不扎耳 */
+let MASTER_OUT = null;
+function masterOut(){
+  const c = ac(); if(!c) return null;
+  if(!MASTER_OUT){
+    const g = c.createGain(); g.gain.value = 1.0;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 5600; lp.Q.value = 0.3;
+    g.connect(lp); lp.connect(c.destination);
+    MASTER_OUT = g;
+  }
+  return MASTER_OUT;
 }
-/* V4.56 埋点：线上才生效（bbt 由统计脚本定义），本地 file:// 和测试全静默 */
-function track(k, once){ try{ if(window.bbt) window.bbt(k, once); }catch(e){} }
+function sfx(kind){
+  if(kind === 'click'){
+    /* V4.92 点击音效跟地图走：音高随该图调性移位，音色随该图主奏换性格 */
+    const mu = (typeof bgmMusicOf === 'function') ? bgmMusicOf() : null;
+    const mul = mu ? mu.mul : 1;
+    if(bgmIsPark()){
+      const lead = mu ? mu.lead : 'xiao';
+      if(lead === 'bow'){          /* 拉弦图（码头/旧货）：木头感，低而温 */
+        tone(1450 * mul, 0.03, 'triangle', 0.020);
+        tone(760 * mul, 0.05, 'sine', 0.014, 0, 600);
+      } else if(lead === 'duo'){   /* 吹拉齐图（货柜/机场/富豪）：亮而厚 */
+        tone(2350 * mul, 0.026, 'triangle', 0.020);
+        tone(1180 * mul, 0.045, 'sine', 0.013, 0, 900);
+      } else {                     /* 箫图（社区/散货市/远洋/古董）：清亮拨珠 */
+        tone(2100 * mul, 0.026, 'triangle', 0.020);
+        tone(1050 * mul, 0.045, 'sine', 0.013, 0, 800);
+      }
+    } else {
+      /* 店内：温润「嗒」，同样随调微移——换图连手感都换了 */
+      tone(1720 * mul, 0.030, 'triangle', 0.030);
+      tone(880 * mul, 0.05, 'sine', 0.016, 0, 640);
+    }
+  }
+  else if(kind === 'coin'){                              /* 入账：三声小叮当，越往后越亮 */
+    [1047,1319,1760].forEach((f,i)=>tone(f, 0.12, 'sine', 0.048, i*0.055));
+  }
+  else if(kind === 'bad'){ tone(240, 0.18, 'sine', 0.05, 0, 180); tone(160, 0.24, 'sine', 0.04, 0.09); }
+  else if(kind === 'bid'){ tone(520, 0.07, 'sine', 0.05, 0, 700); tone(760, 0.09, 'sine', 0.04, 0.05); }
+  else if(kind === 'receive'){ tone(880, 0.06, 'sine', 0.04); tone(1180, 0.09, 'sine', 0.035, 0.05); }
+  else if(kind === 'win'){                               /* 好货：明亮上行琶音，落音带高八度回响 */
+    [523,659,784,1047].forEach((f,i)=>tone(f, 0.16, 'sine', 0.06, i*0.075));
+    tone(1568, 0.22, 'triangle', 0.03, 0.30);
+  }
+  else if(kind === 'lose'){ tone(220, 0.22, 'sine', 0.045, 0, 140); tone(147, 0.28, 'sine', 0.045, 0.10); }
+  else if(kind === 'rare'){ rareFanfare(); }
+}
+/* V4.76 出货大动静：先一声闷鼓压住，再跑上行琶音，最后撒一把高八度星光 */
+function rareFanfare(){
+  tone(150, 0.20, 'sine', 0.11, 0, 55);                          /* 鼓点：动感的地基 */
+  [523,659,784,1047].forEach((f,i)=>tone(f, 0.14, 'triangle', 0.055, 0.08 + i*0.07));
+  tone(1319, 0.20, 'triangle', 0.05, 0.08 + 4*0.07);
+  [2093,2637,3136].forEach((f,i)=>tone(f, 0.30, 'sine', 0.028, 0.46 + i*0.09));
+  tone(392, 0.26, 'sine', 0.04, 0.46);                           /* 低八度托底，收得稳 */
+}
+/* V4.56 埋点：线上才生效（bbt 由统计脚本定义），本地 file:// 和测试全静默。
+   V4.92 起事件同步落一份本机计数（bbt_loc），连点仓主名 7 次或地址加 #dev 可看板——
+   没有线上流量也能看漏斗和分布，看板不再「没用」。 */
+function track(k, once){
+  try{ bbtLocal(k); }catch(e){}
+  try{ if(window.bbt) window.bbt(k, once); }catch(e){}
+}
+function bbtLocal(k){
+  try{
+    const m = JSON.parse(localStorage.getItem('bbt_loc') || '{}');
+    m[k] = (m[k] || 0) + 1;
+    localStorage.setItem('bbt_loc', JSON.stringify(m));
+  }catch(e){}
+}
+/* 埋点看板：访问漏斗 + 分布桶，全部读本机 bbt_loc */
+function devBoard(){
+  let m = {};
+  try{ m = JSON.parse(localStorage.getItem('bbt_loc') || '{}'); }catch(e){}
+  const FUNNEL = ['pageview','uniquevisitor','boot_done','first_auction','first_win','first_museum','museum_open','econ_trial_on'];
+  const LABEL = {
+    pageview:'有效访问（动手了）', uniquevisitor:'独立访客（本机首玩）',
+    boot_done:'完成开局', first_auction:'第一次进拍卖', first_win:'第一次拍下',
+    first_museum:'第一次进博物馆', museum_open:'博物馆开馆', econ_trial_on:'用过试营业',
+  };
+  const funnel = FUNNEL.map(function(k){
+    return '<tr><td style="padding:4px 12px;color:#8f8a80">' + (LABEL[k] || k) +
+           '<span style="color:#5a544a;font-size:11px"> ' + k + '</span></td>' +
+           '<td style="padding:4px 12px;color:#e2ddd2;text-align:right;font-weight:bold">' + (m[k] || 0) + '</td></tr>';
+  }).join('');
+  const others = Object.keys(m).filter(function(k){ return FUNNEL.indexOf(k) < 0; }).sort().map(function(k){
+    return '<tr><td style="padding:4px 12px;color:#8f8a80">' + k + '</td>' +
+           '<td style="padding:4px 12px;color:#c9c2b2;text-align:right">' + m[k] + '</td></tr>';
+  }).join('');
+  flash('埋点看板（本机数据）',
+    '<div class="big" style="text-align:left">' +
+    '<p style="margin:0 0 8px;color:#8f8a80;font-size:12px;line-height:1.7">本机事件计数，每次打烊/开局/拍卖自动累积。线上公开计数器（abacus）另有独立口径，与本表互不影响。</p>' +
+    '<div style="color:var(--gold2);font-size:12px;letter-spacing:1px;margin:10px 0 4px">▍访问漏斗</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:13px">' + funnel + '</table>' +
+    (others ? '<div style="color:var(--gold2);font-size:12px;letter-spacing:1px;margin:14px 0 4px">▍分布桶（日收入/净资产/天数/博物馆/拍卖场次）</div>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:13px;max-height:220px;overflow:auto;display:block">' + others + '</table>' : '') +
+    '<p style="margin:10px 0 0;color:#5a544a;font-size:11px">清空：控制台执行 localStorage.removeItem(&quot;bbt_loc&quot;) 后刷新</p>' +
+    '<div class="center" style="margin-top:12px"><button class="btn ghost" onclick="closeMask()">合上</button></div>' +
+    '</div>');
+}
+/* 调出看板：地址带 #dev，或 4 秒内连点「第 1 天」小字 7 次。
+   连击中（第 2 次起）拦截冒泡——父层名片弹窗不会被误开，单击改名照常 */
+(function(){
+  let n = 0, t0 = 0;
+  document.addEventListener('click', function(e){
+    const el = e.target && e.target.closest && e.target.closest('#h-chip-sub');
+    if(!el) return;
+    const now = Date.now();
+    if(now - t0 > 4000){ n = 0; }
+    t0 = now;
+    n++;
+    if(n >= 2) e.stopPropagation();   /* 连击中：别让名片弹窗出来捣乱 */
+    if(n >= 7){ n = 0; try{ devBoard(); }catch(err){} }
+  }, true);
+  try{
+    if(location.hash === '#dev') setTimeout(function(){ try{ devBoard(); }catch(err){} }, 900);
+  }catch(e){}
+})();
 
-/* ================= V4.57 背景音乐：Web Audio 合成的国风氛围垫，零外部文件 =================
-   四个宫调式和弦轮转（A→C→D→E），每个和弦垫一层慢起慢落的三角波，
-   再随机撒一两个五声音阶拨音；音量压得很低，是「垫」不是「歌」。 */
+/* ================= V4.82 背景音乐：预渲染整循环 + 点按展开调音条 =================
+   V4.81 两个反馈，一并处理：
+   1. 「卡」——旧版每段实时排 200 多个音频节点（每音 3 振荡器+噪声+包络），
+      手机 CPU 扛不住。这版改用 OfflineAudioContext 把整个 A+B 循环（约 50 秒，
+      含段间换气、倚音、和声垫、回声）一次性离线渲染成音频缓存，
+      之后循环播放只占 1 个节点——CPU 开销几乎归零；音质与 V4.80 完全一致，
+      因为渲染用的就是同一套发声函数。
+   2. 「滑条别常驻」——调音条默认藏起来，点「音乐」按钮才展开/收起；
+      音量大小由滑条自由定，拖到 0 即关，按钮文字实时反映开关状态。 */
+
 const BGM = {
-  timer: null, bar: 0,
-  chords: [ [220.0, 261.6, 329.6], [261.6, 329.6, 392.0], [293.7, 349.2, 440.0], [329.6, 415.3, 493.9] ],
-  scale: [440.0, 523.3, 587.3, 659.3, 784.0, 880.0],
+  src: null, caches: {}, cacheOrder: [], curKey: null, rendering: false,
+  bpm: 96,   /* V4.86 提速：80 太慢听着想睡，96 是从容但有脚步感的档 */
+  /* A 段主题旋律（V4.87 重写）：记忆点靠「动机 + 重复」。
+     动机 = mi sol sol la do'（sol sol 那两个重复八分音符就是钩子），
+     第 1 小节陈述、第 3 小节原样重复——重复才有记忆。
+     问答结构：问句停 re 悬着 → 答句冲到 re'（全曲最高音）落回 sol。
+     第 5~6 小节八分音符流动发展，7~8 收束，do'→do 八度下落收宫。 */
+  melody: [
+    [329.6,1],[392.0,0.5],[392.0,0.5],[440.0,1],[523.3,1],   /* mi sol sol la do'（动机） */
+    [440.0,1.5],[392.0,0.5],[329.6,1],[293.7,1],             /* la— sol mi re（悬在 re，问） */
+    [329.6,1],[392.0,0.5],[392.0,0.5],[440.0,1],[523.3,1],   /* 动机原样重复（记忆点） */
+    [587.3,1.5],[523.3,0.5],[440.0,1],[392.0,1],             /* re'— do' la sol（全曲最高音，答） */
+    [523.3,0.5],[440.0,0.5],[392.0,0.5],[440.0,0.5],[523.3,1],[440.0,1],  /* do' la sol la do' la（流动） */
+    [392.0,0.5],[329.6,0.5],[392.0,0.5],[440.0,0.5],[392.0,1],[329.6,1],  /* sol mi sol la sol mi */
+    [293.7,1],[329.6,1],[392.0,1],[440.0,1],                 /* re mi sol la（收束爬升） */
+    [523.3,2],[261.6,2],                                     /* do'—— do——（八度下落，落定） */
+  ],
+  /* B 段（V4.87 重写）：同一动机移高四度——sol la la do' re'，听感「应答了 A 段」
+     但明显换了亮一档的位置；答句冲到 mi'（B 段峰），收束回落 do'→do 八度下落。 */
+  melodyB: [
+    [392.0,1],[440.0,0.5],[440.0,0.5],[523.3,1],[587.3,1],   /* sol la la do' re'（动机高四度） */
+    [523.3,1.5],[440.0,0.5],[392.0,1],[329.6,1],             /* do'— la sol mi */
+    [392.0,1],[440.0,0.5],[440.0,0.5],[523.3,1],[587.3,1],   /* 动机再重复 */
+    [659.3,1.5],[587.3,0.5],[523.3,1],[440.0,1],             /* mi'— re' do' la（B 段峰） */
+    [440.0,0.5],[392.0,0.5],[329.6,0.5],[392.0,0.5],[440.0,1],[392.0,1],  /* la sol mi sol la sol */
+    [329.6,0.5],[293.7,0.5],[329.6,0.5],[392.0,0.5],[329.6,1],[293.7,1],  /* mi re mi sol mi re */
+    [329.6,1],[293.7,1],[261.6,1],[293.7,1],                 /* mi re do re（低回收束） */
+    [261.6,2],[130.8,2],                                     /* do—— do———（八度下落收宫） */
+  ],
+  /* V4.84 和弦表：C 宫五声内搭和弦，刻意避开偏音（F/B），跟旋律零摩擦。
+     进行 Cadd9–Gsus4–Am7–Dsus2（I–V–vi–ii），收尾回 Cadd9；每小节一个和弦。
+     A 段原位：低音根音 + 中音区色彩音；B 段转位换色彩（C/E、Am/C），同进行两次不同听感。 */
+  chords: [   /* V4.87 按新旋律配：C – Am – C – G | C – Am – D – C，动机落在 C 与 G 上最稳 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  动机起 */
+    [110.0, 164.8, 196.0, 261.6],   /* Am7    问句悬 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  动机重复 */
+    [98.0, 196.0, 261.6, 293.7],    /* Gsus4  答句峰 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  流动段 */
+    [110.0, 164.8, 196.0, 261.6],   /* Am7 */
+    [146.8, 220.0, 293.7, 329.6],   /* Dsus2  收束爬升 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  收宫 */
+  ],
+  chordsB: [  /* B 段同进行低四度应答，色彩更暖 */
+    [98.0, 146.8, 196.0, 261.6],    /* Gsus4  动机高四度 */
+    [110.0, 164.8, 196.0, 261.6],   /* Am7 */
+    [98.0, 146.8, 196.0, 261.6],    /* Gsus4 */
+    [130.8, 164.8, 196.0, 220.0],   /* Am/C   B 段峰 */
+    [110.0, 164.8, 196.0, 261.6],   /* Am7 */
+    [98.0, 146.8, 196.0, 261.6],    /* Gsus4 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  收束 */
+    [130.8, 196.0, 293.7, 329.6],   /* Cadd9  收宫 */
+  ],
+  /* 宫调五声音阶（供倚音找上邻音） */
+  scale: [130.8, 146.8, 164.8, 196.0, 220.0, 261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3],
 };
-function bgmPad(fs, t0){
-  const c = ac(); if(!c) return;
-  fs.forEach(function(f){
-    const o = c.createOscillator(), g = c.createGain();
-    o.type = 'triangle'; o.frequency.setValueAtTime(f, t0);
+/* V4.79 四档音量仅剩旧档迁移用途；V4.81 起音量是 0~1 连续值 */
+const BGM_VOL_STEPS = [0, 0.35, 0.6, 0.9];
+function bgmVolOf(){
+  return (S && S.bgmVol !== undefined) ? Math.min(1, Math.max(0, +S.bgmVol || 0)) : 0.35;
+}
+function bgmApplyVol(){
+  const v = bgmVolOf();
+  if(_bgmOut) _bgmOut.gain.value = v * 0.9;
+  const el = $('#bgm');
+  if(el) el.textContent = '音乐 ' + (v > 0 ? '开' : '关');
+  const bar = $('#bgmBar');
+  if(bar && +bar.value !== Math.round(v * 100)) bar.value = Math.round(v * 100);
+}
+/* ===== V4.91 按地图换调：同一首曲子，九张地图九种性格 =====
+   原理：C 宫五声旋律整体移调（纯音程倍率），A 段主奏在箫/拉弦/吹拉齐上换色——
+   主旋律与签名不变（还是同一首歌），但每张地图有自己的调性和音色，地图感立刻出来 */
+const MAP_MUSIC = {
+  home:   { mul: 1,      lead: 'xiao' },   /* 老旧社区快递站：C 宫基准，箫——市井起点 */
+  area:   { mul: 9/8,    lead: 'xiao' },   /* 散货市：D 宫亮一档，最热闹的图 */
+  cont:   { mul: 3/2,    lead: 'duo'  },   /* 混装货柜：G 宫，吹拉齐上，物流的繁忙 */
+  air:    { mul: 4/3,    lead: 'duo'  },   /* 机场滞留：F 宫，旅行的开阔 */
+  customs:{ mul: 2/3,    lead: 'bow'  },   /* 海关码头：下移纯五度，拉弦的沉稳宏大 */
+  rich:   { mul: 5/4,    lead: 'duo'  },   /* 富豪寄存：E 宫，贵气 */
+  old:    { mul: 3/4,    lead: 'bow'  },   /* 旧货仓库：低四度，怀旧木质感 */
+  sea:    { mul: 1/2,    lead: 'xiao' },   /* 远洋货仓：低八度，辽阔深沉 */
+  anti:   { mul: 27/16,  lead: 'xiao' },   /* 古董寄存柜：A 宫，古雅 */
+};
+function bgmMusicOf(){ return MAP_MUSIC[(S && S.map)] || MAP_MUSIC.home; }
+function bgmMapChanged(){
+  if(!BGM.curKey || BGM.curKey.indexOf((S.map || 'home') + ':') === 0) return;
+  bgmStop();
+  bgmStart();
+}
+/* ===== V4.90 双场景 BGM：园区 = 集市版（A 段热闹），店内 = 安静版 =====
+   「不同地图要有不同音乐」——场景切换曲子跟着换：
+   园区/行情/成就/我的 → park：循环体 A 段织入拨浪鼓/算盘（热闹开市），B 段照旧安静——
+   每圈循环到第一段都热闹一下，后面安静，正是「市集上逛，摊位间淘」的呼吸；
+   驿站/拍卖行/博物馆/库房/交易所 → shop：开市前奏只播一次，之后纯安静 A+B。 */
+let BGM_SCENE = null;
+function bgmSceneOf(name){ return SCENE_TABS.indexOf(name) >= 0 ? 'shop' : 'park'; }
+function bgmCurrentTab(){
+  const el = TABS.map(function(n){ return document.getElementById('scene-' + n); })
+                 .filter(function(x){ return x && !x.classList.contains('hide'); })[0];
+  return el ? el.id.replace('scene-', '') : 'hall';
+}
+function bgmIsPark(){ return (BGM_SCENE || bgmSceneOf(bgmCurrentTab())) === 'park'; }
+function bgmGo(name){
+  const sc = bgmSceneOf(name);
+  if(BGM_SCENE === sc) return;
+  BGM_SCENE = sc;
+  bgmStop();
+  bgmStart();
+}
+/* 滑条拖动 → 音量实时变；停手半秒后才落盘，拖一整条也不会把存档写爆 */
+let _bgmSaveT = null;
+function setBgmVol(v, persist){
+  if(!S) return;
+  S.bgmVol = Math.min(1, Math.max(0, +v || 0));
+  if(S.bgmVol > 0) S.bgmLast = S.bgmVol;   /* 调过的音量记下，随时回原样 */
+  bgmApplyVol();
+  if(S.bgmVol > 0) bgmStart(); else bgmStop();
+  if(persist){ clearTimeout(_bgmSaveT); _bgmSaveT = setTimeout(saveGame, 500); }
+}
+document.addEventListener('input', function(e){
+  if(e.target && e.target.id === 'bgmBar') setBgmVol(e.target.value / 100, true);
+});
+/* V4.81 调音条展开/收起（V4.82 起这是「音乐」按钮的唯一职责，开关交给滑条 0 位） */
+let _bgmPanel = false;
+function toggleBgm(){
+  _bgmPanel = !_bgmPanel;
+  const bar = $('#bgmBar');
+  if(bar) bar.style.display = _bgmPanel ? 'inline-block' : 'none';
+  sfx('click');
+}
+/* V4.82 BGM 专属链只剩音量增益——低通和回声都烘进预渲染里了 */
+let _bgmOut = null;
+function bgmOut(){
+  const c = ac(); if(!c) return null;
+  if(!_bgmOut){
+    const g = c.createGain(); g.gain.value = bgmVolOf() * 0.9;
+    g.connect(masterOut() || c.destination);
+    _bgmOut = g;
+  }
+  return _bgmOut;
+}
+/* ================= V4.90 双场景 BGM + V4.88 主题签名 + V4.87 重写旋律谱 =================
+   「切换场景了要有不同音乐」——园区 = 集市版（A 段织拨浪鼓/算盘，每圈热闹一回）、
+   店内 = 安静版（开市前奏只播一次）；点击音效园区/店内各一套。
+   「和游戏风格更有关联」——把游戏自己的声音写进曲子：
+   1. 「成交叮当」签名句：入账音效的三连叮当（1047/1319/1760）埋进每段收尾宫音，
+      曲子每次落定 = 捡漏成交一声，这是本游戏的听觉指纹；
+   2. 「开箱一闪」：答句冲最高音处（问→答揭晓瞬间）一记高音风铃，呼应开出好货的 rare 气质。
+   以下 V4.87 说明（保留）：
+   1. 动机：mi sol sol la do'，sol sol 两个重复八分音符就是钩子；
+   2. 重复：第 1 小节陈述、第 3 小节原样重复——重复才有记忆；
+   3. 问答：问句悬在 re，答句冲全曲最高音 re' 落定；B 段同动机高四度再答一遍；
+   4. 八分音符流动段 + 八度下落收宫——节奏有了型，不再四分音符平铺。
+   以下 V4.85 说明（保留）：
+   1. 每段 8 小节一条强弱曲线：起 92% → 层层推进 → 转句第 5 小节 114% 最亮 → 末小节收 84%；
+      旋律、和弦垫、琶音三声部同步渐强渐弱，曲子有了「呼吸」。
+   2. 织体密度错落：转句两小节琶音加密成八分音符（热闹是「密」不是「响」），
+      收束两小节稀疏到每小节两下——密与疏一对比，节奏感就出来了。
+   以下是 V4.84/V4.83 说明：
+   用户点破「和弦太少」——原版每小节只有根音+五度两个正弦，等于没有和弦。
+   这版按同类 BGM 的通行编配补齐三层和声：
+   1. 和弦垫：每小节一个三~四音和弦（Cadd9 / Gsus4 / Am7 / Dsus2），
+      刻意避开偏音 F、B，全部落在 C 宫五声内，和旋律零摩擦；
+   2. 分解和弦：每拍轻拨一个和弦音（根-高-顶-五），是「有人在弹琴」的那层；
+   3. A 段原位、B 段转位（C/E、Am/C）——同一个进行走两遍，色彩一换就不腻。
+   以下是 V4.83 的四件乐器与去杂音说明：
+   「太单调」「有杂音」一并处理：
+   1. 杂音最大嫌疑：每个音起音处的气息白噪声（带宽嘶声）。音量减半、频段压到 850Hz，
+      且只给每段第一个音吹一口气，其余音干干净净起音；legato 重叠也从 18% 收到 10%——
+      重叠越短，近频音交叉时的拍频越不可闻。
+   2. 单调靠编配解决，四件乐器各司其职：
+      A 段箫主奏（连奏长线）、柔和拨弦在长音中点应答（点睛）、风铃只撒转句和收尾（仙气）；
+      B 段换二胡式拉弦主奏（锯齿进低通 900Hz = 暖木质感），箫退到同度轻裹成双——
+      两段两种主色，段内三层点缀，循环听不腻。全部现场合成，零外部文件。 */
+
+/* 合成箫：正弦基音 + 一丝八度泛音 + 轻颤音。breath=1 时起音带一缕气息（每段只给第一个音） */
+function fluteNote(f, t0, dur, vol, ctx, dest, echo, breath){
+  const c = ctx || ac(); if(!c) return;
+  const out = dest || bgmOut() || masterOut() || c.destination;
+  const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t0);
+  const oh = c.createOscillator(); oh.type = 'sine'; oh.frequency.setValueAtTime(f * 2, t0);
+  const gh = c.createGain(); gh.gain.value = 0.05;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.14, dur * 0.35));
+  g.gain.setValueAtTime(vol, t0 + dur * 0.5);
+  g.gain.linearRampToValueAtTime(0.0001, t0 + dur);   /* 后半程线性收，与下一音交叉淡化 */
+  const lfo = c.createOscillator(); lfo.frequency.value = 4.8;
+  const lg = c.createGain();
+  lg.gain.setValueAtTime(0.0001, t0);
+  lg.gain.linearRampToValueAtTime(f * 0.006, t0 + 0.55);   /* 先平后揉，深度收轻防「晃」 */
+  lfo.connect(lg); lg.connect(o.frequency);
+  /* 气息：只有段首第一音才吹这一口，频段压到 850Hz、音量减半——「呼」感在、嘶声没了 */
+  if(breath){
+    const bl = 0.06, nbuf = c.createBuffer(1, Math.ceil(c.sampleRate * bl), c.sampleRate);
+    const nch = nbuf.getChannelData(0);
+    for(let i = 0; i < nch.length; i++) nch[i] = (Math.random() * 2 - 1) * (1 - i / nch.length);
+    const ns = c.createBufferSource(); ns.buffer = nbuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 850; bp.Q.value = 1.2;
+    const ng = c.createGain(); ng.gain.value = 0.003;
+    ns.connect(bp); bp.connect(ng); ng.connect(out);
+    ns.start(t0);
+  }
+  o.connect(g); oh.connect(gh); gh.connect(g); g.connect(out);
+  if(echo) g.connect(echo);
+  o.start(t0); oh.start(t0); lfo.start(t0);
+  o.stop(t0 + dur + 0.05); oh.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+/* 二胡风拉弦（B 段主奏）：锯齿波进低通 900Hz——高频毛刺被削平只剩暖木质感，
+   慢起软收 + 迟到颤音，是「拉」出来的长线条，和 A 段箫的「吹」完全两种性格 */
+function bowNote(f, t0, dur, vol, ctx, dest, echo){
+  const c = ctx; if(!c) return;
+  const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t0);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(900, f * 6); lp.Q.value = 0.8;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.16, dur * 0.3));
+  g.gain.setValueAtTime(vol, t0 + dur * 0.55);
+  g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  const lfo = c.createOscillator(); lfo.frequency.value = 5.0;
+  const lg = c.createGain();
+  lg.gain.setValueAtTime(0.0001, t0);
+  lg.gain.linearRampToValueAtTime(f * 0.010, t0 + 0.5);   /* 二胡揉弦，迟到起振 */
+  lfo.connect(lg); lg.connect(o.frequency);
+  o.connect(lp); lp.connect(g); g.connect(dest);
+  if(echo) g.connect(echo);
+  o.start(t0); lfo.start(t0);
+  o.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+/* 柔和拨弦（A 段长音应答）：三角波进低通短衰减——V4.79 那种白噪声激励彻底不用，
+   音色像隔着门听人拨琴，存在但不扎耳 */
+function softPluck(f, t0, vol, ctx, dest, echo){
+  const c = ctx; if(!c) return;
+  const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t0);
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.6;
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7);
+  o.connect(lp); lp.connect(g); g.connect(dest);
+  if(echo) g.connect(echo);
+  o.start(t0); o.stop(t0 + 0.75);
+}
+/* 风铃点缀：双音轻微失谐闪烁，高频极轻——只撒在转句和收尾，多了就闹 */
+function chime(f, t0, vol, ctx, dest){
+  const c = ctx; if(!c) return;
+  [1, 1.007].forEach(function(m, k){
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f * m, t0);
+    const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(0.015, t0 + 1.4);
-    g.gain.linearRampToValueAtTime(0.0001, t0 + 3.9);
-    o.connect(g); g.connect(c.destination);
-    o.start(t0); o.stop(t0 + 4.0);
+    g.gain.linearRampToValueAtTime(vol * (k ? 0.7 : 1), t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4);
+    o.connect(g); g.connect(dest);
+    o.start(t0); o.stop(t0 + 1.45);
   });
 }
-function bgmPluck(t0){
-  const c = ac(); if(!c) return;
-  const f = BGM.scale[Math.floor(Math.random() * BGM.scale.length)] * (Math.random() < 0.3 ? 2 : 1);
-  const o = c.createOscillator(), g = c.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(f, t0);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.linearRampToValueAtTime(0.026, t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
-  o.connect(g); g.connect(c.destination);
-  o.start(t0); o.stop(t0 + 1.6);
+/* 指法·上倚音：长音之前先碰一下上邻音（宫调五声内找）——轻轻一点，不刮弦 */
+function ornGrace(f, t0, vol, now, ctx, dest, echo, breath, scArr){
+  const gt = t0 - 0.11;
+  if(gt < now + 0.02) return;
+  const up = (scArr || BGM.scale).find(function(x){ return x > f * 1.03; }) || f * 1.5;
+  fluteNote(up, gt, 0.18, vol * 0.28, ctx, dest, echo, false);
 }
-function bgmBar(){
-  const c = ac(); if(!c || !AC || AC.state !== 'running') return;   /* 没出声许可就先静着 */
-  const t0 = c.currentTime + 0.05;
-  bgmPad(BGM.chords[BGM.bar % BGM.chords.length], t0);
-  bgmPluck(t0 + 0.9 + Math.random() * 0.6);
-  if(Math.random() < 0.55) bgmPluck(t0 + 2.3 + Math.random() * 1.0);
-  BGM.bar++;
+/* 和弦垫（V4.84）：三~四音和弦，根音稍重、色彩音轻铺；0.9s 淡入、0.7s 淡出，
+   小节之间首尾相搭——和声连成一条「垫子」，比原来的根音+五度厚一倍。 */
+function bgmChord(freqs, t0, dur, ctx, dest, mul){
+  const c = ctx; if(!c) return;
+  const m = mul || 1;
+  freqs.forEach(function(f, k){
+    const o = c.createOscillator(), g = c.createGain();
+    /* V4.91 饱满度：根音纯正弦托底；色彩音换三角波——过低通留下一层暖泛音，和声从「听得见」变「有身体」 */
+    o.type = (k === 0 ? 'sine' : 'triangle'); o.frequency.setValueAtTime(f, t0);
+    const v = (k === 0 ? 0.022 : 0.016) * m;   /* 音量翻倍：之前和弦垫太轻，整曲听着像单线 */
+    const atk = Math.min(0.55, dur * 0.25);     /* 起音随拍长自适应：拍子快了垫子也要跟得上 */
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(v, t0 + atk);
+    g.gain.setValueAtTime(v, t0 + Math.max(atk, dur - 0.5));
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.7);
+    o.connect(g); g.connect(dest);
+    o.start(t0); o.stop(t0 + dur + 0.75);
+  });
+}
+/* 分解和弦（V4.84，V4.91 提量）：每拍轻拨一个和弦音，音序 根-高-顶-五——
+   像有个人在角落里弹琴伴奏，音量提到原来的两倍：单薄感的主要解药就是这层。 */
+function bgmArp(freqs, t0, beat, vol, ctx, dest, echo, mode){
+  const order = [0, 2, 3, 1];
+  if(mode === 'eighth'){
+    /* 转句：八分音符翻倍密度，音量反收轻——热闹是「密」，不是「响」 */
+    for(let b = 0; b < 8; b++)
+      softPluck(freqs[order[b % 4] % freqs.length], t0 + b * beat * 0.5, vol * 0.72 * (b % 2 ? 0.75 : 1), ctx, dest, echo);
+  } else if(mode === 'sparse'){
+    /* 收束：一小节只剩两下，留白给呼吸 */
+    softPluck(freqs[0], t0, vol * 1.15, ctx, dest, echo);
+    softPluck(freqs[3 % freqs.length], t0 + 2 * beat, vol, ctx, dest, echo);
+  } else {
+    for(let b = 0; b < 4; b++)
+      softPluck(freqs[order[b] % freqs.length], t0 + b * beat, vol * (b === 0 ? 1.2 : 1), ctx, dest, echo);
+  }
+}
+/* ============ V4.89 开市前奏音色（市集三件套，语义绑死「淘货」） ============ */
+/* 拨浪鼓「拨啷」：鼓面一记软沉 + 两串珠子哗啦（两连噪声爆，间隔 90ms）——货郎走街 */
+function rattleDrum(t0, vol, ctx, dest){
+  const c = ctx; if(!c) return;
+  const o = c.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(150, t0);
+  o.frequency.exponentialRampToValueAtTime(70, t0 + 0.10);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol * 0.5, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+  o.connect(g); g.connect(dest);
+  o.start(t0); o.stop(t0 + 0.2);
+  [0, 0.09].forEach(function(dt, k){
+    const bl = 0.05, buf = c.createBuffer(1, Math.ceil(c.sampleRate * bl), c.sampleRate);
+    const ch = buf.getChannelData(0);
+    for(let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / ch.length, 2);
+    const ns = c.createBufferSource(); ns.buffer = buf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 1.1;
+    const ng = c.createGain(); ng.gain.value = vol * (k ? 0.8 : 1);
+    ns.connect(bp); bp.connect(ng); ng.connect(dest);
+    ns.start(t0 + 0.02 + dt);
+  });
+}
+/* 算盘拨珠：一记极短高频「嗒」（三角波 2400~3300Hz 微随机，20ms 收）——账房清账 */
+function abacusTick(t0, vol, ctx, dest){
+  const c = ctx; if(!c) return;
+  const o = c.createOscillator(); o.type = 'triangle';
+  o.frequency.setValueAtTime(2400 + Math.random() * 900, t0);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+  o.connect(g); g.connect(dest);
+  o.start(t0); o.stop(t0 + 0.045);
+}
+/* 货郎吆喝：宫调五声亮一嗓再落下来——收摊前最后一句吆喝 */
+function hawkCall(t0, ctx, dest, echo){
+  const c = ctx; if(!c) return;
+  const seq = [[392.0, .2],[440.0, .2],[523.3, .2],[587.3, .2],[659.3, .45],[523.3, .8]];
+  let t = t0;
+  seq.forEach(function(n, i){
+    fluteNote(n[0], t, n[1] * 1.15, i >= 4 ? 0.05 : 0.042, c, dest, echo, false);
+    t += n[1];
+  });
+}
+/* 卷帘门落定：一记软沉——市声收，进店淘货 */
+function doorThump(t0, ctx, dest){
+  const c = ctx; if(!c) return;
+  const o = c.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(130, t0);
+  o.frequency.exponentialRampToValueAtTime(48, t0 + 0.16);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.05, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.30);
+  o.connect(g); g.connect(dest);
+  o.start(t0); o.stop(t0 + 0.32);
+}
+/* V4.82 核心：把 A+B 两段整循环离线渲染成缓存；V4.83 换多乐器编配排法 */
+function bgmRenderCycle(mode, mul, leadA){
+  const MUL = mul || 1;
+  const scaleM = BGM.scale.map(function(x){ return x * MUL; });   /* 移调后的五声（供倚音） */
+  const sr = 44100, beat = 60 / BGM.bpm, GAP = 0.9;
+  const seg = 32 * beat;
+  const isPark = (mode === 'park');
+  const INTRO = isPark ? 0 : 10.0;           /* V4.89 开市前奏：店内版只播一次；园区版没有（热闹在循环体里） */
+  const dur = INTRO + seg + GAP + seg + GAP + 1.5;   /* 尾部留和声垫余韵，循环点落在换气里 */
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  /* V4.99 环境降级：微信小游戏 WebAudio 兼容层没有 OfflineAudioContext。
+     缺了就返回 rejected Promise，bgmStart 的 .catch 接住并标记禁用——
+     旧实现是同步 throw，catch 挂不上，异常直接穿透 renderAll（整合测试实测复现） */
+  if(typeof OC !== 'function'){
+    BGM.unsupported = true;
+    return Promise.reject(new Error('OfflineAudioContext unavailable'));
+  }
+  const oc = new OC(1, Math.ceil(sr * dur), sr);
+  /* 渲染用主链：音量固定 0.9（在线播放时由 _bgmOut 按滑条调），低通与在线一致 */
+  const g = oc.createGain(); g.gain.value = 0.9;
+  const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.5;
+  g.connect(lp); lp.connect(oc.destination);
+  /* 回声现场搭：余音轻轻拖一点尾巴，湿声一成 */
+  const d = oc.createDelay(1.0); d.delayTime.value = 0.34;
+  const fb = oc.createGain(); fb.gain.value = 0.22;
+  const wet = oc.createGain(); wet.gain.value = 0.10;
+  d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(g);
+  /* 开市前奏排程（仅店内版）：拨浪鼓摇三声渐近 → 算盘噼里啪啦清账 → 货郎吆喝亮嗓 → 卷帘门落定，
+     静一拍之后淘货主旋律进来——「逛市集 → 进店」的动线写进了声音里。
+     园区版没有前奏：热闹直接织在循环体 A 段里，每圈循环都热闹一回 */
+  if(!isPark){
+    rattleDrum(0.40, 0.055, oc, g);
+    rattleDrum(1.70, 0.050, oc, g);
+    rattleDrum(3.00, 0.046, oc, g);
+    [0, .07, .14, .21, .28, .42, .49, .56, .70, .77, .92, .99, 1.06, 1.20, 1.44, 1.51, 1.65, 1.86, 2.0, 2.14, 2.28]
+      .forEach(function(dt, k){ abacusTick(3.40 + dt, k % 3 ? 0.014 : 0.019, oc, g); });
+    hawkCall(6.60, oc, g, d);
+    doorThump(9.30, oc, g);
+  }
+  const starts = [INTRO + 0.10, INTRO + seg + GAP + 0.10];
+  /* V4.85 强弱曲线：起 92% → 转句 114% 最亮 → 收 84%，三声部同步呼吸 */
+  const DYN = [0.92, 1.02, 1.10, 1.04, 1.14, 1.02, 0.90, 0.84];
+  [BGM.melody, BGM.melodyB].forEach(function(mel, si){
+    let tt = starts[si];
+    const notes = mel.map(function(n){ const nt = { f:n[0] * MUL, t:tt, beats:n[1] }; tt += n[1] * beat; return nt; });
+    notes.forEach(function(nt, i){
+      const last = (i === notes.length - 1);
+      const dyn = DYN[Math.min(7, Math.floor((nt.t - starts[si]) / (4 * beat)))];
+      const vol = 0.075 * (i === 0 ? 1.12 : 1) * dyn;
+      if(si === 0){
+        /* A 段：箫主奏，连奏重叠收到 10%——够黏、不糊、无拍频；
+           长音中点拨弦轻轻应一声；第 5 小节头（转句）风铃 */
+        const durN = last ? nt.beats * beat * 0.96 : nt.beats * beat * 1.10;
+        if(!last && nt.beats >= 3) ornGrace(nt.f, nt.t, vol, 0, oc, g, d, false, scaleM);
+        if(leadA === 'bow'){
+          bowNote(nt.f, nt.t, durN, vol * 0.92, oc, g, d);          /* 拉弦主奏：沉稳怀旧 */
+        } else if(leadA === 'duo'){
+          bowNote(nt.f, nt.t, durN, vol * 0.68, oc, g, d);          /* 吹拉齐上：厚而繁忙 */
+          fluteNote(nt.f, nt.t, durN, vol * 0.75, oc, g, d, false);
+        } else {
+          fluteNote(nt.f, nt.t, durN, vol, oc, g, d, i === 0);      /* 箫主奏（默认） */
+        }
+        if(!last && nt.beats >= 2) softPluck(nt.f, nt.t + nt.beats * beat * 0.5, 0.02, oc, g, d);
+        if(isPark && !last){
+          /* V4.90 集市版：市集声音只在 A 段三个语义点出现，不当节拍器——每圈到这儿就热闹 */
+          if(i === 0)  rattleDrum(Math.max(0.02, nt.t - 0.12), 0.050, oc, g);   /* 动机起：开市一记 */
+          if(i === 14) rattleDrum(nt.t, 0.045, oc, g);                          /* 答句峰：拨浪鼓应一声 */
+          if(i === 18) [0, .12, .24, .42, .5, .62, .8, .92, 1.04, 1.2].forEach(function(dt){
+            abacusTick(nt.t + dt, 0.012, oc, g);                                /* 流动段：算盘噼啪 */
+          });
+        }
+        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, oc, g);
+        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, oc, g);   /* 答句峰：宝箱开盖的那一闪 */
+      } else {
+        /* B 段：二胡拉弦主奏（音色主 swapped），箫同度轻裹成双——「吹」与「拉」对话 */
+        const durN = last ? nt.beats * beat * 0.96 : nt.beats * beat * 1.12;
+        bowNote(nt.f, nt.t, durN, vol * 0.9, oc, g, d);
+        fluteNote(nt.f, nt.t, durN, 0.016, oc, g, d, false);
+        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, oc, g);
+        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, oc, g);   /* B 段峰同样一闪 */
+      }
+      if(last){   /* 每段收尾：风铃轻撒 + 拨弦点宫音 + 「成交叮当」签名句 */
+        chime(1046.5 * MUL, nt.t, 0.02, oc, g);
+        softPluck(nt.f, nt.t, 0.03, oc, g, d);
+        /* V4.88 主题签名：把游戏「入账」音效的三连叮当（1047/1319/1760）轻轻埋进收尾——
+           每次曲子落定都像捡漏成交了一声，BGM 从此只属于这个游戏 */
+        [1046.5, 1318.5, 1760.0].forEach(function(cf, k){
+          chime(cf * MUL, nt.t + 0.30 + k * 0.075, 0.012, oc, g);
+        });
+      }
+    });
+    /* V4.84 和声织体：每小节一个三~四音和弦（长垫）+ 每拍一个分解音（拨弦伴奏）。
+       A 段原位、B 段转位——同一个进行走两遍，色彩一换就不腻 */
+    /* V4.85 错落感：8 小节一条强弱曲线（起 92% → 转句 114% 最亮 → 收 84%），
+       转句琶音加密成八分音符、收束两小节稀疏到两下——旋律、和弦、琶音同步呼吸 */
+    const chordSet = si === 0 ? BGM.chords : BGM.chordsB;
+    chordSet.forEach(function(ch, i){
+      const ct = starts[si] + i * 4 * beat;
+      bgmChord(ch.map(function(f){ return f * MUL; }), ct, 4 * beat, oc, g, DYN[i]);
+      const mode = (i === 4 || i === 5) ? 'eighth' : (i >= 6 ? 'sparse' : 'each');
+      bgmArp(ch.map(function(f){ return f * MUL; }), ct, beat, (si === 0 ? 0.020 : 0.015) * DYN[i], oc, g, d, mode);
+    });
+  });
+  return oc.startRendering();
 }
 function bgmStart(){
-  if(!S || S.bgm === false || BGM.timer) return;
-  bgmBar();
-  BGM.timer = setInterval(bgmBar, 4200);
+  const c = ac(); if(!c || !S || !bgmVolOf() || BGM.src || BGM.rendering) return;
+  if(BGM.unsupported) return;   /* V4.99：环境不支持离线渲染，BGM 静默关闭（音效正常） */
+  if(!BGM_SCENE) BGM_SCENE = bgmSceneOf(bgmCurrentTab());
+  const music = bgmMusicOf();
+  const key = (S.map || 'home') + ':' + BGM_SCENE;   /* V4.91：每张地图 × 场景各一份缓存 */
+  const ent = BGM.caches[key] || (BGM.caches[key] = { buf: null, done: false, introLen: 0 });
+  BGM.curKey = key;
+  if(!ent.buf){
+    BGM.rendering = true;
+    ent.introLen = (BGM_SCENE === 'park') ? 0 : 10.0;
+    BGM.cacheOrder.push(key);
+    if(BGM.cacheOrder.length > 4){   /* LRU：最多 4 份（每份约 8MB），最旧的淘汰 */
+      for(let i = 0; i < BGM.cacheOrder.length - 1; i++){
+        const k = BGM.cacheOrder[i];
+        if(k !== key){ delete BGM.caches[k]; BGM.cacheOrder.splice(i, 1); break; }
+      }
+    }
+    bgmRenderCycle(BGM_SCENE, music.mul, music.lead).then(function(buf){
+      ent.buf = buf; BGM.rendering = false;
+      if(S && bgmVolOf() > 0 && !BGM.src) bgmPlay();
+    }).catch(function(){ BGM.rendering = false; });
+    return;
+  }
+  bgmPlay();
+}
+function bgmPlay(){
+  const c = ac(); if(!c || BGM.src || BGM.rendering) return;
+  const ent = BGM.caches[BGM.curKey]; if(!ent || !ent.buf) return;
+  const s = c.createBufferSource();
+  s.buffer = ent.buf; s.loop = true;
+  s.loopStart = ent.introLen;               /* 店内版循环起点 = 前奏后；园区版 = 0（整循环含热闹 A 段） */
+  s.loopEnd = ent.buf.duration;
+  s.connect(bgmOut() || masterOut() || c.destination);
+  if(!ent.done){ s.start(); ent.done = true; }   /* 首播：店内版完整过一遍开市前奏 */
+  else s.start(0, ent.introLen);                 /* 续播：直接落在循环体里，不重播前奏 */
+  BGM.src = s;
 }
 function bgmStop(){
-  if(BGM.timer){ clearInterval(BGM.timer); BGM.timer = null; }
-}
-function toggleBgm(){
-  S.bgm = (S.bgm === undefined ? true : !S.bgm);
-  const el = $('#bgm'); if(el) el.textContent = S.bgm ? '音乐 开' : '音乐 关';
-  if(S.bgm) bgmStart(); else bgmStop();
-  saveGame();
+  if(BGM.src){ try{ BGM.src.stop(); }catch(e){} BGM.src = null; }
 }
 document.addEventListener('visibilitychange', function(){
   if(!S) return;
@@ -2521,6 +3166,105 @@ const DEX_STORY = {
   '出口翡翠料镯':'镯料厚实，内圈留着开料时的记号。',
   '定版怀表':'表壳背面刻着『定版 001』，机芯干净得像新的。'
 };
+/* ===== V4.75 藏品档案 =====
+   开箱出来的名字带年代/状态后缀（「小瓷罐 · 近代（复）」），
+   以前直接拿全名去查档案表，永远查不到，全落到「来历不明」那句兜底。
+   这份表按「品类」写，查之前先剥后缀。
+   写作原则：只写细节，不下判断，不提价格——它得像个物件，不像一句广告。 */
+const ITEM_LORE = {
+  '银元':'边齿被摸得发亮，像是压在箱底挡了很多年邪。',
+  '铜钱串':'麻绳穿的钱串，绳芯发黑，最后一枚打了个孔，当过挂件。',
+  '玉佩':'挂绳是新换的红丝线，玉上那道沁色是贴身戴出来的。',
+  '玉镯':'断过一回，用金丝接了回去，接缝磨得很平。',
+  '瓷盘':'盘心画一枝梅，圈足上摞出一圈磨痕，常年叠在别的盘子底下。',
+  '小瓷罐':'罐口一道旧磕，罐底塞着团发硬的旧棉纸，像是当年垫进去的。',
+  '宝石戒指':'戒圈磨薄了，镶口有点松——戴它的人大概一直没舍得改圈。',
+  '耳坠':'一只在盒里，一只裹在纸巾中间，摘下来那次就再没戴回去。',
+  '铜香炉':'炉膛里积着一层压实的香灰，炉耳被摩挲得发亮。',
+  '铜镜':'正面起了绿锈，背面铸的缠枝纹倒还清楚。',
+  '字画卷轴':'轴头是木的，系带换过，画背有一片细密的虫蛀孔。',
+  '铁皮玩具':'发条还能上，拧到底一松手，走走停停转了半圈。',
+  '布偶':'耳朵洗得发白，脖子上还系着半截红绳，打的死结。',
+  '胶片相机':'过片扳手卡住，举到眼前，取景窗里还剩一点光。',
+  '纪念章':'绶带褪成浅粉，背后的别针弯了，像是别在旧制服上很久。',
+  '老座钟':'钟摆停在半点，打开后盖，里面一股樟脑味。',
+  '黄铜怀表':'表盖开合太多次，铰链松了，指针停在三点十七分。',
+  '刀剑模型':'刃口没开，刀身倒是真钢，鞘里还塞着防锈的油纸。',
+  '木雕摆件':'雕的是个小人，脸被摸得发亮，包浆只在这一处最厚。',
+  '根雕':'树根天然长成个弯腰的人形，底下只动过三刀。',
+  '集邮册':'册页泛黄，几张邮票压在玻璃纸下，边角一张没缺。',
+  '纪念币套装':'塑封没拆，证书压在下面，编号是手写的。',
+  '黑胶唱片':'封套边角磨白，碟面的划痕集中在中段，那一首大概常放。',
+  '战机机身蒙皮':'铆钉排布规整，编号被角磨机磨掉，只剩一片浅坑。',
+  '战机机翼残段':'断口是锯的，不是撞的，翼尖那截还带着原厂漆。',
+  '战机仪表盘':'表盘玻璃有裂，指针停在出厂试车的那个刻度上。',
+  '战机弹射座椅':'安全带卡扣锈死了，座垫夹层里塞着一张旧标签。',
+  '坦克炮塔铸件':'铸件厚重，两个人才抬得动，内侧还留着砂型的气孔。',
+  '坦克履带节':'履带销子咬死了，砸了半天才敲下来一节。',
+  '坦克观瞄镜':'镜筒里有一点雾，对光看还能分辨刻度。',
+  '坦克车体铭牌':'铭牌上的出厂批次磨掉一半，剩下的数字还认得出。',
+  '火炮炮管铜箍':'铜箍上的锈是海风咬出来的，一层一层往外翻。',
+  '火炮瞄准具':'玻璃还在，气泡水平仪里的液柱没断。',
+  '火炮炮架齿轮':'齿咬合起来还能转，转一圈有一声轻响。',
+  '火炮炮闩':'闩体开合顺畅，闭锁面磨得发亮，看得出用过很久。',
+  '一把纽扣':'统共没几颗，样式却都不一样——像是攒了好几年，一件衣服掉一颗。',
+  '旧书本':'书脊裂开了，扉页上有人用铅笔写过名字，又涂掉了。',
+  '旧明信片':'邮戳还认得出年份，收信人那栏空着，没寄出去。',
+  '旧相框':'玻璃裂了一道角，背板还压着一张泛黄的全家福。',
+  '玻璃摆件':'造型是老式的，底座有磕碰，擦干净了还是挺亮。',
+  '老式工具':'木柄被手磨出了包浆，刃口用得很省，看得出是吃饭的家伙。',
+  '老钥匙':'齿口磨得圆滑，不知道开的是哪扇门——也许那扇门已经不在了。',
+  '铁皮盒':'盒盖上印的字掉了漆，摇一摇里头什么都没有，但扣得很严实。'
+};
+/* ===== V4.75 里程碑短句 =====
+   不写剧情，只写「这一刻你看见了什么」。一句话，划过就走，不弹窗、不挡按钮。
+   每条只触发一次，记在 S.beats 里。 */
+const BEATS = {
+  door:       '牌子挂上去那天，巷子里有人停下来看了两眼。',
+  big10k:     '头一件过万的货。你在桌上摆了半宿，才想起来该给它找个地方放。',
+  firstUniq:  '世上只剩这一件。你忽然不太敢随便碰它了。',
+  firstLegend:'行里说，它上一次露面是三十年前。现在它在你手上。',
+  dexHalf:    '册子翻到一半，前面是新写的，后面还空着。'
+};
+function beat(k){
+  if(!S.beats) S.beats = {};
+  if(S.beats[k]) return false;
+  const t = BEATS[k]; if(!t) return false;
+  S.beats[k] = S.day || 1;
+  say(t, true);
+  saveGame();
+  return true;
+}
+/* 剥后缀再查：先精确、再剥年代/状态、最后按包含关系兜底 */
+function loreOf(name){
+  if(!name) return '';
+  if(ITEM_LORE[name]) return ITEM_LORE[name];
+  if(DEX_STORY[name]) return DEX_STORY[name];
+  const base = (String(name).split(/[·（(《]/)[0] || '').trim();
+  if(ITEM_LORE[base]) return ITEM_LORE[base];
+  if(DEX_STORY[base]) return DEX_STORY[base];
+  let hit = '';
+  for(const k in ITEM_LORE){ if(name.indexOf(k) >= 0){ hit = ITEM_LORE[k]; break; } }
+  if(hit) return hit;
+  for(const k in DEX_STORY){ if(name.indexOf(k) >= 0){ hit = DEX_STORY[k]; break; } }
+  return hit;
+}
+/* V4.78 兜底档案：名字查不到表时也给人话，不再「来历不明」——按名字哈希取句，同件东西永远同一句 */
+const LORE_GENERIC = [
+  '摊主说是家里老人用过的，摆了半辈子，边角都磨圆了。',
+  '收来的时候裹着旧报纸，报角上的日期比东西还老。',
+  '包浆是真的，磨出来的亮，不是新货做出来的贼光。',
+  '抽屉最底下压着的，上面还搭着一块褪色的花布。',
+  '有人说这东西原先是一对，另一只早年间就碎了。',
+  '挂绳换过三次，东西没换过——主人是真爱惜它。',
+  '柜台上摆了小半年没人问，最后一个老主顾把它买走了，上个月又原价转回来。',
+  '箱子底下垫着的，取出来的时候带起一股旧纸的味道。'
+];
+function genericLore(n){
+  let h = 0; const s = String(n || '');
+  for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return LORE_GENERIC[h % LORE_GENERIC.length];
+}
 /* 开箱时的情景描写 */
 const PACK_SCENES = [  '包裹边角有咖啡渍，寄件人栏只写了个「勿压」。',
   '胶带缠了三圈，最外面那圈是反着缠的。',
@@ -2549,12 +3293,15 @@ function dexCount(){ return DEX_LIST.filter(function(x){ return S.dex && S.dex[x
 /* 全收集目标跟着图鉴总品种数走：扩池不再让目标卡在 100 */
 function dexGoal(){ return DEX_LIST.length; }
 function dexRw(){ return Math.round(88888 * dexGoal() / 100 / 5000) * 5000; }   /* 目标扩了，大奖等比放大 */
-function dexDiscover(n){
+function dexDiscover(n, src){
   n = dexKeyOf(n);
   if(!S.dex) S.dex = {};
   if(S.dex[n]) return false;
   S.dex[n] = S.day;
+  /* V4.78：把这件东西的来历记进档案，图鉴里不再全是「来历不明」 */
+  if(src){ if(!S.dexSrc) S.dexSrc = {}; if(!S.dexSrc[n]) S.dexSrc[n] = src; }
   say('旧物集收录【' + n + '】（' + dexCount() + '/' + DEX_LIST.length + '）');
+  if(dexCount() === Math.ceil(DEX_LIST.length / 2)) beat('dexHalf');
   return true;
 }
 function findDexItem(n){
@@ -2565,6 +3312,8 @@ function findDexItem(n){
   return hit;
 }
 function dexSource(n){
+  /* V4.78：收录时记下的真实来源优先，老档没有记录再往前查 */
+  if(S.dexSrc && S.dexSrc[n]) return S.dexSrc[n];
   let src = null;
   COURIER_POOL.forEach(function(r){ if(r.items.some(function(it){ return it.n === n; })) src = '快递包裹 · ' + r.tier; });
   if(src === '未收录') src = '包裹开箱 · V3.2';
@@ -2572,7 +3321,18 @@ function dexSource(n){
     const fl2 = MAPS[k].flavors || MAPS.home.flavors;
     if(fl2.treasure.some(function(it){ return it.n === n; })) src = MAPS[k].name;
   });
-  return src || '来历不明';
+  /* 兜底：剥掉年代后缀，按品名再查一遍快递池和各地图风味表 */
+  if(!src){
+    const base = (String(n).split(/[·（(]/)[0] || '').trim();
+    COURIER_POOL.forEach(function(r){ if(r.items.some(function(it){ return it.n === base; })) src = '快递包裹 · ' + r.tier; });
+    if(!src) Object.keys(MAPS).forEach(function(k){
+      const fl2 = MAPS[k].flavors || MAPS.home.flavors;
+      ['junk','goods','treasure'].forEach(function(f){
+        if((fl2[f] || []).some(function(it){ return it.n === base; })) src = MAPS[k].name;
+      });
+    });
+  }
+  return src || '旧货市场 · 收来的';
 }
 function openDexItem(n){
   const got = S.dex && S.dex[n];
@@ -2587,9 +3347,9 @@ function openDexItem(n){
     '<div class="center" style="margin-top:2px"><span class="tag ' + tagCls + '">' + d.cat + '</span></div>' +
     '<div class="center" style="font-size:16px;font-weight:700;margin:8px 0 2px;color:#e6e1d6">' + n + '</div>' +
     '<p class="sub" style="text-align:center;line-height:1.9;color:#c2b8a4;margin:8px 4px">「' +
-      (DEX_STORY[n] || '来历不明，静静躺在箱子底部。') + '」</p>' +
-    (ref && ref.v ? '<div class="item"><span>参考价值</span><span class="sub">' + money(ref.v[0]) + '–' + money(ref.v[1]) + '</span></div>'
-                  : '<div class="item"><span>产地来源</span><span class="sub">' + dexSource(n) + ' · 价值随成交价浮动</span></div>') +
+      (DEX_STORY[n] || loreOf(n) || genericLore(n)) + '」</p>' +
+    (ref && ref.v ? '<div class="item"><span>参考价值</span><span class="sub">' + money(ref.v[0]) + '–' + money(ref.v[1]) + '</span></div>' : '') +
+    '<div class="item"><span>产地来源</span><span class="sub">' + dexSource(n) + ' · 价值随成交价浮动</span></div>' +
     '<div class="item"><span>收录时间</span><span class="sub">' + day + '</span></div>' +
     '<button class="btn ghost" onclick="closeMask()" style="margin-top:10px">收好</button>');
 }
@@ -2610,7 +3370,7 @@ function genGiftLoot(g){
 }
 function grantGift(g, why){
   const it = genGiftLoot(g);
-  dexDiscover(it.name);
+  dexDiscover(it.name, why);
   if(S.store.length >= S.storeCap){
     const cash = Math.max(100, sellPrice(it.base));
     S.money += cash;
@@ -2626,7 +3386,7 @@ function grantGift(g, why){
    —— 奖金 + 彩色传说藏品 + 隐藏称号，用木框告示牌单独开一场；若当时正开着别的弹层，先排队等它关掉 */
 function grandPrize(d, rw){
   const it = genGiftLoot(7);
-  dexDiscover(it.name);
+  dexDiscover(it.name, '全收集大奖');
   let cash = 0, placed = false;
   if(S.store.length >= S.storeCap){
     cash = Math.max(100, sellPrice(it.base));
@@ -2680,7 +3440,9 @@ const ACH_DEFS = [
   { k:'mega5',    n:'欧皇附体',   d:'开出 5 次爆发/神话',    rw:6000, gift:6 },
   { k:'tk300',    n:'门庭若市',   d:'日票收益 ≥ ¥300',      rw:800 },
   { k:'tk1000',   n:'文化输出',   d:'日票收益 ≥ ¥1,000',    rw:5000, gift:6 },
-  { k:'store5',   n:'囤货商人',   d:'库房同时囤 5 件',       rw:200 }
+  { k:'store5',   n:'囤货商人',   d:'库房同时囤 5 件',       rw:200 },
+  { k:'milGive',  n:'国之重器',   d:'把一台军品整机上交换款', rw:0 },
+  { k:'milKeep',  n:'镇宅之宝',   d:'把一台军品整机留在院里', rw:0 }
 ];
 function auctionWins(){ return Object.keys(S.winsByMap||{}).reduce(function(a,k){ return a + S.winsByMap[k]; }, 0); }
 function achCheck(){
@@ -2725,9 +3487,51 @@ function achCheck(){
 
 
 
+/* V4.74 破损品两条路：原样贱卖 / 花钱修补 */
+function brokenSellNow(){
+  const B = S._broken; if(!B){ closeMask(); return; }
+  const cash = Number(B.resale) || 0;
+  S.money += cash; S.dayCourier = (S.dayCourier||0) + cash;
+  S._broken = null; saveGame();
+  say('残件出手，到手 ' + money(cash));
+  try{ sfx('click'); }catch(e){}
+  closeMask(); renderAll();
+}
+function brokenRepair(){
+  const B = S._broken; if(!B){ closeMask(); return; }
+  const fee = Number(B.fee) || 0;
+  if(S.money < fee){ say('手头不够 ' + money(fee) + '，修不了'); return; }
+  S.money -= fee; S.dayCourier = (S.dayCourier||0) - fee;
+  const ok = Math.random() < repairRate();
+  if(ok){
+    /* 修好后就是一件正经藏品：价值按这箱货的档位算，但整体仍处于「这一箱亏了」的区间——
+       破损是坏事，修补只负责把亏损拉回来一部分，不是白送 */
+    const base = Math.max(Math.round(((B.price || 0) * rnd(0.40, 0.95)) / 10) * 10, (Number(B.resale) || 0) * 4);
+    const nm = B.name, a = B.a, ph = B.photo;
+    S._broken = null; saveGame();
+    say('修补成功：【' + nm + '】擦干净又上了蜡，像个正经物件了 · 修补费 ' + money(fee));
+    try{ sfx('win'); }catch(e){}
+    collectModal({ name: nm, base: base, art: itemArt({a:a, photo:ph}), from:'修补翻新', src:'repair' });
+    renderAll();
+    return;
+  }
+  /* 没修好：修补费打水漂，残件仍按残值出手，不倒亏本金 */
+  const cash = Number(B.resale) || 0;
+  S.money += cash; S.dayCourier = (S.dayCourier||0) + cash;
+  S._broken = null; saveGame();
+  say('师傅摇头：救不回来了。修补费 ' + money(fee) + ' 打了水漂，残件按 ' + money(cash) + ' 出了');
+  try{ sfx('bad'); }catch(e){}
+  closeMask(); renderAll();
+}
+
 /* 藏品三向处理：直接出售 / 私人库房 / 捐赠博物馆 */
 function collectModal(o){
+  /* V4.73 修复：清掉旧版 boxPsOf 插值 bug 留下的负价值脏数据（免费箱 + 连热时 base 可为负） */
+  if(!(o.base > 0)) o.base = 1;
   const uq = o.uniq ? uniqOf(o.uniq) : uniqOfName(o.name);
+  /* V4.75 里程碑：只在第一次撞见时说一句，划过就走 */
+  if(uq) beat(uq.legend ? 'firstLegend' : 'firstUniq');
+  else if((o.base || 0) >= 10000) beat('big10k');
   const tp = uq ? uniqCashOf(o) : sellPrice(o.base);
   const tk = uq ? uniqTicketOf(o.base) : museumTicketOf(o.base, o.name);
   const full = S.store.length >= S.storeCap;
@@ -2740,7 +3544,7 @@ function collectModal(o){
     '<div class="center" style="font-size:15px;margin-top:4px"><b>' + o.name + '</b></div>' +
     (o.meta || '') +
     '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' +
-      ((uq && uq.story) || DEX_STORY[o.name] || '来历不明，但摸着有年头。') + '」</p>' +
+      ((uq && uq.story) || loreOf(o.name) || '来历不明，但摸着有年头。') + '」</p>' +
     (uq
       ? '<div class="center sub" style="margin-top:4px;color:#d8b45c">' +
           (uq.legend ? '传世 · 世上仅此一件 · 估 ' : '孤品 · 世上仅此一件 · 估 ') + money(o.base) + '</div>' +
@@ -2812,16 +3616,80 @@ function synthSet(k){
   S.store = (S.store || []).filter(function(it){ return killS.indexOf(it) < 0; });
   S.museum = (S.museum || []).filter(function(it){ return killM.indexOf(it) < 0; });
   const val = Math.max(1000, Math.round(sum * set.mul / 10) * 10);
-  dexDiscover(set.out);
-  collectModal({
-    name:set.out, base:val, from:'军品组装',
-    art:itemArt({ a:'toolbox', photo:(PART_PHOTO[set.out] || 'weapon') }),
-    gradeTag:'<span class="tag y">整机</span>',
-    meta:'<div class="center sub" style="margin-top:4px">四件部件合计 ' + money(sum) + ' · 组装溢价 ×' + set.mul +
-         (fromM ? ' · 其中 ' + fromM + ' 件取自馆藏，日票已相应下降' : '') + '</div>' +
-         '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' + (set.story || '') + '」</p>'
-  });
+  dexDiscover(set.out, '军品组装 · 旧仓库');
   say('组装完成：【' + set.out + '】估值 ' + money(val));
+  milReveal(set, val, sum, fromM);
+}
+
+/* ===== V4.71 整机亮相：一次不能反悔的重大抉择 =====
+   上交 → 一次性巨额补偿；留在院里 → 成就 + 失窃类事件永久免疫。 */
+const MIL_GIVE_MUL = 6;                       /* 上交补偿倍数（整机估值 ×6） */
+function milGivePay(val){ return Math.max(10000, Math.round(val * MIL_GIVE_MUL / 100) * 100); }
+function milGuard(){
+  return PART_SETS.some(function(s){ return S.mil && S.mil[s.k] && S.mil[s.k].state === 'keep'; });
+}
+function milReveal(set, val, sum, fromM){
+  S._milPend = { k:set.k, out:set.out, val:val };
+  const ph = PHOTO[PART_PHOTO[set.out] || 'weapon'] || '';
+  const give = milGivePay(val);
+  flash('整机亮相 · ' + set.out,
+    '<div class="mil-hero"><img src="' + ph + '" alt=""></div>' +
+    '<p class="sub center" style="margin:8px 4px 2px">四件部件合计 ' + money(sum) +
+      ' · 组装后估值 <b style="color:#e8b84a">' + money(val) + '</b>' +
+      (fromM ? ' · 其中 ' + fromM + ' 件取自馆藏' : '') + '</p>' +
+    '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 12px">「' + (set.story || '') + '」</p>' +
+    '<div class="mil-pick">' +
+      '<div class="mil-opt" onclick="milGive()"><b>上交 · 换一笔巨款</b>' +
+        '<span>整车造册登记，一次性补偿 <em>' + money(give) + '</em>（估值的 ' + MIL_GIVE_MUL + ' 倍）。它从此与你无关。</span></div>' +
+      '<div class="mil-opt keep" onclick="milKeepIt()"><b>留在院里 · 镇宅</b>' +
+        '<span>解锁成就【镇宅之宝】。院里有这台家伙，<em>再没人敢来撬你的后窗</em>——失窃类事件永久不再发生。</span></div>' +
+    '</div>' +
+    '<p class="sub center" style="margin:10px 0 0">话先说明白：这一步不能反悔。</p>', { noClose:true });
+}
+function milGive(){
+  const p = S._milPend; if(!p) return;
+  const give = milGivePay(p.val);
+  S.money += give;
+  S.mil = S.mil || {};
+  S.mil[p.k] = { state:'given', val:p.val, n:1, day:S.day };
+  S.ach = S.ach || {}; S.ach.milGive = true;
+  S._milPend = null; saveGame(); closeMask(); renderAll();
+  try{ sfx('coin'); }catch(e){}
+  say('【' + p.out + '】已造册上交，补偿 ' + money(give) + ' 到账。');
+  flash('移交回执',
+    '<h3 class="center" style="margin:2px 0 8px">移交完成</h3>' +
+    '<p class="center">补偿款 <b style="color:#7fbf95">+' + money(give) + '</b> 已打入账户。</p>' +
+    '<p class="sub center" style="margin:8px 2px 0">签字的时候手有点抖——这台东西在你院里只待了一个下午。</p>' +
+    '<button class="btn" style="margin-top:12px" onclick="closeMask();renderAll()">收下</button>');
+}
+function milKeepIt(){
+  const p = S._milPend; if(!p) return;
+  S.mil = S.mil || {};
+  const prev = S.mil[p.k];
+  const n = ((prev && prev.state === 'keep') ? (prev.n || 1) : 0) + 1;
+  S.mil[p.k] = { state:'keep', val:p.val, n:n, day:S.day };
+  S.ach = S.ach || {}; S.ach.milKeep = true;
+  S._milPend = null; saveGame(); closeMask(); renderAll();
+  try{ sfx('click'); }catch(e){}
+  say('【' + p.out + '】留在了院里——这条街上没人再敢打你的主意。');
+  flash('镇宅之宝',
+    '<h3 class="center" style="margin:2px 0 8px">镇宅之宝</h3>' +
+    '<p>你把院门锁上，回头看了一眼那台家伙。街面上传话很快，第二天起，来门口转悠的人一个都没了。</p>' +
+    '<p class="sub" style="margin:8px 0 0">· 成就【镇宅之宝】已解锁<br>· 失窃类事件永久不再发生</p>' +
+    '<button class="btn" style="margin-top:12px" onclick="closeMask();renderAll()">好</button>');
+}
+/* 院里的陈列：点开看细节 */
+function milView(k){
+  const set = PART_SETS.filter(function(s){ return s.k === k; })[0];
+  const rec = S.mil && S.mil[k];
+  if(!set || !rec) return;
+  const ph = PHOTO[PART_PHOTO[set.out] || 'weapon'] || '';
+  flash(set.n + (rec.n > 1 ? ' ×' + rec.n : ''),
+    '<div class="mil-hero"><img src="' + ph + '" alt=""></div>' +
+    '<p class="sub center" style="margin:8px 2px 0">估值 ' + money(rec.val) + ' · 第 ' + rec.day + ' 天进的院</p>' +
+    '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:8px 4px">「' + (set.story || '') + '」</p>' +
+    '<p class="sub center" style="margin:8px 2px 0">镇宅之物，只展不卖。有它在，失窃类事件不会再来。</p>' +
+    '<button class="btn ghost" onclick="closeMask()">关上院门</button>');
 }
 function synthCardHTML(){
   const list = PART_SETS.map(partSetState).filter(function(s){ return s.have > 0; });
@@ -3036,6 +3904,7 @@ function switchMap(k){
   S.map = k; setTheme();
   rollOffers();
   say('前往【' + MAPS[k].name + '】' + (isAuctionDay() ? '，货源已按新地图刷新' : ''));
+  bgmMapChanged();   /* V4.91：换图换调——每张地图有自己的调性和主奏 */
   renderAll();
 }
 
@@ -3174,6 +4043,82 @@ function openMapPicker(){
 /* ================= 拍卖 ================= */
 function isAuctionDayAt(day){ return day >= AUCTION_START_DAY && (day - 1) % AUCTION_EVERY === 0; }
 function isAuctionDay(){ return isAuctionDayAt(S.day || 1); }
+/* ===== V4.75 第 1 天教学局 =====
+   问题：拍卖博弈是这个游戏最独特的一段，但它被锁在第 3 天，绝大多数玩家活不到。
+   做法：当天开过 2 个箱子，拍卖行就先亮一场「小的」——两个对手、小动作必露、第三口必退。
+   打完 S.aucTut=1，第 3 天照样正常开市，不影响原节奏。 */
+function aucTutReady(){
+  return (S.day || 1) < AUCTION_START_DAY && (S.boxUsed || 0) >= 2 && !S.aucTut;
+}
+let AUC_TUT_OFFER = null;   /* 教学局待开拍的标的：弹窗关掉前只放内存，不进存档 */
+function aucTutPrepare(){
+  if(AUC_TUT_OFFER) return AUC_TUT_OFFER;
+  let lot = null;
+  try{ lot = auctionLot(); }catch(e){}
+  /* 标的价压到手上现金的四成：买得起，也不至于白送 */
+  const est = Math.max(400, Math.round(((S.money || 0) * 0.40) / 10) * 10);
+  const nm = (lot && lot.tier && lot.tier.name) || '旧木匣 · 杂件';
+  AUC_TUT_OFFER = {
+    tier: { name: nm, base: Math.max(60, Math.round(est * 0.45 / 10) * 10), est: [est, est] },
+    est: est,
+    art: (lot && lot.art) || '',
+    gtag: '<span class="tag y">教学场 · 东西不贵</span>',
+    tut: true, used: false
+  };
+  return AUC_TUT_OFFER;
+}
+function startAucTut(quiet){
+  if(!aucTutReady()) return;
+  const offer = aucTutPrepare();
+  if(quiet){ AUC_TUT_OFFER = null; startAuction(offer); return; }
+  aucTutIntro(offer);
+}
+/* V4.76：教学说明从「在场内下方挂一条提示」改成开场弹窗——看清楚了再开拍，不占场内版面 */
+function aucTutIntro(offer){
+  const o = offer || AUC_TUT_OFFER;
+  if(!o) return;
+  flash('老陈的场子',
+    '<div class="center" style="font-size:15px;margin:2px 0 4px">' + o.tier.name + '</div>' +
+    '<div class="center sub" style="margin-bottom:12px">图录价 ' + money(o.est) + ' · 就两个熟人在场</div>' +
+    '<div class="tuthint" style="margin:0 0 14px">第一次来，先教你一手：<b>别只盯价，盯人</b>。' +
+      '小动作比嘴上说的准——谁开始收拾东西、谁的手慢下来，谁就是撑不住了。那时候再压一口，东西就是你的。</div>' +
+    '<button class="btn" onclick="aucTutGo()">开始了</button>' +
+    '<button class="btn ghost" onclick="aucTutLater()">再等等</button>');
+}
+function aucTutGo(){
+  const o = AUC_TUT_OFFER; AUC_TUT_OFFER = null;
+  closeMask();
+  if(o) setTimeout(function(){ startAuction(o); }, 60);
+}
+function aucTutLater(){ AUC_TUT_OFFER = null; closeMask(); }
+let _aucNudgeT = 0;
+function aucTutNudgeLater(ms){
+  clearTimeout(_aucNudgeT);
+  _aucNudgeT = setTimeout(aucTutNudge, ms || 900);
+}
+/* V4.76：开完第二个箱直接把「今天有一场小的」弹出来，不用玩家自己去地图上翻卡片 */
+function aucTutNudge(){
+  if(!aucTutReady() || S.aucTutNudged) return;
+  const mk = document.getElementById('mask');
+  if(mk && !mk.classList.contains('hide')) return;      /* 有别弹层压着，等它关 */
+  if(typeof TUT !== 'undefined' && TUT.on) return;      /* 新手引导期间不插队 */
+  if(S.auction && !S.auction.done) return;              /* 正在拍就别插队 */
+  S.aucTutNudged = 1; saveGame();
+  sfx('click');
+  const o = aucTutPrepare();
+  flash('老陈今天出手一件货',
+    '<div class="center" style="font-size:15px;margin:2px 0 4px">' + o.art + ' ' + o.tier.name + '</div>' +
+    '<div class="center sub" style="margin-bottom:12px">图录价 ' + money(o.est) + ' · 就两三个熟人，正好练手</div>' +
+    '<div class="tuthint" style="margin:0 0 14px">第一次来，先教一手：<b>别只盯价，盯人</b>。' +
+      '小动作比嘴上说的准——谁开始收拾东西、谁的手慢下来，谁就是撑不住了。那时候再压一口，东西就是你的。</div>' +
+    '<button class="btn" onclick="aucTutNow()">去看看这件</button>' +
+    '<button class="btn ghost" onclick="closeMask()">先拆箱子，回头再去</button>');
+}
+function aucTutNow(){
+  closeMask();
+  switchTab('auction');
+  setTimeout(function(){ startAucTut(true); }, 80);   /* 要点已在弹窗里讲过，进去直接开拍 */
+}
 function nextAuctionDay(from){
   const d0 = from || S.day || 1;
   for(let i = 0; i < AUCTION_EVERY + 3; i++){ if(isAuctionDayAt(d0 + i)) return d0 + i; }
@@ -3324,7 +4269,8 @@ function rollOffers(){
 }
 
 function startAuction(offer){
-  if(!isAuctionDay() || offer.used) return;
+  if((!isAuctionDay() && !offer.tut) || offer.used) return;
+  const tut = !!offer.tut;
   const t = offer.tier;
   /* 拍卖无保证金，落槌才付成交价； 机遇限时折扣仍生效 */
   const disc = (S.discount || 1) * (offer.trap ? 0.5 : 1);
@@ -3338,7 +4284,9 @@ function startAuction(offer){
   const agLv = (S.talentLv && S.talentLv.agent) || 1;
   const capMult = (hasTalent('agent') ? [0.9,0.87,0.84][agLv-1] : 1) *
                   (eq('bargain') ? 0.93 : 1) * (hasBond('pick') ? 0.95 : 1);
-  const ais = AI_TYPES.map((a, ai) => {
+  /* 教学局只放两个对手：保守李姐 + 捡漏阿飞，两种小动作刚好对照着看 */
+  const aiPool = tut ? [AI_TYPES[1], AI_TYPES[2]] : AI_TYPES;
+  const ais = aiPool.map((a, ai) => {
     /* 每个 AI 有自己的一杆秤：按各自估值误差出价，可能看走眼，不等于真实价值 */
     const aiEst = offer.est * (offer.big ? rnd(0.82, 1.08) : rnd(0.70, 1.12));
     /* m.aiBoost 只有部分地图定义过，缺省必须兜底 0——否则 1+undefined = NaN */
@@ -3359,15 +4307,25 @@ function startAuction(offer){
   /* V4.63 节奏：前期别一轮赶走一片——头两轮满场，之后一轮走一个，玩家有来有回；
      中后期一轮走一个，最后一位留着单挑。绝不同一轮走两三个 */
   const rank = ais.map(function(a,i){ return i; }).sort(function(x,y){ return ais[x].cap - ais[y].cap; });
-  const pace = (earlyStage() || (S.day || 1) <= 5) ? [2,3,4,5,99] : [1,2,3,4,99];
+  /* V4.75：教学局只有 2 个对手，节奏表/托底表都得按在场人数截断，否则 rank[i] 越界 */
+  const pace = ((earlyStage() || (S.day || 1) <= 5) ? [2,3,4,5,99] : [1,2,3,4,99]).slice(0, ais.length);
   pace.forEach(function(at, pos){ ais[rank[pos]].exitAt = at; });
   /* 心理价托底：早退的也得跟到图录估值的五成半，留到最后的那个得敢跟到 1.15 倍——
      否则一加价全场顶不动，价格纹丝不动，拍卖就成了走过场 */
-  const floors = offer.legend ? [0.58, 0.64, 0.74, 0.84, 0.98] : [0.55, 0.55, 0.75, 0.95, 1.15];
+  const floors = (offer.legend ? [0.58, 0.64, 0.74, 0.84, 0.98] : [0.55, 0.55, 0.75, 0.95, 1.15]).slice(0, ais.length);
   floors.forEach(function(fl, pos){
     if(offer.big) return;   /* 压轴件按档位定心理价，不再额外托底 */
     ais[rank[pos]].cap = Math.max(ais[rank[pos]].cap, offer.est * fl);
   });
+  /* 教学局：李姐撑到图录六成二、第三口退；阿飞五成五、第二口就撤。
+     压过六成二就归你——但得先看出她顶不住了 */
+  if(tut){
+    ais.forEach(function(a, i){ a.exitAt = (i === 0 ? 3 : 2); });
+    /* 直接定死，不再取 min——教学局要的是可复现：她一定撑到六成二，也一定在第三口让 */
+    ais[0].cap = Math.max(base * 1.06, offer.est * 0.62);
+    ais[1].cap = Math.max(base * 1.03, offer.est * 0.55);
+    S.aucTut = 1;   /* 进来就算用过：不重复弹，也不影响第 3 天正常开市 */
+  }
 
   S.auction = {
     map:S.map, tier:t, est:offer.est, price:base, leader:'none', fee:0, trap:!!offer.trap, hot:!!offer.hot, big:!!offer.big,
@@ -3376,8 +4334,14 @@ function startAuction(offer){
     usedSkills:{},
     ais: ais,
     round:0, phase:'ready', duelCalls:0, stretch:0, _oi: S.offers.indexOf(offer),
-    done:false, busy:false, paused:false, reveal:false, accurate:false
+    done:false, busy:false, paused:false, reveal:false, accurate:false, tut:tut
   };
+  /* V4.75 场边闲话：挑心理价最高的那位（这一场最难缠的），说一句他的来历 */
+  (function(){
+    let k = 0;
+    ais.forEach(function(a, i){ if(a.cap > ais[k].cap) k = i; });
+    S.auction.bg = { name: ais[k].name, txt: pick(AI_BG[ais[k].style] || AI_BG['保守']) };
+  })();
   rollTells(S.auction);   /* V4.66：开拍就让人先露一次相 */
   if(offer.legend) say('传世：【' + offer.tier.name + '】· 图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。行里说，这件东西上一次露面，是三十年前。');
   else if(offer.uniq) say('孤品：【' + offer.tier.name + '】· 世上仅此一件，图录估值 ' + money(offer.est) + '，起拍 ' + money(base) + '。');
@@ -3486,7 +4450,10 @@ function playerBid(amount){
     p = Math.max(0, Math.min(0.62, p));
     if(alive.length && !A.stretch && Math.random() < p){
       /* 咬一口：越过自己的心理价再顶一格。就这一口，你再加他必退 */
-      const capNow = Math.round(S.money * 0.95);
+      /* V4.94 咬牙也要看货值：顶价上限同时锚「手头现金 95%」与「估值 ×2.6」。
+         只锚现金的话，现金一多（测试版无限资金 / 后期大款），300 万的东西喊 1 亿
+         它还咬牙顶 1.1 亿——出价彻底脱离货值，玩家怎么喊都拿不下来 */
+      const capNow = Math.round(Math.min(S.money * 0.95, A.est * 2.6));
       let up = Math.round(A.price * rnd(1.05, 1.18));
       if(up > capNow) up = capNow;
       if(up > A.price){
@@ -3497,10 +4464,14 @@ function playerBid(amount){
         fight.cap = up; fight.stretched = true; A.stretch = 1;
         fight.exitAt = 99;   /* 顶了这一口就不会同回合被“到点收手”赶下场 */
         A.price = up; A.leader = A.ais.indexOf(fight);
-        say(fight.name + ' 盯着你看了两秒，又把手举起来：' + money(up) + '——他往上顶了。');
+        say(fight.name + ' 盯着你看了两秒，又把手举起来：' + money(up) + '——他往上顶了。这口跟不跟，你来定。');
         sfx('bid'); if(navigator.vibrate) navigator.vibrate(12);
-        renderAucLite();
-        setTimeout(aiRound, 700);
+        /* V4.73 修复：反咬后绝不能自动进 AI 回合——单挑阶段 AI 会按“第二口必退”当场收手，
+           落槌判给作为最高价的 AI，玩家连还口的机会都没有。这里直接交还操作权：
+           你跟，他就退、你赢；你不跟，才算他的 */
+        A.busy = false; A.phase = 'run'; A.dead = 0;
+        rollTells(A);
+        renderAll();
         return;
       }
     }
@@ -3761,7 +4732,8 @@ function revealLot(A0){
   if(!A) return;
   const _lm = rollLotMult(true);
   /* 孤品是「这一件东西」，不是赌货：真实价值就按图录价算，抢高了才亏 */
-  const mult = A.uniq ? 1 : (A.big ? rollBigMult() : (1 + (_lm - 1) * mapLotK()));
+  /* V4.75 教学局不掉坑：第一次拍东西就撞上看走眼，学不到东西，只剩挫败 */
+  const mult = A.tut ? rnd(1.05, 1.45) : (A.uniq ? 1 : (A.big ? rollBigMult() : (1 + (_lm - 1) * mapLotK())));
   /* 老友班底：老师傅掌眼 + 经纪人谈价，鉴定出的真实价值更体面 */
   const value = Math.max(5, Math.round(A.est * mult * (hasBond('friends') ? 1.05 : 1)));
   const profit = value - A.price;
@@ -3783,7 +4755,7 @@ function revealLot(A0){
     if(prevStreak >= 2){ S.stats.recover = (S.stats.recover||0) + 1; say('触底反弹：连亏 ' + prevStreak + ' 场后终于翻本！'); }
     S.streak = 0;
   }
-  dexDiscover(A.tier.name);
+  dexDiscover(A.tier.name, '拍卖行 · 落槌成交');
   if(mult >= 25){ sfx('rare'); celebrate(); }
   else if(profit >= 0) sfx('win');
   else sfx('lose');
@@ -3952,6 +4924,12 @@ const TUT_DONE =
 function tutStart(){
   TUT.on = true; TUT.i = 0;
   S.tut = 1; saveGame();
+  /* V4.68：实时追踪——用户滚动、内容重排时，挖洞与气泡始终跟着目标走 */
+  if(!TUT._track){
+    window.addEventListener('scroll', tutTrack, true);
+    window.addEventListener('resize', tutTrack);
+    TUT._track = setInterval(tutTrack, 260);
+  }
   tutPaint();
 }
 function tutGo(i, retry){
@@ -3964,15 +4942,18 @@ function tutGo(i, retry){
   }
   TUT.i = i;
   if(probe){
+    /* V4.67：不管目标在不在视口内，一律把它滚到屏幕中间——「要开的东西」永远居中，气泡跟在旁边 */
     const r = probe.getBoundingClientRect();
-    if(r.top < 70 || r.bottom > window.innerHeight - 90){
+    const mid = window.innerHeight * 0.5;
+    if(Math.abs((r.top + r.height / 2) - mid) > 48 || r.top < 70 || r.bottom > window.innerHeight - 90){
       try{ probe.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){ try{ probe.scrollIntoView(); }catch(_){} }
-      setTimeout(tutPaint, 340); return;
+      setTimeout(tutPaint, 380); return;
     }
   }
   tutPaint();
 }
 function tutPause(){
+  if(TUT._track){ clearInterval(TUT._track); TUT._track = null; }
   const e = document.getElementById('tut');
   if(e){ e.classList.add('hide'); e.innerHTML = ''; }
 }
@@ -4017,20 +4998,59 @@ function tutPaint(){
   const y = Math.max(6, r.top - P);
   const w = Math.min(window.innerWidth - 12, r.width + P * 2);
   const h = Math.min(window.innerHeight - 12, r.height + P * 2);
-  const above = (y + h) > window.innerHeight * 0.58;
-  const tipPos = above
-    ? 'bottom:' + (window.innerHeight - y + 14) + 'px'
-    : 'top:' + (y + h + 14) + 'px';
 
+  /* V4.67：气泡永远完整可见，优先贴在高亮目标旁边（下 → 上），不再钉死在屏幕底 */
   el.innerHTML =
     '<div class="tut-block"></div>' +
     '<div class="tut-hole" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px"></div>' +
     '<div class="tut-tap" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px" onclick="tutClick()"></div>' +
-    '<div class="tut-tip" style="left:14px;right:14px;' + tipPos + '">' +
+    '<div class="tut-tip" style="left:14px;top:-9999px;right:auto;width:auto;max-width:min(320px,calc(100% - 28px))">' +
       '<div class="tstep">第 ' + TUT.i + ' / 3 步</div>' + (TUT_TIPS[st.k] || '') +
     '</div>' +
     '<button class="tut-skip" onclick="tutSkip()">跳过指引</button>';
+  const tip = el.querySelector('.tut-tip');
+  const th = tip ? tip.offsetHeight : 110;
+  let ty;
+  if(y + h + 14 + th <= window.innerHeight - 12) ty = y + h + 14;                       /* 目标下方放得下 */
+  else if(y - 14 - th >= 64) ty = y - 14 - th;                                          /* 放上方 */
+  else ty = Math.max(64, window.innerHeight - th - 12);                                 /* 兜底：贴底但完整 */
+  if(tip){ tip.style.top = ty + 'px'; }
   el.classList.remove('hide');
+}
+
+/* V4.68：只挪洞和气泡的位置，不重建 DOM——滚动/重排时每 260ms 校正一次 */
+function tutTrack(){
+  if(!TUT.on) return;
+  const st = TUT_STEPS[TUT.i];
+  if(!st || !st.sel) return;
+  const el = document.getElementById('tut');
+  if(!el || el.classList.contains('hide') || !el.querySelector('.tut-hole')) return;
+  const tgt = document.querySelector(st.sel);
+  if(!tgt) return;
+  const r = tgt.getBoundingClientRect();
+  if(!r.width || !r.height) return;
+  const hole = el.querySelector('.tut-hole');
+  const tap = el.querySelector('.tut-tap');
+  const tip = el.querySelector('.tut-tip');
+  const P = 8;
+  const x = Math.max(6, r.left - P);
+  const y = Math.max(6, r.top - P);
+  const w = Math.min(window.innerWidth - 12, r.width + P * 2);
+  const h = Math.min(window.innerHeight - 12, r.height + P * 2);
+  hole.style.left = x + 'px'; hole.style.top = y + 'px';
+  hole.style.width = w + 'px'; hole.style.height = h + 'px';
+  if(tap){
+    tap.style.left = x + 'px'; tap.style.top = y + 'px';
+    tap.style.width = w + 'px'; tap.style.height = h + 'px';
+  }
+  if(tip){
+    const th = tip.offsetHeight || 110;
+    let ty;
+    if(y + h + 14 + th <= window.innerHeight - 12) ty = y + h + 14;
+    else if(y - 14 - th >= 64) ty = y - 14 - th;
+    else ty = Math.max(64, window.innerHeight - th - 12);
+    tip.style.top = ty + 'px';
+  }
 }
 
 /* 开张第一天的指引入口：老档、已拆过箱的一律不打扰 */
@@ -4070,7 +5090,7 @@ function renameGo(){
 /* 园区场景热区：坐标按园区图上各建筑实际位置（图内百分比，layoutPark 换算成像素） */
 const PARK_HOTS = [
   { k:'courier', x:34, y:25, n:'快递驿站',  s:()=>'拆包裹 · 今日 '+(S.boxUsed||0)+'/'+boxCap() },
-  { k:'auction', x:72, y:48, n:'拍卖行',    s:()=>isAuctionDay()?'今日开市':((S.day||1) < AUCTION_START_DAY ? '第 '+AUCTION_START_DAY+' 天开市' : '休市中'), lock:()=>(S.day||1) < AUCTION_START_DAY },
+  { k:'auction', x:72, y:48, n:'拍卖行',    s:()=>isAuctionDay()?'今日开市':(aucTutReady()?'老陈有件货今天出手':((S.day||1) < AUCTION_START_DAY ? '第 '+AUCTION_START_DAY+' 天开市' : '休市中')), lock:()=>!isAuctionDay() && !aucTutReady() },
   { k:'museum',  x:24, y:62, n:'博物馆',    s:()=>museumOpen() ? '日票 '+money(ticketPay())+'/天' : '未开张', lock:()=>!museumOpen() },
   { k:'invest',  x:76, y:74, n:'交易所',    s:()=>investUnlocked()?'股票·基金·房产':'未解锁', lock:()=>!investUnlocked() },
   { k:'store',   x:51, y:83, n:'私人库房',  s:()=>S.store.length+'/'+S.storeCap+' 件囤货' }
@@ -4155,6 +5175,7 @@ function openMuseum(act, arg){
   if(first){
     track('museum_open', true);
     say('民俗博物馆开张了 · 往后捐进来的藏品按日生门票', true);
+    beat('door');
     sfx('win');
   }
   closeMask();
@@ -4184,7 +5205,24 @@ function renderHall(){
         '<div class="me-shadow"></div>' +
       '</div>' +
     '</div>' +
+    milYardHTML() +
     '<p class="sub center" style="margin:0">点建筑进入 · 点小人换装</p>';
+}
+/* V4.71 院里的整机陈列（园区页） */
+function milYardHTML(){
+  const keeps = PART_SETS.filter(function(s){
+    return S.mil && S.mil[s.k] && S.mil[s.k].state === 'keep';
+  });
+  if(!keeps.length) return '';
+  return '<div class="card mil-yard" style="margin-top:12px"><h3>院里的家伙 <span class="tag y">镇宅</span></h3>' +
+    '<p class="sub" style="margin:0 0 8px">有它在，街面上的人都绕着走——失窃类事件不会再发生。</p>' +
+    '<div class="mil-row">' + keeps.map(function(s){
+      const rec = S.mil[s.k];
+      return '<div class="mil-cell" onclick="milView(\'' + s.k + '\')">' +
+        '<img src="' + (PHOTO[PART_PHOTO[s.out] || 'weapon'] || '') + '" alt="">' +
+        '<b>' + s.n + (rec.n > 1 ? ' ×' + rec.n : '') + '</b>' +
+        '<span>估值 ' + money(rec.val) + '</span></div>';
+    }).join('') + '</div></div>';
 }
 /* 按 object-fit:cover 的实际缩放把热区/小人钉到图上正确的建筑位置 */
 function layoutPark(){
@@ -4617,6 +5655,13 @@ function secInit(){
     if(typeof x.dayGap !== 'number') x.dayGap = 0;
     if(typeof x.fraud !== 'number') x.fraud = 0;
     if(!(x.price > 0)) x.price = rnd(8, 40);
+    /* V4.93 开盘三件套兜底：新档首日/旧档缺当日开高低与昨收时按现价补齐，
+       否则涨跌无基准，「今日 +0.00%」与大盘看板 0上涨 0下跌 40平盘 恒成立 */
+    if(!(x.dayOpen > 0)) x.dayOpen = x.price;
+    if(!(x.dayHi > 0)) x.dayHi = x.dayOpen;
+    if(!(x.dayLo > 0)) x.dayLo = x.dayOpen;
+    S.secPrev = S.secPrev || {};
+    if(!(S.secPrev[x.code] > 0)) S.secPrev[x.code] = x.price;
     /* V4.40 旧档补股息：港股/美股按板块底子补，主板按原规则重摇 */
     if(typeof x.div !== 'number'){
       const m = SEC_META[x.sec] || {};
@@ -5057,11 +6102,11 @@ function feeLineOf(x, act){
   }
   if(x.sec === 'hk')
     return (buy ? '按实时价买入' : '按实时价卖出') + '：佣金万 2.5（最低 5 元）+ 印花税 0.1% + 交易费/征费/结算费，' +
-           '港股一来一回约 0.46%。' + (buy ? ' T+1，今天买的明天才卖得掉。' : '');
+           '港股一来一回约 0.46%。' + (buy ? ' T+0，当日可卖。' : '');
   if(x.sec === 'us')
-    return (buy ? '零佣金买入' : '零佣金卖出，只收 SEC 费与 TAF，合计约 0.003%') + '，另有冲击滑点。' + (buy ? ' T+1。' : '');
+    return (buy ? '零佣金买入' : '零佣金卖出，只收 SEC 费与 TAF，合计约 0.003%') + '，另有冲击滑点。' + (buy ? ' T+0，当日可卖。' : '');
   return (buy ? '按实时价买入：佣金万 2.5（最低 5 元）+ 过户费万 0.1。' : '按实时价卖出：佣金万 2.5（最低 5 元）+ 过户费 + 印花税 0.05%。') +
-         (buy ? ' 今天买的，明天才能卖（T+1）。' : ' 成交后现金立即到账。');
+         (buy ? ' T+0，当日买入当日可卖。' : ' 成交后现金立即到账。');
 }
 /* 费率表：把所有收费项一次讲清楚，写明「哪几类收、收多少」 */
 function feeSheet(){
@@ -5078,10 +6123,10 @@ function feeSheet(){
       row('指数增强', '申购 0.12%；赎回阶梯同上', '申 0.12%') +
       row('稳健配置', '申购 0.08%；赎回 <7 天 1.5%，7~30 天 0.1%，30 天以上免', '申 0.08%') +
       '<div class="sub" style="margin-top:10px;line-height:1.9;text-align:left">' +
-        '· 除了明面上的费，还有<b>冲击滑点</b>：盘子越小、单子越大，成交价越差（上限 0.6%），它压在成交价里，不单列。<br>' +
+        '· 除了明面上的费，还有<b>冲击成本</b>：盘子越小、单子越大，成交价越差；钱再大一点，这笔单本身就会把股价推上去/砸下来（单笔上限 5%），盘口上看得见。<br>' +
         '· <b>基金赎回费按份额加权持有天数算</b>：长期底仓不会因为一次小额补仓被整仓按短期罚。<br>' +
         '· 吃息一族称号：港美股交易费 8 折。<br>' +
-        '· 高频来回做 T 光成本就吃掉大半利润，这是有意为之——现实里也这样。' +
+        '· T+0 当日可卖，来回做 T 的成本不高；但方向做反照样亏——短线靠跟资金流，不是靠刷次数。' +
       '</div>' +
     '</div>' +
     '<button class="btn" onclick="closeMask()">知道了</button>');
@@ -5089,7 +6134,7 @@ function feeSheet(){
 function holdSellable(code){
   const h = (S.hold || {})[code];
   if(!h || !h.shares) return 0;
-  return Math.max(0, h.shares - (h.t1 || 0));
+  return h.shares;   /* V4.98 T+0：当日买入当日可卖 */
 }
 /* 冲击成本：盘子越小、单子越大，成交价越差；基金按净值成交，没有滑点 */
 function slipOf(x, amt){
@@ -5131,7 +6176,6 @@ function tradeSec(code, act, pct){
   const maxAmt = tradeMaxAmt(x, act);
   if(maxAmt < 100){
     if(isBuy) say('钱不够，至少 ¥100');
-    else if(!isFund && holdSharesOf(code) > 0) say('这些股今天是买的，T+1 要等明天才能卖');
     else say(isFund ? '没有可赎回的份额' : '没有可卖出的持仓');
     return;
   }
@@ -5221,18 +6265,19 @@ function tradeGo(code, act, pct, absAmt){
     /* 成本含手续费：这钱是真花出去的，浮盈浮亏要按含费成本算 */
     h.cost = (h.cost * oldSh + amt) / (oldSh + q.sh);
     /* db = 当日收益基准：新买的份额从买入价起算，买入动作本身不制造「今日涨跌」 */
-    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + x.price * q.sh) / (oldSh + q.sh) : x.price;
+    h.db = (oldSh > 0 && h.db != null) ? (h.db * oldSh + q.px * q.sh) / (oldSh + q.sh) : q.px;
     h.shares += q.sh;
-    h.t1 = (h.t1 || 0) + q.sh;                 /* 今天买的，锁到明天 */
+    h.t1 = 0;                                  /* V4.98 T+0：当日买入当日可卖 */
     S.money -= amt;
+    const impTxt = applyImpact(x, amt, '你');   /* V4.98：你的单子够大，就把价格推上去 */
     say('买入 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，' + money(amt) +
       (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
-      '，现金 ' + money(cash) + ' → ' + money(S.money));
+      '，现金 ' + money(cash) + ' → ' + money(S.money) + impTxt);
   } else {
     const h = S.hold[code];
     if(!h || !h.shares){ closeMask(); return; }
     const avail = isFund ? h.shares : holdSellable(code);
-    if(!(avail > 0)){ say('这些股今天是买的，T+1 要等明天才能卖'); closeMask(); return; }
+    if(!(avail > 0)){ say('没有可卖出的持仓'); closeMask(); return; }
     const want = Math.round(absAmt > 0 ? absAmt : h.shares * x.price * pct);
     const q = tradeQuote(x, act, Math.min(want, Math.floor(avail * x.price)));
     if(!(q.sh > 0)){ closeMask(); return; }
@@ -5241,9 +6286,10 @@ function tradeGo(code, act, pct, absAmt){
     h.shares -= q.sh;
     if(h.shares < 0.0001){ delete S.hold[code]; }
     S.money += q.get;
+    const impTxt2 = applyImpact(x, -Math.round(q.get), '你');   /* V4.98：砸盘也会把价格打下去 */
     say('卖出 ' + x.name + ' ' + fmtSh(q.sh) + (isFund ? ' 份' : ' 股') + '，到账 ' + money(q.get) +
       (q.fee > 0 ? '（' + feeBrief(q) + '，合计 ' + money2(q.fee) + '）' : '（零费用）') +
-      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '，现金 ' + money(cash) + ' → ' + money(S.money));
+      '，' + (pf >= 0 ? '盈利 +' : '亏损 -') + money(Math.abs(pf)) + '，现金 ' + money(cash) + ' → ' + money(S.money) + impTxt2);
   }
   if(isFund) useFundOp();
   closeMask(); renderAll();
@@ -5366,6 +6412,7 @@ function renderInvest(){
         }).join('') +
       '</div>' +
     '</div></div>' +
+    '<div class="card" id="flow-card">' + flowCardInner() + '</div>' +
     '<div id="board-slot">' + boardHTML(boardData()) + '</div>' +
     '<div class="card"><h3>消息面 <span class="tag" style="font-size:10px">盘中也会更新</span></h3>' +
       '<div id="newsfeed">' +
@@ -5439,8 +6486,7 @@ function renderInvest(){
             : (x.halt
               ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#c8a24a">停牌</span>'
               : (x.st ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#e05a4a;border-color:#e05a4a">退市风险</span>' : ''));
-          const lockTxt = (h && h.t1 > 0 && x.kind === 'stock')
-            ? ' <span class="tag" style="font-size:10px;padding:0 4px;color:#c8a24a;border-color:#7a6a45">锁 ' + fmtSh(h.t1) + ' 股</span>' : '';
+          const lockTxt = '';   /* V4.98 T+0：不再有锁仓 */
           return '<div class="item"><span><b' + (x.delist ? ' style="color:#8a8272;text-decoration:line-through"' : '') + '>' + nm + '</b>' + flag +
             (fk ? ' <span class="tag" style="font-size:10.5px;padding:0 4px">' + fk.suf.slice(0,2) + '</span>' : '') +
             (held ? ' <span class="tag y" data-hold="' + x.code + '">持仓 ' + money(held) + '</span>' : '') + lockTxt +
@@ -5479,7 +6525,8 @@ function renderInvest(){
       SECTORS.find(s=>s.k===S.bigMove.sec).n + ' 单日' + (S.bigMove.up ? '大涨' : '大跌') + ' ' +
       (S.bigMove.mag>0?'+':'') + Math.round(S.bigMove.mag*100) + '%，该板块个股同步异动。</p></div>' : '') +
     (S.news ? '<div class="card"><h3>' + (S.news.up ? '利好' : '利空') + '</h3><p>' + S.news.txt +
-      '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p></div>' : '') +
+      '（' + SECTORS.find(s=>s.k===S.news.sec).n + ' ' + (S.news.mag>0?'+':'') + Math.round(S.news.mag*100) + '% 级别波动）</p>' +
+      '<p class="sub">新闻冲击只在<b>次日开盘价里一次性兑现</b>（基金当日净值生效）；开盘后这只票仍按自己的趋势和波动走——同板块也可能高开低走，不是利好就全天涨。</p></div>' : '') +
     '<div class="card notice"><h3>资产路线参考</h3>' +
       '<p class="sub">稳健 · 房产｜博弈 · 股票基金｜均衡 · 各半</p></div>';
   el.innerHTML = html;
@@ -5488,14 +6535,22 @@ function renderInvest(){
 }
 function secIndexHist(){
   const n = 30, out = [];
-  for(let i = 0; i < n; i++) out.push(100);
   /* 用所有股票历史合成一个指数感 */
-  const len = Math.max.apply(null, ALL_SEC.map(x => (x.hist||[]).length).concat([2]));
+  const alive = ALL_SEC.filter(x => x.kind === 'stock' && !x.delist);
+  const len = Math.max.apply(null, alive.map(x => (x.hist||[]).length).concat([2]));
+  /* V4.97 修假悬崖：旧版缺历史的点填占位符 100，新档只有两三天真实数据时，
+     图上就是「27 天假 100 平台 + 断崖跳到真实价」——看着像大盘暴跌 67%，
+     其实什么都没发生。改为用最早的真实值回填左侧，画成平线 */
+  for(let i = 0; i < n; i++) out.push(null);
   for(let i = 0; i < Math.min(len, n); i++){
     let s = 0, c = 0;
-    ALL_SEC.forEach(x => { const h = x.hist||[]; if(h.length >= i+1){ s += h[h.length-i-1]; c++; } });
-    out[n - Math.min(len,n) + i] = c ? s/c : 100;
+    alive.forEach(x => { const h = x.hist||[]; if(h.length >= i+1){ s += h[h.length-i-1]; c++; } });
+    out[n - Math.min(len,n) + i] = c ? s/c : null;
   }
+  let first = null;
+  for(let i = 0; i < n; i++){ if(out[i] != null){ first = out[i]; break; } }
+  if(first == null) first = 100;
+  for(let i = 0; i < n; i++){ if(out[i] == null) out[i] = first; }
   return out;
 }
 function invHoldValue(){
@@ -5516,7 +6571,8 @@ function secPrevOf(x){
   const p = (S.secPrev && S.secPrev[x.code]);
   if(typeof p === 'number' && p > 0) return p;
   const h = x.hist || [];
-  return h.length > 1 ? h[h.length-2] : x.price;
+  if(h.length > 1) return h[h.length-2];
+  return (x.dayOpen > 0) ? x.dayOpen : x.price;   /* V4.93 新档首日无昨收：按今日开盘起算涨跌 */
 }
 /* 今日涨跌：按「昨收价 × 持仓」加权，只反映价格变动——买入/卖出不会制造假涨幅 */
 function holdDayChg(){
@@ -5661,6 +6717,111 @@ function paintSessBar(){
     ? '今日已收盘 · 回园区打烊，进下一个交易日'
     : '实时价每 10 秒跳动 · 一天 ' + TICKS_PER_DAY + ' 个盘口，走完即收盘';
 }
+/* ===================== V4.98 市场生态：资金流 · 机构对手盘 · 冲击 · T+0 =====================
+   短线能不能做，看两件事：钱往哪儿流、大单推不推得动价格。旧版两样都没有——
+   板块纯随机漂移，玩家的单子只吃滑点不推动价格，于是「买入就跌」成了必然观感。
+   ① 板块资金流：每 10 秒演化，动量延续 + 噪声 + 主线/牛熊偏置，推着板块内个股同向走；
+   ② 机构对手盘：北向/量化/公募/游资四路角色真金白银扫货砸盘，做全日内的波动；
+   ③ 冲击落地：单子按「金额 ÷ 流通盘」推动现价（不越过涨跌停），钱够大就真能拉抬/砸盘；
+   ④ T+0：当日买当日可卖，短线才成立。 */
+function flowState(){
+  if(!S.flows || S.flows.d !== S.day) S.flows = { d:S.day, by:{}, tv:{} };
+  if(!S.flows.by) S.flows.by = {};
+  if(!S.flows.tv) S.flows.tv = {};
+  SECTORS.forEach(function(s){ if(typeof S.flows.by[s.k] !== 'number') S.flows.by[s.k] = 0; });
+  return S.flows;
+}
+function flowOf(k){ return flowState().by[k] || 0; }
+/* 相对资金流：股市是存量博弈——钱从A板块流出才有钱进B板块。
+   只看绝对流入会让全市场普涨（实测 300 天均价从 40 涨到 132），
+   所以行为判定一律用「本板块 - 全市场均值」，总量只用于展示 */
+function flowBiasOf(k){
+  const F = flowState();
+  const vals = SECTORS.map(function(s){ return F.by[s.k] || 0; });
+  const mean = vals.reduce(function(a, b){ return a + b; }, 0) / Math.max(1, vals.length);
+  return (F.by[k] || 0) - mean;
+}
+/* 资金流演化：主线/升温吸金、退潮失血，牛熊再叠一层；带动量延续，方向不会一秒一变 */
+function stepFlows(){
+  const F = flowState(), ph = S.mktPhase || { type:'side' };
+  SECTORS.forEach(function(s){
+    const role = (S.secRole && S.secRole[s.k]) || 'flat';
+    let bias = role === 'main' ? 0.16 : (role === 'hot' ? 0.08 : (role === 'cold' ? -0.12 : 0));
+    if(ph.type === 'bull') bias += 0.05; else if(ph.type === 'bear') bias -= 0.06;
+    const unit = 9e7 * (0.6 + s.vol * 4);                   /* 单盘口资金基数：几千万到一亿出头 */
+    const d = unit * (bias + rnd(-1, 1) * 0.85) + (F.tv[s.k] || 0) * 0.4;
+    F.by[s.k] = (F.by[s.k] || 0) * 0.988 + d;
+    F.tv[s.k] = d;
+  });
+}
+/* 大单冲击：signedAmt > 0 买入推高，< 0 卖出砸低。返回给玩家看的一句文案 */
+function applyImpact(x, signedAmt, who){
+  if(!x || x.kind === 'fund' || x.delist || x.halt) return '';
+  const mv = x.mv > 0 ? x.mv : 6e8;
+  let imp = signedAmt / mv * 0.35;
+  imp = Math.max(-0.05, Math.min(0.05, imp));                /* 单笔最多推动 5%，再多就成操纵了 */
+  if(!imp) return '';
+  const lim = x.fraud > 0 ? 0.10 : (x.st ? 0.05 : 0.10);
+  const d0 = x.dayOpen > 0 ? x.dayOpen : x.price;
+  const hi = d0 * (1 + lim), lo = d0 * (1 - lim);
+  let np = x.price * (1 + imp);
+  if(np > hi) np = Math.max(hi, x.price);
+  if(np < lo) np = Math.min(lo, x.price);
+  x.price = Math.max(0.12, np);
+  if(!(x.dayHi > 0) || x.price > x.dayHi) x.dayHi = x.price;
+  if(!(x.dayLo > 0) || x.price < x.dayLo) x.dayLo = x.price;
+  /* V4.98 只有玩家的真金白银写回资金流；机构成交不写回，
+     否则会形成「买→流入↑→更多买」的棘轮，把全市场单向推高（实测 60 天 +23%） */
+  if(who === '你'){
+    const F = flowState();
+    F.by[x.sec] = (F.by[x.sec] || 0) + signedAmt;
+  }
+  if(who === '你') return '　（这一笔把股价' + (imp > 0 ? '推高' : '压低') + ' ' + Math.abs(imp * 100).toFixed(1) + '%，冲击已计入盘口）';
+  return '';
+}
+/* 机构对手盘：四路角色各有性格，顺着资金流方向出手，fade 越高越喜欢逆着短线情绪做 */
+const AI_TRADERS = [
+  { n:'北向资金', size:[0.003, 0.008], fade:0.35 },
+  { n:'量化私募', size:[0.0015, 0.004], fade:0.55 },
+  { n:'公募调仓', size:[0.002, 0.006], fade:0.30 },
+  { n:'游资·老赵', size:[0.005, 0.014], fade:0.15 }
+];
+function aiTraderTick(){
+  if(Math.random() > 0.6) return;                            /* 不是每个盘口都有人出手 */
+  const F = flowState();
+  const ranked = SECTORS.map(function(s){ return { s:s, f:F.by[s.k] || 0 }; })
+                         .sort(function(a, b){ return Math.abs(b.f) - Math.abs(a.f); });
+  const sec = (Math.random() < 0.62 ? ranked[0].s : pick(SECTORS));
+  const pool = ALL_SEC.filter(function(y){ return y.sec === sec.k && y.kind === 'stock' && !y.delist && !y.halt; });
+  if(!pool.length) return;
+  const who = pick(AI_TRADERS);
+  const x = pick(pool);
+  const flowDir = flowBiasOf(sec.k) >= 0 ? 1 : -1;   /* 按相对资金流定方向，避免全市场一起买 */
+  const buy = Math.random() < 0.5 + flowDir * (1 - who.fade) * 0.22;
+  const sz = rnd(who.size[0], who.size[1]) * (x.mv > 0 ? x.mv : 6e8);
+  applyImpact(x, buy ? sz : -sz, who.n);
+  if(Math.random() < 0.3){
+    newsFeedPush({ txt: who.n + '在' + sec.n + '板块' + (buy ? '扫货，' : '派发，') + x.name + ' 盘口' + (buy ? '被一笔抬起来' : '被砸下去') + ' ' + (sz / 1e8).toFixed(1) + ' 亿',
+      up: buy, sec: sec.k, tag: '机构' });
+  }
+}
+/* 板块资金流卡片内容（盘中每跳刷新） */
+function flowCardInner(){
+  const F = flowState();
+  const rows = SECTORS.map(function(s){ return { n:s.n, f:F.by[s.k] || 0 }; })
+                      .sort(function(a, b){ return b.f - a.f; });
+  const mx = Math.max.apply(null, rows.map(function(r){ return Math.abs(r.f); }).concat([1]));
+  return '<h3>板块资金流向 <span class="tag" style="font-size:10px">今日主力净流入</span></h3>' +
+    rows.map(function(r){
+      const c = r.f >= 0 ? '#e05a4a' : '#4a9a68';
+      const w = Math.max(4, Math.round(Math.abs(r.f) / mx * 100));
+      return '<div class="item" style="padding:3px 0"><span>' + r.n + '</span>' +
+        '<span style="color:' + c + ';font-size:12px">' + (r.f >= 0 ? '+' : '-') + money(Math.abs(r.f)) + '</span></div>' +
+        '<div style="height:3px;border-radius:2px;background:rgba(255,255,255,.06);margin:0 0 5px"><i style="display:block;height:3px;border-radius:2px;width:' + w + '%;background:' + c + '"></i></div>';
+    }).join('') +
+    '<p class="sub" style="margin-top:6px">钱往哪流，哪的票就有底气——顺着净流入做，比瞎猜涨跌靠谱</p>';
+}
+
 /* ===================== 盘中定价引擎 =====================
    现实里的股价不是围着开盘价来回摆，四件事必须模拟进去：
    ① 趋势会连续：一段行情能连着走好几天，跌起来「你以为到底了它还在跌」；
@@ -5711,6 +6872,8 @@ function tickStock(x){
   const sig0 = Math.max(0.003, Math.min(0.008, (x.vol || 0.06) * 0.048));
   const fat = Math.random() < 0.07 ? 2.4 : 1;   /* 肥尾：偶尔来一下狠的 */
   let c = x.tr * x.vs + rnd(-1, 1) * sig0 * x.vs * fat;
+  /* V4.98 资金流推动：今日净流入越猛，本板块的票每跳越容易往上走（反之向下） */
+  c += Math.max(-0.0016, Math.min(0.0016, flowBiasOf(x.sec) / 1e9 * 0.0011)) * (x.vs || 1);
   x.vs = Math.min(1.9, Math.max(0.66, x.vs * 0.88 + 0.12 * (0.42 + fat * 0.53)));   /* 波动率聚集，长期均值 1.0 */
   if(x.fraud > 0) c = -0.12;                    /* 立案调查期间：无量跌停，不看技术面 */
   const lim = (x.fraud > 0) ? 0.10 : (x.st ? 0.05 : 0.10);
@@ -5729,6 +6892,8 @@ function tickStock(x){
 }
 /* 只推价格，不管时段的调度 */
 function advanceStocks(){
+  stepFlows();            /* V4.98：资金流先走一步，价格跟着钱走 */
+  aiTraderTick();         /* V4.98：机构对手盘出手 */
   ALL_SEC.forEach(function(x){
     if(x.kind !== 'stock') return;            /* 基金净值日更，不参与盘中跳动 */
     tickStock(x);
@@ -5858,13 +7023,30 @@ function closeOutDay(){
     st.t++;
   }
 }
+/* V4.95 单位补零：先输数字，再点「万」「亿」补成大数，免手输一长串 0 */
+function bidUnit(u){
+  const A = S.auction; if(!A || A.done || A.busy) return;
+  const el = document.getElementById('fbIn');
+  const raw = String((el && el.value) || bidDraft || '').replace(/[^\d.]/g, '');
+  const n = Number(raw);
+  if(!isFinite(n) || n <= 0){ say('先输个数字，再点单位补零——比如输 3 点「万」就是 3 万'); return; }
+  const v = Math.round(n * (u === 'w' ? 10000 : 100000000));
+  bidDraft = String(v);
+  if(el) el.value = bidDraft;
+  say('已填入 ' + money(v) + '，点「出这个价」落价');
+}
+function bidClear(){
+  const A = S.auction; if(!A || A.done || A.busy) return;
+  bidDraft = '';
+  const el = document.getElementById('fbIn'); if(el) el.value = '';
+  say('出价框已清空');
+}
 function stockTickOn(){
   if(_tickTimer) return;
   _tickTimer = setInterval(stockTick, 10000);   /* 10 秒一个盘口：给够看盘与下单的时间 */
 }
 function stockTick(){
-  const view = document.getElementById('scene-invest');
-  if(!view || view.classList.contains('hide') || document.hidden) return;
+  if(document.hidden) return;   /* V4.93 仅锁屏/切后台暂停盘口防节流跳变；前台任何页签行情照走 */
   const st = sessOf();
   if(st.t >= TICKS_PER_DAY) return;              /* 已封盘：价格冻结，不再跳 */
   const moved = advanceStocks();
@@ -5892,6 +7074,8 @@ function stockTick(){
     newsFeedPush({ txt:tpl.t.replace('{s}', sec.n), up:up, sec:sec.k, tag:'快讯' });
     say(sec.n + '板块' + (up ? '异动拉升' : '跳水') + ' ' + (mag>0?'+':'−') + Math.round(Math.abs(mag)*100) + '%');
   }
+  const fc = document.getElementById('flow-card');
+  if(fc) fc.innerHTML = flowCardInner();   /* V4.98：资金流卡片跟着盘口刷 */
   paintPrices();
   const now = Date.now();
   if(now - _tickSaveAt > 25000){ _tickSaveAt = now; saveGame(); }   /* 盘中价定期落盘，刷新不回滚 */
@@ -6104,7 +7288,7 @@ function rainOpen(){
       txt = '杂物【' + nm + '】 +' + money(cash);
     } else if(L.type === 'broken'){
       nm = L.cat.items[0] + ' · 残次';
-      cash = Math.round(fakeBaseOf(L.cat, 1, 0.15) * fixerMult());
+      cash = brokenResale(L.cat, L.price || 0);   /* V4.74：与单箱修补共用同一套残值口径 */
       S.stats.bad = (S.stats.bad || 0) + 1;
       txt = '残次品【' + nm + '】 +' + money(cash);
     } else if(L.type === 'fake' || L.type === 'print'){
@@ -6138,7 +7322,7 @@ function rainOpen(){
         if(!best || base > best.base) best = { name:name2, base:base, art:art, stored:true, cash:0 };
       }
     }
-    if(nm) dexDiscover(nm);
+    if(nm) dexDiscover(nm, '驿站包裹 · 批量');
     cashAll += cash;
     S.money += cash;
     rows.push('<div class="rrow">' + (i + 1) + '. ' + txt + '</div>');
@@ -6625,6 +7809,80 @@ function exhCloseTick(){
   saveGame(); renderAll();
   return true;
 }
+/* V4.69 藏品分组折叠 */
+function muToggle(cat){
+  const fold = S.muFold || (S.muFold = {});
+  fold[cat] = !fold[cat];
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderMuseum();
+}
+function muFoldAll(collapse){
+  const fold = S.muFold || (S.muFold = {});
+  const seen = {};
+  (S.museum || []).forEach(function(m){
+    const cat = (m.name.split(/[《·]/)[0] || '').trim() || '其他';
+    if(!seen[cat]){ seen[cat] = 1; fold[cat] = !!collapse; }
+  });
+  saveGame(); renderMuseum();
+}
+/* V4.72 明细整收：默认只留一行汇总 + 展开按钮 */
+function muListShow(){
+  S.muList = true;
+  const fold = S.muFold || (S.muFold = {});
+  const seen = {};
+  (S.museum || []).forEach(function(m){
+    const cat = (m.name.split(/[《·]/)[0] || '').trim() || '其他';
+    if(!seen[cat]){ seen[cat] = 1; fold[cat] = true; }
+  });
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderMuseum();
+}
+function muListHide(){
+  S.muList = false;
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderMuseum();
+}
+
+/* V4.70 库房分组折叠 */
+function stToggle(cat){
+  const fold = S.stFold || (S.stFold = {});
+  fold[cat] = !fold[cat];
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderStore();
+}
+function stFoldAll(collapse){
+  const fold = S.stFold || (S.stFold = {});
+  const seen = {};
+  (S.store || []).forEach(function(it){
+    const cat = (it.name.split(/[《·]/)[0] || '').trim() || '其他';
+    if(!seen[cat]){ seen[cat] = 1; fold[cat] = !!collapse; }
+  });
+  saveGame(); renderStore();
+}
+/* V4.72 库房明细整收：默认只留一行汇总 + 展开按钮 */
+function stListShow(){
+  S.stList = true;
+  const fold = S.stFold || (S.stFold = {});
+  const seen = {};
+  (S.store || []).forEach(function(it){
+    const cat = (it.name.split(/[《·]/)[0] || '').trim() || '其他';
+    if(!seen[cat]){ seen[cat] = 1; fold[cat] = true; }
+  });
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderStore();
+}
+function stListHide(){
+  S.stList = false;
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderStore();
+}
+
+/* V4.75 展签开关：默认开，关掉博物馆就退回纯数值列表 */
+function loreToggle(){
+  S.noLore = !S.noLore;
+  try{ sfx('click'); }catch(e){}
+  saveGame(); renderMuseum();
+}
 function renderMuseum(){
   const t = ticketPay();
   const dexC = dexCount();
@@ -6641,14 +7899,64 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+'</p>' +
-      (S.museum.length ? (function(){ const tr = museumTicketRows(); return S.museum.map(function(m, i){
-        return '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
-          (uniqOfName(m.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(m.name).legend ? '传世' : '孤品') + '</span>' : '') +
-          (m.relic ? ' <span class="tag y" style="font-size:10px">镇馆之宝</span>' : '') +
-          ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
-          '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(tr[i])+'</span></div>';
-      }).join(''); })()
+      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+
+        ' <span class="tag" style="cursor:pointer;margin-left:6px" onclick="loreToggle()">展签 '+(S.noLore?'关':'开')+'</span></p>' +
+      (S.museum.length ? (function(){
+        const tr = museumTicketRows();
+        /* V4.69 按类别分组，可折叠——藏品多了不用再划很久 */
+        const groups = {};
+        S.museum.forEach(function(m, i){
+          const cat = (m.name.split(/[《·]/)[0] || '').trim() || '其他';
+          (groups[cat] = groups[cat] || []).push({ m:m, i:i });
+        });
+        const fold = S.muFold || (S.muFold = {});
+        const cats = Object.keys(groups).sort(function(a, b){
+          return groups[b].length - groups[a].length;      /* 件数多的排前面 */
+        });
+        const row = function(x, withLore){
+          const m = x.m;
+          const lore = (withLore && !S.noLore) ? loreOf(m.name) : '';
+          return '<div class="item"><span><span class="mini">'+m.art+'</span>'+m.name+
+            (uniqOfName(m.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(m.name).legend ? '传世' : '孤品') + '</span>' : '') +
+            (m.relic ? ' <span class="tag y" style="font-size:10px">镇馆之宝</span>' : '') +
+            ((m.swap||0) >= 1 ? ' <span class="tag" style="font-size:10px">已升级</span>' : '') +
+            (lore ? '<span class="loreline">'+lore+'</span>' : '') +
+            '</span><span class="sub">估值 '+money(m.value)+' · 日票 '+money(tr[x.i])+'</span></div>';
+        };
+        /* V4.72 默认整收成一行汇总，点展开才出类别列表 */
+        const totalTicket = (function(){
+          let s = 0;
+          Object.keys(tr).forEach(function(k){ s += tr[k]; });
+          return s;
+        })();
+        /* V4.77b：不满 5 件不整收——就三四件东西，藏起来反而多此一举，直接平铺 */
+        if(S.museum.length < 5){
+          const seenLore = {};
+          return S.museum.map(function(m, i){
+            const cat = (m.name.split(/[《·]/)[0] || '').trim() || '其他';
+            const first = !seenLore[cat]; seenLore[cat] = 1;
+            return row({ m:m, i:i }, first);
+          }).join('');
+        }
+        /* V4.72 满 5 件起才整收成一行汇总，点展开才出类别列表 */
+        if(!S.muList){
+          return '<div class="mu-cat-h" style="margin-bottom:6px;cursor:default">' +
+            '<b>藏品明细</b><span class="sub">'+cats.length+' 类 · '+S.museum.length+' 件 · 日票 '+money(totalTicket)+'</span></div>' +
+            '<button class="btn ghost" style="width:100%" onclick="muListShow()">展开明细 ▾</button>';
+        }
+        return '<button class="btn ghost" style="width:100%;margin-bottom:8px" onclick="muListHide()">收起明细 ▴</button>' +
+          cats.map(function(cat){
+            const arr = groups[cat], open = !fold[cat];
+            const sum = arr.reduce(function(s, x){ return s + tr[x.i]; }, 0);
+            return '<div class="mu-cat">' +
+              '<div class="mu-cat-h" onclick="muToggle(\''+cat.replace(/'/g,"\\'")+'\')">' +
+                '<b>'+cat+'</b><span class="sub">'+arr.length+' 件 · 日票 '+money(sum)+'</span>' +
+                '<i class="arr">'+(open?'▾':'▸')+'</i>' +
+              '</div>' +
+              '<div class="mu-cat-b"'+(open?'':' style="display:none"')+'>' + arr.map(function(x, idx){ return row(x, idx === 0); }).join('') + '</div>' +
+            '</div>';
+          }).join('');
+      })()
         : iconMuseum() + '<p class="sub center">展柜还空着</p>') +
     '</div>' +
     econTrialCard() +
@@ -6704,14 +8012,57 @@ function renderStore(){
     synthCardHTML() +
     '<div class="card"><h3>私人库房 <span class="tag">'+S.store.length+'/'+S.storeCap+' 格</span></h3>' +
       '<button class="btn ghost" onclick="expandStore()" '+(S.money<cost?'disabled':'')+'>扩容 +2 格 '+money(cost)+'</button>' +
-      (S.store.length ? S.store.map((it,i) =>
-        '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
-          (uniqOfName(it.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(it.name).legend ? '传世' : '孤品') + '</span>' : '') +
-          '<br><span class="sub">'+(it.map||'')+'</span></span>' +
-          '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
-        '<div class="row"><button class="btn" onclick="sellStore('+i+')">出售 '+money(sellPrice(it.base))+'</button>' +
-        '<button class="btn ghost" onclick="donateStore('+i+')">捐赠博物馆</button></div>'
-      ).join('') : '<p class="sub center">库房是空的</p>') +
+      (S.store.length ? (function(){
+        /* V4.70 库房同样按类别分组折叠 */
+        const groups = {};
+        S.store.forEach(function(it, i){
+          const cat = (it.name.split(/[《·]/)[0] || '').trim() || '其他';
+          (groups[cat] = groups[cat] || []).push({ it:it, i:i });
+        });
+        const fold = S.stFold || (S.stFold = {});
+        const cats = Object.keys(groups).sort(function(a, b){ return groups[b].length - groups[a].length; });
+        const row = function(x){
+          const it = x.it;
+          /* V4.93 收不进的不再亮按钮：馆里已有同款且更值钱/已升级 → 隐藏；可替换 → 标注「可升级」 */
+          const ck = (S.museum && museumCheck(it)) || { st:'new' };
+          const dBtn = (ck.st === 'low' || ck.st === 'used') ? '' :
+            '<button class="btn ghost" onclick="donateStore('+x.i+')">捐赠博物馆'+(ck.st === 'swap' ? ' · 可升级' : '')+'</button>';
+          return '<div class="item"><span><span class="mini">'+it.art+'</span>'+it.name+
+            (uniqOfName(it.name) ? ' <span class="tag y" style="font-size:10px">' + (uniqOfName(it.name).legend ? '传世' : '孤品') + '</span>' : '') +
+            '<br><span class="sub">'+(it.map||'')+'</span></span>' +
+            '<span class="sub">基准 '+money(it.base)+' · 今日卖 '+money(sellPrice(it.base))+'</span></div>' +
+          '<div class="row"><button class="btn" onclick="sellStore('+x.i+')">出售 '+money(sellPrice(it.base))+'</button>' +
+          dBtn + '</div>';
+        };
+        /* V4.72 默认整收成一行汇总，点展开才出类别列表 */
+        const totalSell = (function(){
+          let s = 0;
+          S.store.forEach(function(it){ s += sellPrice(it.base); });
+          return s;
+        })();
+        /* V4.77b：不满 5 件不整收，直接平铺（每件带出售/捐赠按钮） */
+        if(S.store.length < 5){
+          return S.store.map(function(it, i){ return row({ it:it, i:i }); }).join('');
+        }
+        /* V4.72 满 5 件起才整收成一行汇总，点展开才出类别列表 */
+        if(!S.stList){
+          return '<div class="mu-cat-h" style="margin:6px 0;cursor:default">' +
+            '<b>库房明细</b><span class="sub">'+cats.length+' 类 · '+S.store.length+' 件 · 今日卖 '+money(totalSell)+'</span></div>' +
+            '<button class="btn ghost" style="width:100%" onclick="stListShow()">展开明细 ▾</button>';
+        }
+        return '<button class="btn ghost" style="width:100%;margin:6px 0 8px" onclick="stListHide()">收起明细 ▴</button>' +
+          cats.map(function(cat){
+            const arr = groups[cat], open = !fold[cat];
+            const sum = arr.reduce(function(s, x){ return s + sellPrice(x.it.base); }, 0);
+            return '<div class="mu-cat">' +
+              '<div class="mu-cat-h" onclick="stToggle(\''+cat.replace(/'/g,"\\'")+'\')">' +
+                '<b>'+cat+'</b><span class="sub">'+arr.length+' 件 · 今日卖 '+money(sum)+'</span>' +
+                '<i class="arr">'+(open?'▾':'▸')+'</i>' +
+              '</div>' +
+              '<div class="mu-cat-b"'+(open?'':' style="display:none"')+'>' + arr.map(row).join('') + '</div>' +
+            '</div>';
+          }).join('');
+      })() : '<p class="sub center">库房是空的</p>') +
     '</div>';
 }
 
@@ -6919,6 +8270,11 @@ function renderAuction(){
             'oninput="bidDraft=this.value" '+lock+'>' +
           '<button class="fbbtn" onclick="freeBid()" '+lock+'>出这个价</button>' +
         '</div>' +
+        '<div class="skillbar" style="margin:0 0 6px">' +
+          '<button class="skbtn" onclick="bidUnit(\'w\')" '+lock+'>万</button>' +
+          '<button class="skbtn" onclick="bidUnit(\'y\')" '+lock+'>亿</button>' +
+          '<button class="skbtn" onclick="bidClear()" '+lock+'>清空</button>' +
+        '</div>' +
         '<div class="sub center" style="margin:-1px 0 7px;font-size:11.5px">' +
           (opening ? '起拍价 '+money(A.price) : '每次至少加 '+money(minInc(A.est))) +
           ' · 手上 '+money(S.money)+'</div>' +
@@ -6938,6 +8294,22 @@ function renderAuction(){
   }
 
   const m = MAPS[S.map];
+
+  /* V4.75 教学局入口：开过两个箱就亮一场，不进也不挡事 */
+  if(aucTutReady()){
+    const _to = aucTutPrepare();   /* V4.76：入口卡直接写明拍什么，不再含糊说「一场小的」 */
+    $('#scene-auction').innerHTML =
+      banner('auction','仓库拍卖行', '临时开了一场 · 人不多') +
+      mapToggleBar() +
+      aucResultCard() +
+      '<div class="card"><h3>老陈今天出手一件货 <span class="tag y">教学场</span></h3>' +
+        '<p>' + (_to.art || '') + ' <b>' + _to.tier.name + '</b>，图录价 ' + money(_to.est) + '。就两三个熟人，正好练手。</p>' +
+        '<p class="sub">进去先跟你交代两句规矩，看清了再出价。</p>' +
+        '<button class="btn" onclick="startAucTut()">进去看看</button>' +
+        '<button class="btn ghost" onclick="switchTab(\'courier\')">先去拆箱子</button>' +
+      '</div>';
+    return;
+  }
 
   if(!isAuctionDay()){
     const pre = (S.day || 1) < AUCTION_START_DAY;
@@ -7024,6 +8396,7 @@ function closeMask(){
     if(TUT.i === 4) setTimeout(function(){ if(TUT.on && TUT.i === 4) tutPaint(); }, 440);
     else if(TUT.i > 0 && TUT.i < 4) setTimeout(function(){ if(TUT.on && TUT.i > 0 && TUT.i < 4) tutPaint(); }, 360);
   }
+  aucTutNudgeLater(1000);   /* V4.76：关掉弹层后再看要不要提教学场 */
 }
 /* 点遮罩空白处关闭（内容区点击不关） */
 document.addEventListener('click', function(e){
@@ -7054,6 +8427,9 @@ function switchTab(name){
   if(name === 'hall'){ setTimeout(layoutPark, 30); }
   /* 新手引导：走进快递驿站后接第二步，指到今天的免费箱 */
   if(TUT.on && TUT.i === 1 && name === 'courier') setTimeout(function(){ tutGo(2); }, 280);
+  /* V4.76：开完两箱回主界面时，把教学场弹出来（只弹一次） */
+  aucTutNudgeLater(1200);
+  bgmGo(name);   /* V4.90：场景一换，曲子跟着换（园区集市版 ↔ 店内安静版） */
   window.scrollTo(0, 0);
 }
 /* 二级场景返回园区 */
@@ -7240,5 +8616,5 @@ if(location.hash === '#quick'){ bootSkip(); } else { bootStart(); }   /* #quick 
 window.addEventListener('hashchange', function(){ if(location.hash === '#quick') bootSkip(); });
 
 
-;(function(){ var d={}; var ns=['TITLE_NAME', 'ac', 'acceptBlackGo', 'achCheck', 'activeBonds', 'advanceStocks', 'afterAI', 'ageOf', 'aiRound', 'applyEconParam', 'artForName', 'aucResultCard', 'auctionCleanup', 'auctionLot', 'auctionWins', 'banner', 'bgmBar', 'bgmPad', 'bgmPluck', 'bgmStart', 'bgmStop', 'bgmSync', 'bigAuctionAvail', 'bigLot', 'bigTierOf', 'birthday', 'boardData', 'boardHTML', 'bootCommit', 'bootDice', 'bootEnter', 'bootGender', 'bootPickSlot', 'bootResume', 'bootSkip', 'bootStart', 'bootWipe', 'boxCap', 'boxIco', 'boxPsOf', 'buildStocks', 'buyConfirmEstate', 'buyEstate', 'canUnlock', 'cancelAuction', 'celebrate', 'checkMilestones', 'checkTalentUnlocks', 'checkTitles', 'chooseTalent', 'claimRelic', 'clearAucResult', 'closeMask', 'closeOutDay', 'closeSummary', 'clues', 'colCheck', 'collectDonate', 'collectModal', 'collectSell', 'collectStore', 'commCheck', 'commCur', 'commTxt', 'curSlot', 'daysToAuction', 'delistCheck', 'delistNoticeHTML', 'dexCount', 'dexDiscover', 'dexGoal', 'dexKeyOf', 'dexRw', 'dexSource', 'distGo', 'distPay', 'divBonus', 'doDelist', 'donateStore', 'donateSwap', 'drawKline', 'earlyStage', 'econDef', 'econMode', 'econPaid', 'econTrialCard', 'econTrialLeft', 'emblemCount', 'endAuction', 'ensurePool', 'eq', 'equipTitle', 'esc', 'estateHold', 'exhCloseTick', 'exhDone', 'exhGo', 'exhOf', 'exhReady', 'exhRun', 'expandStore', 'fakeBaseOf', 'fbMin', 'feeBrief', 'feeLineOf', 'feeOf', 'feeSheet', 'findDexItem', 'fixerMult', 'flash', 'fmtSh', 'fortActive', 'fortAuc', 'fortBox', 'fortMul', 'fortuneDef', 'fortuneName', 'freeBid', 'freshState', 'fundDaysOf', 'fundFeeHint', 'fundOpLeft', 'fundSellRate', 'genBoxLoot', 'genGiftLoot', 'genPaint', 'getAvatars', 'giftArt', 'giftScale', 'grandPrize', 'grantEconTrial', 'grantGift', 'hasBond', 'hasTalent', 'hideBoot', 'hlTxt', 'holdDayChg', 'holdSellable', 'holdSharesOf', 'holdValueOf', 'hood', 'hydrateAuction', 'iconMuseum', 'invHoldValue', 'invOpLeft', 'investConds', 'investCondsHtml', 'investUnlocked', 'isAuctionDay', 'isAuctionDayAt', 'isClosed', 'isLateMap', 'isPaintObj', 'isPartName', 'itemArt', 'layoutPark', 'leaveScene', 'lifeGo', 'lifeTick', 'loadGame', 'mapBg', 'mapCardsHtml', 'mapCondItems', 'mapCondText', 'mapIconSvg', 'mapLotK', 'mapProgress', 'mapToggleBar', 'marketHist', 'marketWord', 'maybeCommission', 'minInc', 'money', 'money2', 'museumCheck', 'museumHas', 'museumHasSame', 'museumOpen', 'museumTicketOf', 'museumTicketRows', 'netWorth', 'newGame', 'newsFeedPush', 'nextAuctionDay', 'nextDay', 'openAch', 'openAlbum', 'openAucLock', 'openBox', 'openDexItem', 'openInvestLock', 'openMapPicker', 'openMuseum', 'openMuseumAsk', 'openRound', 'openTalentPanel', 'openTitles', 'openWardrobe', 'packArt', 'packArts', 'paintNews', 'paintPrices', 'paintSessBar', 'parkTap', 'partSetOf', 'partSetState', 'pctStr', 'pickBox', 'pickTalent', 'pityState', 'playerBid', 'playerPass', 'poolTier', 'prevKey', 'probeBox', 'probeClue', 'probeCost', 'probeUp', 'probeUpCost', 'ptsCap', 'quickSell', 'rainClose', 'rainEnd', 'rainGo', 'rainOpen', 'rainQuit', 'readSlot', 'refreshFinAvg', 'refreshTalentPanel', 'regimeSpan', 'relistStock', 'renameAsk', 'renameGo', 'renderAch', 'renderAll', 'renderAucLite', 'renderAuction', 'renderCourier', 'renderHall', 'renderInvest', 'renderMarket', 'renderMe', 'renderMoney', 'renderMuseum', 'renderStore', 'rent', 'reone', 'resetGame', 'resetGo', 'resumeGame', 'revealLot', 'rollBigMult', 'rollBigTier', 'rollBlack', 'rollDailyEvent', 'rollFortune', 'rollGrade', 'rollLotMult', 'rollMarket', 'rollMarketDay', 'rollOffers', 'rollPool', 'rollSecRegime', 'rollStockTrend', 'rollTells', 'saveFailBar', 'saveGame', 'say', 'sceneSub', 'seasonOf', 'secBias', 'secDayChg', 'secDrift', 'secIndexHist', 'secInit', 'secLocked', 'secMom', 'secMood', 'secPrevOf', 'secRestore', 'secSnapshot', 'sellEstate', 'sellMultJunk', 'sellPrice', 'sellStore', 'sellToVisitor', 'sellVal', 'seriesCardHTML', 'seriesCount', 'seriesDone', 'seriesNeed', 'sessOf', 'sessPhase', 'setBonusOf', 'setCheckAnnounce', 'setCountOf', 'setDefOf', 'setDone', 'setDoneCount', 'setEcon', 'setGender', 'setNeed', 'setOutfit', 'setTheme', 'settleDay', 'settleInvests', 'sfx', 'showBlack', 'showBoot', 'showFirstGuide', 'showFortune', 'slimSnap', 'slipOf', 'slotWorth', 'spawnRainBox', 'startAuction', 'startBoxRain', 'stnTap', 'stockTick', 'stockTickOn', 'storyTick', 'streakState', 'streetGo', 'switchMap', 'switchTab', 'synthCardHTML', 'synthSet', 'talCardHTML', 'talentUpCost', 'tapMap', 'tellsHtml', 'tickStock', 'tickerCelebrate', 'tickerShow', 'ticketPay', 'toggleBgm', 'toggleSound', 'toggleTalent', 'tone', 'track', 'tradeGo', 'tradeGoAmt', 'tradeMaxAmt', 'tradePreview', 'tradeQuote', 'tradeSec', 'tradeSetAmt', 'tryGrandShow', 'tutClick', 'tutFinish', 'tutGo', 'tutPaint', 'tutPause', 'tutSkip', 'tutStart', 'uniqBaseRatio', 'uniqCardHTML', 'uniqCashOf', 'uniqCostOf', 'uniqEst', 'uniqLose', 'uniqMul', 'uniqOf', 'uniqOfName', 'uniqOffer', 'uniqPool', 'uniqState', 'uniqSync', 'uniqTicketOf', 'uniqWhere', 'unlockHK', 'unlockMap', 'unlockUS', 'unpackArt', 'unpackArts', 'updateBoard', 'upgrade', 'upgradeProbe', 'upgradeTalent', 'useFundOp', 'useProbe', 'useSkill', 'waitRound', 'watchAdEconTrial', 'weightedPick', 'winAuction', 'writeSlot', 'zhouGo', 'zhouLoot']; for(var i=0;i<ns.length;i++){ try{ d[ns[i]]=eval(ns[i]); }catch(e){} } var vs=['$', 'A', 'A2', 'AC', 'ACH_DEFS', 'AI_TELL', 'AI_TYPES', 'ALL_SEC', 'ART', 'ARTP_INV', 'ART_INV', 'ART_P', 'ART_SLOTS_ARR', 'ART_SLOTS_OBJ', 'AUCTION_EVERY', 'AUCTION_Q', 'AUCTION_SCENES', 'AUCTION_START_DAY', 'AVATARS', 'AdBridge', 'BASE_CATS', 'BGM', 'BIG_PUSH', 'BIG_TIERS', 'BLACK_SWANS', 'BONDS', 'BOOT_NAMES', 'BOOT_REPOS', 'BOOT_SLOT', 'BOX_PS_PTS', 'BOX_PS_PTS_BIG', 'BOX_TIERS', 'C', 'CATS', 'CHARS', 'CHARS_F', 'COMM_POOL', 'COURIER_POOL', 'CUR_KEY', 'D', 'DEV_FREE_TRIAL', 'DEX_CLASS', 'DEX_LIST', 'DEX_STORY', 'ECON_MODES', 'ERAS', 'ERA_FX', 'ESTATE_TYPES', 'EXHIBITS', 'F', 'FEE_PLAN', 'FLASH_POOL', 'FORTUNES', 'FORT_DAYS', 'FUND_KINDS', 'FUND_PLAN', 'FX_CSS', 'GRADES', 'GRADE_P', 'H', 'IMG', 'INV_FUND_OPS', 'INV_TAB', 'ITEM_CATS', 'JUNKS', 'L', 'LATE_MAPS', 'LIFE_EVENTS', 'LOOT_V18', 'M', 'MAPS', 'MAP_ALIAS', 'MAP_ART', 'MAP_BG', 'MAP_ORDER', 'MAP_PREV', 'MASK_CLOSABLE', 'MB', 'MILESTONES', 'MIL_CATS', 'MUSEUM_AUTO_DAY', 'NAME_ART', 'NEWS_DOWN', 'NEWS_UP', 'OUTFITS', 'P', 'PACK_SCENES', 'PAINTERS', 'PAINT_DIRECT', 'PAINT_TITLES', 'PARK_DESC', 'PARK_HOTS', 'PART_PHOTO', 'PART_SETS', 'PHOTO', 'PHOTO_INV', 'PPRE', 'PRIO', 'PROBES', 'R', 'RAIN', 'RAIN_CASH_MAX', 'RELIC', 'ROLE_META', 'RULES', 'S', 'SAVE_KEY', 'SCENE_NAMES', 'SCENE_SUBS', 'SCENE_TABS', 'SEASONS', 'SECTORS', 'SEC_META', 'SEC_WORDS', 'SERIES_DEFS', 'SET_DEFS', 'SKILLS', 'SLOT_KEYS', 'ST', 'START_MONEY', 'STN_SHORT', 'STOCK_SUF', 'T', 'TABS', 'TALENTS', 'TALENT_LV_COST', 'TELL_HINT', 'TICKS_PER_DAY', 'TIER_ORD', 'TITLES', 'TITLE_RAR', 'TUT', 'TUT_DONE', 'TUT_STEPS', 'TUT_TIPS', 'TUT_WELCOME', 'U', 'UNIQUES', 'UNIQ_TIP', 'W', '_A', '_TIER', '_am', '_avs', '_f', '_fd', '_genBoxLoot0', '_gnm', '_lm', '_lm2', '_logCleaned', '_logRaw', '_q', '_tickTimer', 'a', 'above', 'act', 'add', 'after', 'agLv', 'ai', 'aiEst', 'aiRow', 'ais', 'alive', 'aliveN', 'all', 'am', 'amt', 'apLv', 'arr', 'asset', 'aucV', 'avail', 'b', 'back', 'badge', 'bar', 'bare', 'base', 'baseErr', 'baseV', 'bb', 'before', 'beta', 'bias', 'bid', 'bidDraft', 'big', 'bigIdx', 'body', 'bondHit', 'bonds', 'boost', 'box', 'boxes', 'bt', 'bull', 'buy', 'bw', 'byEst', 'c', 'c1', 'c2', 'c3', 'c4', 'c5', 'can', 'canFight', 'cand', 'cands', 'cap', 'capMult', 'capNow', 'capRaw', 'card', 'cash', 'cashV', 'cast', 'cat', 'catHue', 'catKey', 'cats', 'cc', 'ce', 'ceiling', 'cev', 'chars', 'chg', 'ck', 'clone', 'closeRound', 'closedNow', 'cls', 'clues', 'col', 'coldA', 'cols', 'comHtml', 'comm', 'cond', 'conds', 'conf', 'cost', 'costTxt', 'courierV', 'ctx', 'cur', 'cw', 'd', 'd0', 'd30', 'dHtml', 'data', 'day', 'dayChg', 'dayNet', 'dc', 'dec', 'detail', 'dev', 'dexC', 'disc', 'distV', 'div', 'done', 'doneN', 'drift', 'dw', 'e', 'ec', 'el', 'era', 'err', 'est', 'ev', 'evHtml', 'evs', 'f', 'fat', 'fee', 'feeHtml', 'feeRows', 'fight', 'filled', 'fin', 'fine', 'finish', 'first', 'fk', 'fl2', 'flag', 'floor', 'floorR', 'floors', 'forcedEarly', 'fortuneCard', 'freeTag', 'from', 'frozen', 'fs', 'full', 'g', 'gBoost', 'gain', 'gap', 'gd', 'get', 'gone', 'got', 'grid', 'gross', 'guard', 'h', 'hard', 'has', 'have', 'he', 'heat', 'held', 'here', 'hi', 'hist', 'hit', 'hle', 'hold', 'holdV', 'home', 'hotA', 'hotList', 'hpl', 'hsK', 'html', 'hue', 'i', 'idx', 'idxs', 'inp', 'int', 'intro', 'invHtml', 'isBuy', 'isFund', 'isP', 'isPrint', 'isScene', 'isSel', 'isTrue', 'it', 'items', 'iv', 'j', 'junk', 'k', 'key', 'killS', 'kind', 'kv', 'last', 'lead', 'leadAi', 'left', 'leftAt', 'legacy', 'legendN', 'len', 'lim', 'list', 'lock', 'lockTxt', 'locked', 'logCard', 'logs', 'loot', 'lot', 'lp', 'lv', 'm', 'mag', 'main', 'mapFloor', 'mask', 'max', 'maxAmt', 'maxCap', 'mck', 'me', 'mh', 'mine', 'miss', 'mk', 'mkt', 'ml', 'mm', 'mn', 'moved', 'mult', 'musV', 'mv', 'mw', 'n', 'na', 'name', 'name2', 'nb', 'need', 'neg', 'net', 'next', 'nextAucDay', 'nm', 'nmEl', 'now', 'nowF', 'np', 'nw', 'nwv', 'nxt', 'o', 'offer', 'oi', 'ok', 'old', 'oldSh', 'oldT', 'on', 'opened', 'opening', 'order', 'othV', 'out', 'own', 'ownC', 'ox', 'p', 'p0', 'pace', 'pad', 'paint', 'passTxt', 'pb', 'pct', 'pd', 'pe', 'pf', 'ph', 'phC', 'phN', 'pick', 'pityUsed', 'pool', 'poor', 'pr', 'pre', 'prev', 'prevStreak', 'price', 'probe', 'probed', 'profit', 'prog', 'ps', 'pshowDef', 'pts', 'pu', 'push', 'put', 'putU', 'pv', 'px', 'py', 'q', 'r', 'rank', 'rar', 'raw', 'redHtml', 'ref', 'rentV', 'rep', 'rescue', 'rescueIdx', 'rg', 'rich', 'risk', 'risky', 'rnd', 'role', 'row', 'rows', 'rp', 'run', 'rw', 's', 'sP', 'saved', 'scan', 'sd', 'seal', 'sec', 'secFee', 'secLock', 'secN', 'secs', 'seed', 'seen', 'segs', 'sel', 'set', 'sf', 'sg', 'sh', 'sh0', 'shock', 'show', 'shownMoney', 'sig0', 'sk', 'slim', 'slip', 'slipTxt', 'sm', 'sn', 'snap', 'solo', 'sp', 'span', 'spark', 'spawned', 'spec', 'special', 'src', 'st', 'stalled', 'stat', 'step', 'stepR', 'stocks', 'storeV', 'sum', 'sv', 'svg', 'sw', 't', 't0', 't3', 'tag', 'tagC', 'tagCls', 'take', 'tal', 'target', 'tax', 'tb', 'team', 'teamNames', 'tf', 'tgt', 'tick', 'tickerLockUntil', 'tipPos', 'tit', 'tk', 'top', 'tot', 'totHold', 'total', 'totalRent', 'tp', 'tpl', 'tt', 'ttNow', 'tv', 'tw', 'txt', 'u', 'um', 'unlocked', 'up', 'upCost', 'uq', 'uq0', 'uqd', 'uqs', 'used', 'usedCat', 'v', 'v2', 'val', 'value', 'view', 'visitor', 'vm', 'w', 'wait', 'waitDays', 'want', 'warn', 'wasTick', 'watcher', 'who', 'win', 'wrap', 'wt', 'x', 'x0', 'xx', 'y', 'yp', 'yr']; for(var j=0;j<vs.length;j++){ try{ d[vs[j]]=eval(vs[j]); }catch(e){} } if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();
+;(function(){ var d={}; var ns=['TITLE_NAME', 'abacusTick', 'ac', 'acceptBlackGo', 'achCheck', 'activeBonds', 'advanceStocks', 'afterAI', 'ageOf', 'aiRound', 'aiTraderTick', 'applyEconParam', 'applyImpact', 'artForName', 'aucResultCard', 'aucTutGo', 'aucTutIntro', 'aucTutLater', 'aucTutNow', 'aucTutNudge', 'aucTutNudgeLater', 'aucTutPrepare', 'aucTutReady', 'auctionCleanup', 'auctionLot', 'auctionWins', 'banner', 'bbtLocal', 'beat', 'bgHtml', 'bgmApplyVol', 'bgmArp', 'bgmChord', 'bgmCurrentTab', 'bgmGo', 'bgmIsPark', 'bgmMapChanged', 'bgmMusicOf', 'bgmOut', 'bgmPlay', 'bgmRenderCycle', 'bgmSceneOf', 'bgmStart', 'bgmStop', 'bgmSync', 'bgmVolOf', 'bidClear', 'bidUnit', 'bigAuctionAvail', 'bigLot', 'bigTierOf', 'birthday', 'boardData', 'boardHTML', 'bootCommit', 'bootDice', 'bootEnter', 'bootGender', 'bootPickSlot', 'bootResume', 'bootSkip', 'bootStart', 'bootWipe', 'bowNote', 'boxCap', 'boxIco', 'boxPsOf', 'brokenRepair', 'brokenResale', 'brokenSellNow', 'buildStocks', 'buyConfirmEstate', 'buyEstate', 'canUnlock', 'cancelAuction', 'celebrate', 'checkMilestones', 'checkTalentUnlocks', 'checkTitles', 'chime', 'chooseTalent', 'claimRelic', 'clearAucResult', 'closeMask', 'closeOutDay', 'closeSummary', 'clues', 'colCheck', 'collectDonate', 'collectModal', 'collectSell', 'collectStore', 'commCheck', 'commCur', 'commTxt', 'curSlot', 'daysToAuction', 'delistCheck', 'delistNoticeHTML', 'devBoard', 'dexCount', 'dexDiscover', 'dexGoal', 'dexKeyOf', 'dexRw', 'dexSource', 'distGo', 'distPay', 'divBonus', 'doDelist', 'donateStore', 'donateSwap', 'doorThump', 'drawKline', 'earlyStage', 'econDef', 'econMode', 'econPaid', 'econTrialCard', 'econTrialLeft', 'emblemCount', 'endAuction', 'ensurePool', 'eq', 'equipTitle', 'esc', 'estateHold', 'exhCloseTick', 'exhDone', 'exhGo', 'exhOf', 'exhReady', 'exhRun', 'expandStore', 'fakeBaseOf', 'fbMin', 'feeBrief', 'feeLineOf', 'feeOf', 'feeSheet', 'findDexItem', 'fixerMult', 'flash', 'flowBiasOf', 'flowCardInner', 'flowOf', 'flowState', 'fluteNote', 'fmtSh', 'fortActive', 'fortAuc', 'fortBox', 'fortMul', 'fortuneDef', 'fortuneName', 'freeBid', 'freshState', 'fundDaysOf', 'fundFeeHint', 'fundOpLeft', 'fundSellRate', 'genBoxLoot', 'genGiftLoot', 'genPaint', 'genericLore', 'getAvatars', 'giftArt', 'giftScale', 'grandPrize', 'grantEconTrial', 'grantGift', 'hasBond', 'hasTalent', 'hawkCall', 'hideBoot', 'hlTxt', 'holdDayChg', 'holdSellable', 'holdSharesOf', 'holdValueOf', 'hood', 'hydrateAuction', 'iconMuseum', 'invHoldValue', 'invOpLeft', 'investConds', 'investCondsHtml', 'investUnlocked', 'isAuctionDay', 'isAuctionDayAt', 'isClosed', 'isLateMap', 'isPaintObj', 'isPartName', 'itemArt', 'layoutPark', 'leaveScene', 'lifeGo', 'lifeTick', 'loadGame', 'loreOf', 'loreToggle', 'mapBg', 'mapCardsHtml', 'mapCondItems', 'mapCondText', 'mapIconSvg', 'mapLotK', 'mapProgress', 'mapToggleBar', 'marketHist', 'marketWord', 'masterOut', 'maybeCommission', 'milGive', 'milGivePay', 'milGuard', 'milKeepIt', 'milReveal', 'milView', 'milYardHTML', 'minInc', 'money', 'money2', 'muFoldAll', 'muListHide', 'muListShow', 'muToggle', 'museumCheck', 'museumHas', 'museumHasSame', 'museumOpen', 'museumTicketOf', 'museumTicketRows', 'netWorth', 'newGame', 'newsFeedPush', 'nextAuctionDay', 'nextDay', 'openAch', 'openAlbum', 'openAucLock', 'openBox', 'openDexItem', 'openInvestLock', 'openMapPicker', 'openMuseum', 'openMuseumAsk', 'openRound', 'openTalentPanel', 'openTitles', 'openWardrobe', 'ornGrace', 'packArt', 'packArts', 'paintNews', 'paintPrices', 'paintSessBar', 'parkTap', 'partSetOf', 'partSetState', 'pctStr', 'pickBox', 'pickTalent', 'pityState', 'playerBid', 'playerPass', 'poolTier', 'prevKey', 'probeBox', 'probeClue', 'probeCost', 'probeUp', 'probeUpCost', 'ptsCap', 'quickSell', 'rainClose', 'rainEnd', 'rainGo', 'rainOpen', 'rainQuit', 'rareFanfare', 'rattleDrum', 'readSlot', 'refreshFinAvg', 'refreshTalentPanel', 'regimeSpan', 'relistStock', 'renameAsk', 'renameGo', 'renderAch', 'renderAll', 'renderAucLite', 'renderAuction', 'renderCourier', 'renderHall', 'renderInvest', 'renderMarket', 'renderMe', 'renderMoney', 'renderMuseum', 'renderStore', 'rent', 'reone', 'repairFee', 'repairRate', 'resetGame', 'resetGo', 'resumeGame', 'revealLot', 'rollBigMult', 'rollBigTier', 'rollBlack', 'rollDailyEvent', 'rollFortune', 'rollGrade', 'rollLotMult', 'rollMarket', 'rollMarketDay', 'rollOffers', 'rollPool', 'rollSecRegime', 'rollStockTrend', 'rollTells', 'saveFailBar', 'saveGame', 'say', 'sceneSub', 'seasonOf', 'secBias', 'secDayChg', 'secDrift', 'secIndexHist', 'secInit', 'secLocked', 'secMom', 'secMood', 'secPrevOf', 'secRestore', 'secSnapshot', 'sellEstate', 'sellMultJunk', 'sellPrice', 'sellStore', 'sellToVisitor', 'sellVal', 'seriesCardHTML', 'seriesCount', 'seriesDone', 'seriesNeed', 'sessOf', 'sessPhase', 'setBgmVol', 'setBonusOf', 'setCheckAnnounce', 'setCountOf', 'setDefOf', 'setDone', 'setDoneCount', 'setEcon', 'setGender', 'setNeed', 'setOutfit', 'setTheme', 'settleDay', 'settleInvests', 'sfx', 'showBlack', 'showBoot', 'showFirstGuide', 'showFortune', 'slimSnap', 'slipOf', 'slotWorth', 'softPluck', 'spawnRainBox', 'stFoldAll', 'stListHide', 'stListShow', 'stToggle', 'startAucTut', 'startAuction', 'startBoxRain', 'stepFlows', 'stnTap', 'stockTick', 'stockTickOn', 'storyTick', 'streakState', 'streetGo', 'switchMap', 'switchTab', 'synthCardHTML', 'synthSet', 'talCardHTML', 'talentUpCost', 'tapMap', 'tellsHtml', 'tickStock', 'tickerCelebrate', 'tickerShow', 'ticketPay', 'toggleBgm', 'toggleSound', 'toggleTalent', 'tone', 'track', 'tradeGo', 'tradeGoAmt', 'tradeMaxAmt', 'tradePreview', 'tradeQuote', 'tradeSec', 'tradeSetAmt', 'tryGrandShow', 'tutClick', 'tutFinish', 'tutGo', 'tutPaint', 'tutPause', 'tutSkip', 'tutStart', 'tutTrack', 'uniqBaseRatio', 'uniqCardHTML', 'uniqCashOf', 'uniqCostOf', 'uniqEst', 'uniqLose', 'uniqMul', 'uniqOf', 'uniqOfName', 'uniqOffer', 'uniqPool', 'uniqState', 'uniqSync', 'uniqTicketOf', 'uniqWhere', 'unlockHK', 'unlockMap', 'unlockUS', 'unpackArt', 'unpackArts', 'updateBoard', 'upgrade', 'upgradeProbe', 'upgradeTalent', 'useFundOp', 'useProbe', 'useSkill', 'waitRound', 'watchAdEconTrial', 'weightedPick', 'winAuction', 'writeSlot', 'zhouGo', 'zhouLoot']; for(var i=0;i<ns.length;i++){ try{ d[ns[i]]=eval(ns[i]); }catch(e){} } var vs=['$', 'A', 'A2', 'AC', 'ACH_DEFS', 'AI_BG', 'AI_TELL', 'AI_TRADERS', 'AI_TYPES', 'ALL_SEC', 'ART', 'ARTP_INV', 'ART_INV', 'ART_P', 'ART_SLOTS_ARR', 'ART_SLOTS_OBJ', 'AUCTION_EVERY', 'AUCTION_Q', 'AUCTION_SCENES', 'AUCTION_START_DAY', 'AUC_TUT_OFFER', 'AVATARS', 'AdBridge', 'B', 'BASE_CATS', 'BEATS', 'BGM', 'BGM_SCENE', 'BGM_VOL_STEPS', 'BIG_PUSH', 'BIG_TIERS', 'BLACK_SWANS', 'BONDS', 'BOOT_NAMES', 'BOOT_REPOS', 'BOOT_SLOT', 'BOX_PS_PTS', 'BOX_PS_PTS_BIG', 'BOX_TIERS', 'C', 'CATS', 'CHARS', 'CHARS_F', 'COMM_POOL', 'COURIER_POOL', 'CUR_KEY', 'D', 'DEV_FREE_TRIAL', 'DEX_CLASS', 'DEX_LIST', 'DEX_STORY', 'DYN', 'ECON_MODES', 'ERAS', 'ERA_FX', 'ESTATE_TYPES', 'EXHIBITS', 'F', 'FEE_PLAN', 'FLASH_POOL', 'FORTUNES', 'FORT_DAYS', 'FUND_KINDS', 'FUND_PLAN', 'FUNNEL', 'FX_CSS', 'GRADES', 'GRADE_P', 'H', 'IMG', 'INTRO', 'INV_FUND_OPS', 'INV_TAB', 'ITEM_CATS', 'ITEM_LORE', 'JUNKS', 'L', 'LABEL', 'LATE_MAPS', 'LIFE_EVENTS', 'LOOT_V18', 'LORE_GENERIC', 'M', 'MAPS', 'MAP_ALIAS', 'MAP_ART', 'MAP_BG', 'MAP_MUSIC', 'MAP_ORDER', 'MAP_PREV', 'MASK_CLOSABLE', 'MASTER_OUT', 'MB', 'MILESTONES', 'MIL_CATS', 'MIL_GIVE_MUL', 'MUL', 'MUSEUM_AUTO_DAY', 'NAME_ART', 'NEWS_DOWN', 'NEWS_UP', 'OC', 'OUTFITS', 'P', 'PACK_SCENES', 'PAINTERS', 'PAINT_DIRECT', 'PAINT_TITLES', 'PARK_DESC', 'PARK_HOTS', 'PART_PHOTO', 'PART_SETS', 'PHOTO', 'PHOTO_INV', 'PPRE', 'PRIO', 'PROBES', 'R', 'RAIN', 'RAIN_CASH_MAX', 'RELIC', 'ROLE_META', 'RULES', 'S', 'SAVE_KEY', 'SCENE_NAMES', 'SCENE_SUBS', 'SCENE_TABS', 'SEASONS', 'SECTORS', 'SEC_META', 'SEC_WORDS', 'SERIES_DEFS', 'SET_DEFS', 'SKILLS', 'SLOT_KEYS', 'ST', 'START_MONEY', 'STN_SHORT', 'STOCK_SUF', 'T', 'TABS', 'TALENTS', 'TALENT_LV_COST', 'TELL_HINT', 'TICKS_PER_DAY', 'TIER_ORD', 'TITLES', 'TITLE_RAR', 'TUT', 'TUT_DONE', 'TUT_STEPS', 'TUT_TIPS', 'TUT_WELCOME', 'U', 'UNIQUES', 'UNIQ_TIP', 'W', '_A', '_TIER', '_am', '_aucNudgeT', '_avs', '_bgmOut', '_bgmPanel', '_bgmSaveT', '_f', '_fd', '_genBoxLoot0', '_gnm', '_lm', '_lm2', '_logCleaned', '_logRaw', '_q', '_tickTimer', '_to', 'a', 'act', 'add', 'after', 'agLv', 'ai', 'aiEst', 'aiPool', 'aiRow', 'ais', 'alive', 'aliveN', 'all', 'am', 'amt', 'apLv', 'arr', 'asset', 'atk', 'aucV', 'avail', 'b', 'back', 'badge', 'bar', 'bare', 'base', 'baseErr', 'baseV', 'bb', 'bd', 'before', 'beta', 'bias', 'bid', 'bidDraft', 'big', 'bigIdx', 'bl', 'body', 'bondHit', 'bonds', 'boost', 'box', 'boxes', 'bp', 'bt', 'bull', 'buy', 'bw', 'byEst', 'byPrice', 'c', 'c1', 'c2', 'c3', 'c4', 'c5', 'can', 'canFight', 'cand', 'cands', 'cap', 'capMult', 'capNow', 'capRaw', 'card', 'cash', 'cashV', 'cast', 'cat', 'catHue', 'catKey', 'cats', 'cc', 'ce', 'ceiling', 'cev', 'ch', 'chars', 'chg', 'chordSet', 'ck', 'clone', 'closeRound', 'closedNow', 'cls', 'clues', 'col', 'coldA', 'cols', 'comHtml', 'comm', 'cond', 'conds', 'conf', 'cost', 'costTxt', 'courierV', 'ct', 'ctx', 'cur', 'cw', 'd', 'd0', 'd30', 'dBtn', 'dHtml', 'data', 'day', 'dayChg', 'dayNet', 'dc', 'dec', 'detail', 'dev', 'dexC', 'disc', 'distV', 'div', 'done', 'doneN', 'drift', 'dur', 'durN', 'dw', 'dyn', 'e', 'ec', 'el', 'ent', 'era', 'err', 'est', 'ev', 'evHtml', 'evs', 'f', 'fat', 'fb', 'fc', 'fee', 'feeHtml', 'feeRows', 'fight', 'filled', 'fin', 'fine', 'finish', 'first', 'fk', 'fl2', 'flag', 'floor', 'floorR', 'floors', 'flowDir', 'fold', 'forcedEarly', 'fortuneCard', 'freeTag', 'from', 'frozen', 'fs', 'full', 'funnel', 'g', 'gBoost', 'gain', 'gap', 'gd', 'get', 'gh', 'give', 'gone', 'got', 'grid', 'gross', 'groups', 'gt', 'guard', 'h', 'hard', 'has', 'have', 'he', 'heat', 'held', 'here', 'hi', 'hist', 'hit', 'hle', 'hold', 'holdV', 'hole', 'home', 'hotA', 'hotList', 'hpl', 'hsK', 'html', 'hue', 'i', 'idx', 'idxs', 'imp', 'impTxt', 'impTxt2', 'inp', 'int', 'intro', 'invHtml', 'isBuy', 'isFund', 'isP', 'isPark', 'isPrint', 'isScene', 'isSel', 'isTrue', 'it', 'items', 'iv', 'j', 'junk', 'k', 'keeps', 'key', 'killS', 'kind', 'kv', 'last', 'lead', 'leadAi', 'left', 'leftAt', 'legacy', 'legendN', 'len', 'lfo', 'lg', 'lim', 'list', 'lock', 'lockTxt', 'locked', 'logCard', 'logs', 'loot', 'lore', 'lot', 'lp', 'lv', 'm', 'mag', 'main', 'mapFloor', 'mask', 'max', 'maxAmt', 'maxCap', 'mck', 'me', 'mean', 'mh', 'mid', 'mine', 'miss', 'mk', 'mkt', 'ml', 'mm', 'mn', 'mode', 'moved', 'mu', 'mul', 'mult', 'musV', 'music', 'mv', 'mw', 'mx', 'n', 'na', 'name', 'name2', 'nb', 'nch', 'need', 'neg', 'net', 'next', 'nextAucDay', 'ng', 'nm', 'nmEl', 'notes', 'now', 'nowF', 'np', 'ns', 'nw', 'nwv', 'nxt', 'o', 'oc', 'off', 'offer', 'oh', 'oi', 'ok', 'old', 'oldSh', 'oldT', 'on', 'opened', 'opening', 'order', 'othV', 'others', 'out', 'own', 'ownC', 'ox', 'p', 'p0', 'pace', 'pad', 'paint', 'passTxt', 'pb', 'pct', 'pd', 'pe', 'pf', 'ph', 'phC', 'phN', 'pick', 'pityUsed', 'pool', 'poor', 'pr', 'pre', 'prev', 'prevStreak', 'price', 'probe', 'probed', 'profit', 'prog', 'ps', 'pshowDef', 'pts', 'pu', 'push', 'put', 'putU', 'pv', 'px', 'py', 'q', 'r', 'rank', 'ranked', 'rar', 'raw', 'rec', 'redHtml', 'ref', 'rentV', 'rep', 'resale', 'rescue', 'rescueIdx', 'rg', 'rich', 'risk', 'risky', 'rnd', 'role', 'row', 'rows', 'rp', 'run', 'rw', 's', 'sP', 'saved', 'sc', 'scaleM', 'scan', 'sd', 'seal', 'sec', 'secFee', 'secLock', 'secN', 'secs', 'seed', 'seen', 'seenLore', 'seg', 'segs', 'sel', 'seq', 'set', 'sf', 'sg', 'sh', 'sh0', 'shock', 'show', 'shownMoney', 'sig0', 'sk', 'slim', 'slip', 'slipTxt', 'sm', 'sn', 'snap', 'solo', 'sp', 'span', 'spark', 'spawned', 'spec', 'special', 'sr', 'src', 'st', 'stalled', 'starts', 'stat', 'step', 'stepR', 'stocks', 'storeV', 'sum', 'sv', 'svg', 'sw', 'sz', 't', 't3', 'tag', 'tagC', 'tagCls', 'take', 'tal', 'tap', 'target', 'tax', 'tb', 'team', 'teamNames', 'tf', 'tgt', 'th', 'tick', 'tickerLockUntil', 'tip', 'tit', 'tk', 'top', 'tot', 'totHold', 'total', 'totalRent', 'totalSell', 'totalTicket', 'tp', 'tpl', 'tr', 'tt', 'ttNow', 'tut', 'tv', 'tw', 'txt', 'ty', 'u', 'um', 'unit', 'unlocked', 'up', 'upCost', 'uq', 'uq0', 'uqd', 'uqs', 'used', 'usedCat', 'v', 'v2', 'val', 'vals', 'value', 'visitor', 'vm', 'vol', 'w', 'wait', 'waitDays', 'want', 'warn', 'wasTick', 'watcher', 'wet', 'who', 'win', 'wrap', 'wt', 'x', 'x0', 'xx', 'y', 'yp', 'yr']; for(var j=0;j<vs.length;j++){ try{ d[vs[j]]=eval(vs[j]); }catch(e){} } if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();
 };

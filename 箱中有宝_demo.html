@@ -3661,6 +3661,13 @@ function bgmRenderCycle(mode, mul, leadA){
   const INTRO = isPark ? 0 : 10.0;           /* V4.89 开市前奏：店内版只播一次；园区版没有（热闹在循环体里） */
   const dur = INTRO + seg + GAP + seg + GAP + 1.5;   /* 尾部留和声垫余韵，循环点落在换气里 */
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  /* V4.99 环境降级：微信小游戏 WebAudio 兼容层没有 OfflineAudioContext。
+     缺了就返回 rejected Promise，bgmStart 的 .catch 接住并标记禁用——
+     旧实现是同步 throw，catch 挂不上，异常直接穿透 renderAll（整合测试实测复现） */
+  if(typeof OC !== 'function'){
+    BGM.unsupported = true;
+    return Promise.reject(new Error('OfflineAudioContext unavailable'));
+  }
   const oc = new OC(1, Math.ceil(sr * dur), sr);
   /* 渲染用主链：音量固定 0.9（在线播放时由 _bgmOut 按滑条调），低通与在线一致 */
   const g = oc.createGain(); g.gain.value = 0.9;
@@ -3751,6 +3758,7 @@ function bgmRenderCycle(mode, mul, leadA){
 }
 function bgmStart(){
   const c = ac(); if(!c || !S || !bgmVolOf() || BGM.src || BGM.rendering) return;
+  if(BGM.unsupported) return;   /* V4.99：环境不支持离线渲染，BGM 静默关闭（音效正常） */
   if(!BGM_SCENE) BGM_SCENE = bgmSceneOf(bgmCurrentTab());
   const music = bgmMusicOf();
   const key = (S.map || 'home') + ':' + BGM_SCENE;   /* V4.91：每张地图 × 场景各一份缓存 */

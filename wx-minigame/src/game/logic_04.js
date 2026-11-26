@@ -214,7 +214,7 @@
       ]},
 
     { id:'theft', tone:'bad', w:6, title:'后窗被撬了',
-      cond: function(s){ return s.museum.length > 0; },
+      cond: function(s){ return s.museum.length > 0 && !milGuard(); },   /* V4.71：院里有镇宅整机，没人敢来 */
       body: function(){
         var s = B.S;
         if(!s.museum.length){ cur.victim = null; return '后窗的插销被剪断，玻璃碎了一地。展柜是空的，你还没什么可偷的。'; }

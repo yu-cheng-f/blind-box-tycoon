@@ -458,7 +458,7 @@
       return { kind:'junk', cash:g, line:'杂物【' + L.name + '】折现 ' + m(g) };
     }
     if(L.type === 'broken'){
-      var g2 = Math.round(fakeBaseOf(L.cat, 1, 0.15));
+      var g2 = (typeof brokenResale === 'function') ? brokenResale(L.cat, L.price || 0) : Math.round(fakeBaseOf(L.cat, 1, 0.15));
       return { kind:'broken', cash:g2, line:'磕坏的【' + L.cat.items[0] + '】折现 ' + m(g2) };
     }
     if(L.type === 'fake' || L.type === 'print'){
