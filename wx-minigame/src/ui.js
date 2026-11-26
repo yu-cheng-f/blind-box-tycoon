@@ -62,8 +62,10 @@ function createEngine(canvas) {
     if (n.t === 'col') { layoutCol(n, maxW); return; }
     const p = n.s.padding || 0;
     if (n.t === 'text' || n.t === 'btn') {
-      n.s.lines = null;
-      const lines = linesOf(n, maxW - p * 2 - (n.t === 'btn' ? 24 : 0));
+      /* 换行缓存只在宽度变化时重算——场景树每帧重排不至于每次都全文测量 */
+      const wantW = maxW - p * 2 - (n.t === 'btn' ? 24 : 0);
+      if (n._lw !== wantW) { n.s.lines = null; n._lw = wantW; }
+      const lines = linesOf(n, wantW);
       n._h = p * 2 + lines.length * (n.s.fontSize * 1.45) + (n.t === 'btn' ? 12 : 0);
     } else if (n.t === 'tag') {
       ctx.font = fontOf(n);
@@ -124,15 +126,30 @@ function createEngine(canvas) {
   /* ---------- 对外接口 ---------- */
   const engine = {
     W, H, ctx,
-    /* frame: {bg:'#20180f', root: node} */
-    render(frame) {
+    /* 新主循环 API：beginFrame 清命中表 → drawRoot 画各层 → 弹层用 mask */
+    beginFrame(bg) {
       hits.length = 0;
-      ctx.fillStyle = frame.bg || '#1c150c';
+      ctx.fillStyle = bg || '#1c150c';
       ctx.fillRect(0, 0, W, H);
-      layoutNode(frame.root, W);
-      frame.root._x = 0; frame.root._y = 0;
-      draw(frame.root, 0, 0);
     },
+    /* 画一棵树，可带纵向滚动偏移与裁剪区（场景层滚动用） */
+    drawRoot(root, oy, clipTop, clipH) {
+      layoutNode(root, W);
+      root._x = 0; root._y = 0;
+      if (clipH != null) {
+        ctx.save(); ctx.beginPath(); ctx.rect(0, clipTop, W, clipH); ctx.clip();
+        draw(root, 0, oy);
+        ctx.restore();
+      } else {
+        draw(root, 0, oy);
+      }
+    },
+    /* 旧演示场景接口保留：一帧一个 frame */
+    render(frame) {
+      this.beginFrame(frame.bg);
+      this.drawRoot(frame.root, 0);
+    },
+    getHits() { return hits; },
     /* 弹层：暗色遮罩 + 居中卡片，对应原版 .mask/.mask-box */
     mask(cardNode) {
       ctx.fillStyle = 'rgba(8,7,6,.86)'; ctx.fillRect(0, 0, W, H);
@@ -150,9 +167,11 @@ function createEngine(canvas) {
       }
       return false;
     },
-    /* 远程图片：CDN 域名记得加进 downloadFile 合法域名 */
+    /* 远程图片：CDN 域名记得加进 downloadFile 合法域名；
+       data: 内联与绝对地址直接加载（导航图标是内联 webp） */
     loadInto(node, url) {
-      loadImage(__CDN + url, function (err, img) {
+      const full = /^(data:|https?:)/.test(url) ? url : __CDN + url;
+      loadImage(full, function (err, img) {
         if (!err) { node.s._img = img; node.s._loaded = true; }
       });
     },

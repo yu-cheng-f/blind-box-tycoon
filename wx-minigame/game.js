@@ -1,26 +1,221 @@
 /* ============================================================
- * 游戏入口：跑通「画布 → UI 引擎 → 触摸 → 场景」这一条链
- * 现在挂的是演示场景（标题 + 三个按钮 + 弹层），验证管线可用。
- * 逻辑层（src/game/）由 tools/extract.py 从 H5 抽出后接入。
+ * 微信小游戏移植 · 主循环（Phase 2 核心）
+ * 链路：adapter 垫片 → DOM 垫片挂静态骨架 → 加载 V4.99 逻辑层 →
+ *       每帧把「可见层」转成 ui 节点树画上 Canvas：
+ *         头栏 / 走马灯 / 二级返回条 / 可滚动场景 / 底部导航 / 弹层 / 开屏 / 包裹雨
+ *       交互：触摸点击 + 纵向拖动滚动 + wx 键盘（输入框）+ K 线离线画布回贴
+ *       生命周期：wx.onHide/onShow → document.hidden → 行情暂停 + BGM 停播
  * ============================================================ */
 'use strict';
 
 require('./src/adapter').install();
 const UI = require('./src/ui');
-const boot = require('./src/boot');
+const { createDocument } = require('./src/dom');
+const SHELL = require('./src/game/shell');
 
 const canvas = wx.createCanvas();
 const engine = UI.createEngine(canvas);
+const W = engine.W, H = engine.H;
 
-/* 触摸：小游戏给的是物理像素？——不是，触点就是逻辑坐标，直接用 */
-wx.onTouchEnd(function (e) {
-  const t = e.changedTouches[0];
-  engine.onTouch(t.clientX, t.clientY);
+/* ---------- DOM 垫片 + 静态骨架 ---------- */
+const shim = createDocument(globalThis.window);
+globalThis.document = shim.document;
+globalThis.$ = shim.$;
+shim.document.body.innerHTML = SHELL;
+shim.document._navButtons = shim.document.body.querySelectorAll('nav button');
+
+/* K 线等 canvas 元素：离线画布承接 2d 绘制，渲染后回贴主画布 */
+const kBlits = {};   /* id -> { el, oc } */
+shim.document._ctxFor = function (el) {
+  const id = el.attrs.id || ('cv' + Math.random());
+  if (!kBlits[id]) {
+    kBlits[id] = { el: el, oc: wx.createOffscreenCanvas({ type: '2d', width: 840, height: 380 }) };
+  }
+  return kBlits[id].oc.getContext('2d');
+};
+
+/* 输入框：小游戏无 DOM input，点击时唤起 wx 键盘，输入回写 el.value */
+shim.document._onInputNeed = function (el) {
+  wx.showKeyboard({ defaultValue: el._value || '', maxLength: 64, multiple: false, confirmHold: true, title: '' });
+  const onInput = function (res) { el._value = res.value; shim.document._dirty = true; };
+  const onConfirm = function () {
+    if (wx.offKeyboardInput) wx.offKeyboardInput(onInput);
+    if (wx.offKeyboardConfirm) wx.offKeyboardConfirm(onConfirm);
+    wx.hideKeyboard({});
+  };
+  wx.onKeyboardInput(onInput);
+  wx.onKeyboardConfirm(onConfirm);
+};
+
+/* ---------- 逻辑层加载：data.js 作用域导出 → 全局；逻辑块依序执行 ---------- */
+const ctxDump = {};
+globalThis.__ctx = ctxDump;
+require('./src/game/data.js')();
+delete globalThis.__ctx;
+Object.keys(ctxDump.dump).forEach(function (k) {
+  try { globalThis.window[k] = ctxDump.dump[k]; } catch (e) { globalThis[k] = ctxDump.dump[k]; }
 });
+require('./src/game/logic_00.js');
+require('./src/game/logic_01.js');
+require('./src/game/logic_03.js');
+require('./src/game/logic_04.js');
+require('./src/game/logic_05.js');
+require('./src/game/logic_06.js');
+require('./src/game/logic_07.js');
+require('./src/game/logic_08.js');
+require('./src/game/logic_09.js');
 
+/* ---------- 可见层收集 ---------- */
+function hasCls(el, c) { return el && el._cls.indexOf(c) >= 0; }
+function el(id) { return shim.document.getElementById(id); }
+function collectText(elx) {
+  let t = '';
+  (elx.children || []).forEach(function (c) {
+    if (c.text != null) t += c.text;
+    else if (c.tag) t += collectText(c);
+  });
+  return t.trim();
+}
+
+/* 节点缓存：innerHTML + class 没变就复用上一帧的树（图片/行高缓存都保住） */
+const nodeCache = new Map();   /* el -> {key, node} */
+function cachedNode(elx) {
+  if (!elx) return null;
+  const key = (elx._raw || elx._text || '') + '|' + elx._cls.join(',');
+  const hit = nodeCache.get(elx);
+  if (hit && hit.key === key) return hit.node;
+  const node = shim.toNode(elx);
+  nodeCache.set(elx, { key: key, node: node });
+  return node;
+}
+function loadImages(root) {
+  (function walk(n) {
+    if (!n) return;
+    if (n.t === 'img' && n.s._src && !n.s._loaded && !n.s._loading) {
+      n.s._loading = true;
+      engine.loadInto(n, n.s._src);
+    }
+    (n.c || []).forEach(walk);
+  })(root);
+}
+
+/* 滚动：每个场景一份滚动位置，切场景清零 */
+let lastSceneId = null;
+const scrollY = {};
+let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
+function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
+
+/* ---------- 主循环 ---------- */
 function frame() {
-  const scene = boot.scene(engine);
-  engine.render(scene);
+  /* 生命周期：前后台切换 → document.hidden → 行情暂停/BGM 停播 */
+  const doc = shim.document;
+  if (doc.hidden !== !!globalThis.__APP_HIDDEN) {
+    doc.hidden = !!globalThis.__APP_HIDDEN;
+    doc.visibilityState = doc.hidden ? 'hidden' : 'visible';
+    doc._fire('visibilitychange');
+  }
+
+  const bootEl = el('boot'), maskEl = el('mask'), tutEl = el('tut'),
+        rainEl = el('rainMask'), headerEl = shim.document.body.querySelector('header'),
+        navEl = el('bnav'), backEl = el('backbar'), tickerEl = el('ticker');
+  const bootOn = !hasCls(bootEl, 'hide');
+  const rainOn = !hasCls(rainEl, 'hide');
+  const maskOn = !hasCls(maskEl, 'hide');
+  const tutOn = !hasCls(tutEl, 'hide');
+
+  engine.beginFrame('#1c150c');
+
+  /* 开屏：求签/建号界面全屏接管 */
+  if (bootOn) {
+    const card = cachedNode(bootEl.querySelector('.boot-in') || bootEl);
+    engine.mask(card); loadImages(card);
+    canvas.requestAnimationFrame(frame);
+    return;
+  }
+
+  /* 场景层：头栏 → 走马灯 → 可滚动场景 → 返回条 → 底部导航 */
+  let y = 0;
+  const hdrOn = !hasCls(headerEl, 'hdhide');
+  if (hdrOn) {
+    const hdr = cachedNode(headerEl);
+    engine.drawRoot(hdr, 0);
+    loadImages(hdr);
+    y = hdr._h;
+  }
+  const tickTxt = collectText(tickerEl);
+  if (tickTxt) {
+    engine.ctx.font = '12px sans-serif';
+    engine.ctx.fillStyle = '#cfc7b9';
+    engine.ctx.textBaseline = 'top';
+    engine.ctx.fillText(tickTxt.slice(0, 40), 12, y + 6);
+    y += 26;
+  }
+
+  /* 当前可见场景 */
+  let sceneEl = null;
+  shim.document.body.querySelectorAll('section').forEach(function (sx) {
+    if (!sceneEl && !hasCls(sx, 'hide')) sceneEl = sx;
+  });
+  const navOn = !hasCls(navEl, 'navhide');
+  const navNode = navOn ? cachedNode(navEl) : null;
+  const sceneTop = y;
+  const sceneH = H - sceneTop - (navNode ? navNode._h || 58 : 10);
+  if (sceneEl) {
+    if (sceneEl.attrs.id !== lastSceneId) { lastSceneId = sceneEl.attrs.id; scrollY[lastSceneId] = 0; }
+    const sr = cachedNode(sceneEl);
+    loadImages(sr);
+    maxScroll = Math.max(0, sr._h - sceneH);
+    scrollY[lastSceneId] = Math.min(curScroll(), maxScroll);
+    engine.drawRoot(sr, -curScroll(), sceneTop, sceneH);
+    /* K 线回贴：逻辑层画进离线画布，这里按节点位置贴回主画布 */
+    (function blit(n) {
+      if (!n) return;
+      if (n.s._canvasId && kBlits[n.s._canvasId]) {
+        try { engine.ctx.drawImage(kBlits[n.s._canvasId].oc, n._x, n._y, n._w, n._h); } catch (e) {}
+      }
+      (n.c || []).forEach(blit);
+    })(sr);
+  }
+  if (!hasCls(backEl, 'hide')) {
+    const bb = cachedNode(backEl);
+    engine.drawRoot(bb, sceneTop);
+  }
+  if (navNode) {
+    engine.drawRoot(navNode, H - (navNode._h || 58));
+  }
+
+  /* 全屏覆盖层：教程提示 / 包裹雨 / 弹层（弹层清掉下层命中防穿透） */
+  if (tutOn) { const tn = cachedNode(tutEl); engine.mask(tn); loadImages(tn); }
+  if (rainOn) { const rn = cachedNode(rainEl); engine.mask(rn); loadImages(rn); }
+  if (maskOn) {
+    engine.getHits().length = 0;               /* 遮罩盖住全场，下层按钮不再可点 */
+    const box = cachedNode(el('mask-box'));
+    engine.mask(box);
+    loadImages(box);
+  }
+
   canvas.requestAnimationFrame(frame);
 }
+
+/* ---------- 触摸：点击命中 + 场景纵向拖动滚动 ---------- */
+wx.onTouchStart(function (e) {
+  const t = e.changedTouches[0];
+  touch0 = { x: t.clientX, y: t.clientY }; dragging = false; scrollStart = curScroll();
+});
+wx.onTouchMove(function (e) {
+  if (!touch0) return;
+  const t = e.changedTouches[0];
+  const dy = t.clientY - touch0.y;
+  if (Math.abs(dy) > 12) dragging = true;
+  if (dragging && lastSceneId) {
+    scrollY[lastSceneId] = Math.max(0, Math.min(maxScroll, scrollStart - dy));
+  }
+});
+wx.onTouchEnd(function (e) {
+  const t = e.changedTouches[0];
+  if (!dragging) engine.onTouch(t.clientX, t.clientY);
+  touch0 = null; dragging = false;
+});
+
+/* 启动：逻辑层 logic_09 已在加载时跑 bootStart/showBoot（location 垫片空 hash → 正常开屏） */
 frame();

@@ -263,8 +263,35 @@ EP.querySelectorAll = function (sel) {
 EP.getBoundingClientRect = function () { return { left: 0, top: 0, width: 380, height: 40 }; };
 EP.focus = function () { this.doc._focus = this; };
 EP.blur = function () { this.doc._focus = null; };
+/* 逻辑层是「赋值式」绑定：b.onclick = fn、$('#snd').onclick = toggleSound。
+   不定义 setter 就只是往实例上塞了个普通属性，toNode 读不到 */
+Object.defineProperty(EP, 'onclick', {
+  get() { return this._onclick; },
+  set(fn) { this._onclick = fn; this.doc._dirty = true; }
+});
+Object.defineProperty(EP, 'oninput', {
+  get() { return this._oninput; },
+  set(fn) { this._oninput = fn; this.doc._dirty = true; }
+});
+Object.defineProperty(EP, 'src', {
+  get() { return this.attrs.src || ''; },
+  set(v) { this.attrs.src = String(v); this.doc._dirty = true; }
+});
+Object.defineProperty(EP, 'clientWidth', { get() { return this.offsetWidth; } });
+Object.defineProperty(EP, 'clientHeight', { get() { return 40; } });
 
 function matchSel(el, sel) {
+  /* 复合选择器：'nav button' → el 匹配最后一段 + 祖先链匹配前段 */
+  const parts = sel.trim().split(/\s+/);
+  if (parts.length > 1) {
+    if (!matchSel(el, parts[parts.length - 1])) return false;
+    let anc = el.parent, i = parts.length - 2;
+    while (anc && i >= 0) {
+      if (matchSel(anc, parts[i])) i--;
+      anc = anc.parent;
+    }
+    return i < 0;
+  }
   if (sel[0] === '#') return el.attrs.id === sel.slice(1);
   if (sel[0] === '.') return el._cls.indexOf(sel.slice(1)) >= 0;
   return el.tag === sel.toLowerCase();
@@ -295,7 +322,15 @@ function createDocument(G) {
 
   doc.getElementById = function (id) { return doc._reg[id] || null; };
   doc.createElement = function (tag) { return new MiniElement(tag, doc); };
-  doc.addEventListener = function (type, fn) { (doc._listeners = doc._listeners || {})[type] = fn; };
+  doc.addEventListener = function (type, fn) {
+    /* 游戏注册了两个 visibilitychange 监听（行情暂停 + BGM 停播），要都保留 */
+    const L = (doc._listeners = doc._listeners || {});
+    (L[type] = L[type] || []).push(fn);
+  };
+  doc._fire = function (type) {
+    const L = (doc._listeners || {})[type] || [];
+    L.forEach(function (fn) { try { fn(); } catch (e) {} });
+  };
   doc.querySelector = function (sel) {
     if (sel === '#mask') return doc._reg.mask || null;
     if (sel === '#mask-box') return doc._reg['mask-box'] || null;
@@ -303,7 +338,7 @@ function createDocument(G) {
   };
   doc.querySelectorAll = function (sel) {
     /* nav button → 底部导航（游戏里静态注册） */
-    if (/nav\s+button/.test(sel)) return doc._navButtons || [];
+    if (/nav\s+button/.test(sel)) return (doc._navButtons && doc._navButtons.length) ? doc._navButtons : doc.body.querySelectorAll(sel);
     return doc.body.querySelectorAll(sel);
   };
   Object.defineProperty(doc, 'head', { get() { return doc._head; } });
@@ -372,9 +407,14 @@ function createDocument(G) {
     if (kids.length === 0 && txt) {
       const st = Object.assign({ text: txt, color: S.color || C.ink, fontSize: S.fontSize || 14 }, S);
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
-      return h('text', st);
+      const tn = h('text', st);
+      /* 带 onclick 的纯文本容器（backbar、me-chip、map-link）也要可点 */
+      if (el._onclick) tn.s.onTap = function () { evalInline(el._onclick); };
+      return tn;
     }
-    return h('col', S, kids);
+    const cn = h('col', S, kids);
+    if (el._onclick && kids.length) cn.s.onTap = function () { evalInline(el._onclick); };
+    return cn;
   }
   function styleOfClass(el) {
     const out = {};

@@ -14,14 +14,20 @@ function install() {
   /* ---- window / location 垫片（V4.99 审计补） ----
      逻辑层有 15 处 window.innerWidth/innerHeight（特效层、K 线定位）和
      6 处 location.search/hash（boot 门槛 ?nolog/#quick/#dev）。
-     小游戏没有这两个对象，缺了第一屏就 ReferenceError */
-  const win = {
+     小游戏没有这两个对象，缺了第一屏就 ReferenceError。
+     window 必须是镜像 Proxy：逻辑层往 window.X 塞的东西（G/Bridge/renderAll…）
+     同时进 globalThis，裸标识符才能在后续逻辑块里解析到 */
+  const win = new Proxy({
     innerWidth: sys.windowWidth, innerHeight: sys.windowHeight,
     devicePixelRatio: sys.pixelRatio || 2,
     addEventListener: function () {},       /* 游戏的 resize/scroll 监听在小游戏里无意义 */
     removeEventListener: function () {},
+    scrollTo: function () {},               /* switchTab 每次都调 window.scrollTo(0,0) */
     requestAnimationFrame: function (fn) { return setTimeout(fn, 16); }
-  };
+  }, {
+    set: function (t, k, v) { t[k] = v; if (!(k in globalThis)) { try { globalThis[k] = v; } catch (e) {} } return true; },
+    get: function (t, k) { return k in t ? t[k] : globalThis[k]; }
+  });
   globalThis.window = win;
   /* location：boot 门槛只读 search/hash，恒空即可全部跳过（小游戏没有 URL） */
   globalThis.location = { search: '', hash: '', protocol: 'game:', reload: function () {} };

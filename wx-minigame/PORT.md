@@ -5,18 +5,47 @@
 - `src/game/` 已用 V4.99 原版重新抽取（data.js 2.6MB + 逻辑 10 块 ~190KB，语法全过）
 - 整合测试 **17/17 全绿**（`node test/integration.js`）：#quick 开局 → 九场景 renderAll →
   弹层 → 存档，零异常
-- 逻辑自检抓出并已修复的问题：
-  - **BGM 离线预渲染依赖 OfflineAudioContext**——小游戏 WebAudio 兼容层没有这个 API，
-    旧代码 `new OC(...)` 同步 throw 且 `.catch` 挂不上，异常穿透 renderAll。
-    V4.99 已加环境降级：缺 API 就 rejected Promise + `BGM.unsupported` 标记，
-    BGM 静默关闭、音效（oscillator）不受影响。浏览器环境回归实测正常（43.3s 缓存照生成）
-- 垫片补齐（adapter.js）：`window.innerWidth/innerHeight`（特效层/K线定位 15 处引用）、
-  `location.search/hash`（boot 门槛 6 处引用）、`wx.onHide/onShow → __APP_HIDDEN`
-  （接 document.hidden/visibilitychange 的行情暂停与 BGM 停播）
-- **小游戏上的 BGM 方案**（阶段 3 工作，二选一）：
-  1. 首发不带 BGM，只留音效（合规上线最快，后续版本再补）
-  2. 把编配排程改写成 JS 手工合成 PCM → `decodeAudioData` 播放（工作量约 2~3 天，
-     效果与 H5 版一致）
+- 逻辑自检修复：**BGM 离线预渲染依赖 OfflineAudioContext**（小游戏 WebAudio 没有此 API，
+  旧代码同步 throw 且 .catch 挂不上，异常穿透 renderAll）。V4.99 已加环境降级：
+  缺 API 时 `BGM.unsupported` 标记 + BGM 静默关闭、音效正常；浏览器回归正常
+- 垫片（adapter.js）：`window`（镜像 Proxy）/ `location` / `scrollTo` /
+  `wx.onHide/onShow → __APP_HIDDEN`
+- **小游戏上的 BGM 方案**（阶段 3，二选一）：首发只留音效；或把编排改写成
+  JS 手工 PCM 合成（约 2~3 天，效果与 H5 一致）
+
+## 〇·五、2026-11-26 下午：Phase 2 主循环接线完成（直接可玩的核心链路）
+
+`game.js` 已从演示场景换成真主循环，`node test/phase2.js` **14/14 全绿**（旧三套 17/12/29 不退化）：
+
+| 模块 | 实现 |
+|---|---|
+| 可见层合成 | 头栏（hdhide 联动）/ 走马灯 / 二级返回条 / 当前场景 / 底部导航（navhide 联动）/ 弹层 / 开屏 / 包裹雨，每帧按逻辑层的 class 状态拼装 |
+| 场景滚动 | 纵向拖动（>12px 判定为拖动，不误触按钮），按场景记忆滚动位置，切场景清零 |
+| 点击 | 触摸命中 ui 节点 → dom.js 内联 onclick `with(G)` 求值；弹层打开时清下层命中防穿透 |
+| 输入框 | 点击 input → wx 键盘（showKeyboard/onKeyboardInput），回写 el.value（拍卖出价、改名可用） |
+| K 线 | 逻辑层 drawKline 画进 wx 离线画布（doc._ctxFor），渲染后按节点位置回贴主画布 |
+| 节点缓存 | innerHTML+class 未变的层复用上一帧节点树（图片/换行缓存保留），换行只在宽度变化时重算 |
+| 生命周期 | wx.onHide/onShow → `__APP_HIDDEN` → document.hidden + visibilitychange（行情暂停、BGM 停播） |
+| 兜底垫片 | window Proxy 镜像到 globalThis（裸标识符 S/IMG 等可解析）、scrollTo、EP.onclick/src/clientWidth、复合选择器 'nav button'、纯文本容器 onclick 可点 |
+
+**已知未搬**（阶段 2.5）：金币粒子特效层（#fx）、包裹雨的绝对定位动画（降级为可点按钮列）、
+音量滑条（input[type=range] 显示成按钮）、BGM（见上节方案二选一）。
+
+**真机步骤**：微信开发者工具导入本目录（appid 先 touristappid）→ 图片传 CDN 改
+`adapter.js __CDN` 与 data.js 域名 → 后台登记 downloadFile 域名 → 真机预览调滚动/键盘/触感。
+
+## 〇·七、排行榜：结论（2026-11-26）
+
+**加，但做轻量好友榜，不搭后端。** 游戏是单机经营，全服榜运营成本高、个人主体没必要；
+好友攀比是小游戏留存的主力钩子，而且**开放数据域方案零后端、零月费**：
+
+1. 主域：净资产破纪录时 `wx.setUserCloudStorage` 存 KV（`nw` 净资产 / `day` 天数 / `box` 开箱数，≤128KB）
+2. 开放数据域（子目录 `open-data/`，game.json 声明）：`wx.getFriendCloudStorage` 拉好友数据 →
+   sharedCanvas 画榜单 → 主域以 sprite 覆盖展示
+3. 入口：「我的」页加「好友榜」按钮 + 净资产破纪录时的小红点提示
+4. 工作量约 1~2 天；将来若上云开发，再升级成全服周榜（云数据库排行集合 + 定时清榜）
+
+合规提醒：榜单数据只读好友的 KV，不涉及收集手机号等敏感信息，个人主体可用。
 
 ## 一、现状：骨架已跑通的部分
 
