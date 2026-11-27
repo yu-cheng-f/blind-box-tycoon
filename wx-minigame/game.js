@@ -12,6 +12,7 @@ require('./src/adapter').install();
 const UI = require('./src/ui');
 const { createDocument } = require('./src/dom');
 const SHELL = require('./src/game/shell');
+const Rank = require('./src/rank');
 
 const canvas = wx.createCanvas();
 const engine = UI.createEngine(canvas);
@@ -65,7 +66,26 @@ require('./src/game/logic_07.js');
 require('./src/game/logic_08.js');
 require('./src/game/logic_09.js');
 
+/* ---------- 好友身家榜：主域上报 + 右下浮标 + 面板 ---------- */
+/* 注意：逻辑层导出的 S 是加载时的快照，newGame 换档后不再同步；
+   净资产走 netWorth()（闭包内的实时 S），天数走当前槽存档（每天结算会落盘） */
+const rank = Rank.createRank(engine, {
+  dpr: __SCREEN.dpr,
+  navH: 58,
+  getScore: function () { return (typeof netWorth === 'function') ? netWorth() : 0; },
+  getDay: function () {
+    try {
+      if (typeof SLOT_KEYS === 'undefined' || typeof curSlot !== 'function') return 0;
+      const raw = localStorage.getItem(SLOT_KEYS[curSlot()]);
+      if (!raw) return 0;
+      const o = JSON.parse(raw);
+      return (o && o.day) || 0;
+    } catch (e) { return 0; }
+  }
+});
+
 /* ---------- 可见层收集 ---------- */
+globalThis.__rank = rank;      /* 调试/自动化测试入口（无副作用） */
 function hasCls(el, c) { return el && el._cls.indexOf(c) >= 0; }
 function el(id) { return shim.document.getElementById(id); }
 function collectText(elx) {
@@ -106,7 +126,12 @@ let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
 function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
 
 /* ---------- 主循环 ---------- */
-function frame() {
+let lastT = 0;
+function frame(ts) {
+  const now = (typeof ts === 'number') ? ts : Date.now();
+  const dt = lastT ? Math.min(200, now - lastT) : 16;
+  lastT = now;
+
   /* 生命周期：前后台切换 → document.hidden → 行情暂停/BGM 停播 */
   const doc = shim.document;
   if (doc.hidden !== !!globalThis.__APP_HIDDEN) {
@@ -194,6 +219,9 @@ function frame() {
     loadImages(box);
   }
 
+  /* 好友榜：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
+  rank.render(dt, maskOn || tutOn || rainOn);
+
   canvas.requestAnimationFrame(frame);
 }
 
@@ -204,6 +232,7 @@ wx.onTouchStart(function (e) {
 });
 wx.onTouchMove(function (e) {
   if (!touch0) return;
+  if (rank.isOpen()) return;              /* 榜单面板打开时锁住底层滚动 */
   const t = e.changedTouches[0];
   const dy = t.clientY - touch0.y;
   if (Math.abs(dy) > 12) dragging = true;
@@ -213,7 +242,10 @@ wx.onTouchMove(function (e) {
 });
 wx.onTouchEnd(function (e) {
   const t = e.changedTouches[0];
-  if (!dragging) engine.onTouch(t.clientX, t.clientY);
+  if (!dragging) {
+    /* 榜单优先吃点击：开着就吃掉全场，关着只吃浮标那一下 */
+    if (!rank.onTouch(t.clientX, t.clientY)) engine.onTouch(t.clientX, t.clientY);
+  }
   touch0 = null; dragging = false;
 });
 

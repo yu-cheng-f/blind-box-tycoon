@@ -113,6 +113,23 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
   } catch (e) { touchErr = e.message; }
   ck('触摸拖动滚动不炸', !touchErr, touchErr);
 
+  /* 好友榜：浮标落位 + 点开面板 + 关闭（本 mock 无 getOpenDataContext → 走降级分支） */
+  const RK = globalThis.__rank;
+  ck('好友榜模块已挂载', !!RK && typeof RK.onTouch === 'function');
+  const fab = RK.debug().fab;
+  ck('浮标在右下角导航之上', fab.w === 46 && fab.x > 412 - 80 && fab.y > 915 - 160, JSON.stringify(fab));
+  let rankErr = null;
+  try {
+    touchHandlers.start({ changedTouches: [{ clientX: fab.x + 20, clientY: fab.y + 20 }] });
+    touchHandlers.end({ changedTouches: [{ clientX: fab.x + 20, clientY: fab.y + 20 }] });
+    await sleep(120);
+  } catch (e) { rankErr = e.message; }
+  ck('点浮标打开榜单不炸', rankErr === null, rankErr);
+  ck('榜单面板已打开', RK.isOpen() === true);
+  ck('无开放数据域时自动降级', RK.debug().degraded === true, RK.debug().degraded);
+  RK.close(); await sleep(60);
+  ck('榜单面板可关闭', RK.isOpen() === false);
+
   /* 前后台切换：hidden 状态传递 */
   touchHandlers.hide(); await sleep(100);
   touchHandlers.show(); await sleep(100);

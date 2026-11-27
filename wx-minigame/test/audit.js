@@ -33,7 +33,14 @@ const window = new Proxy({
       set() { return true; },
       apply() { return node; }
     });
-    return { createOscillator: () => node, createGain: () => node, destination: node, currentTime: 0, state: 'running' };
+    const ac = {
+      createOscillator: () => node, createGain: () => node,
+      createBiquadFilter: () => node, createDynamicsCompressor: () => node,
+      createBufferSource: () => node, createBuffer: () => node,
+      destination: node, currentTime: 0, state: 'running'
+    };
+    /* 逻辑层还在长，音频节点类型以后可能再加——统一兜一个「什么都返回 node」的壳 */
+    return new Proxy(ac, { get(t, k) { return (k in t) ? t[k] : (() => node); } });
   }
 }, { set(t, k, v) { t[k] = v; if (typeof v === 'function' || typeof v === 'object') globalThis[k] = v; return true; } });
 globalThis.window = window;
@@ -383,10 +390,10 @@ let S = D.S;
   ck('组装进度 4/4', st.ready && st.have === 4, st.have);
   synthSet('jet');
   ck('组装消耗全部 4 件部件', S0.store.length === 0, S0.store.length);
-  ck('整机估值 = 部件和 × 3.4', S0._pending && S0._pending.base === 13600000,
-    S0._pending && S0._pending.base);
-  ck('组装播报并弹三选一', !!S0._pending && S0._pending.name === jet.out, S0._pending && S0._pending.name);
-  S0._pending = null;
+  ck('整机估值 = 部件和 × 3.4', S0._milPend && S0._milPend.val === 13600000,
+    S0._milPend && S0._milPend.val);
+  ck('组装播报并弹三选一', !!S0._milPend && S0._milPend.out === jet.out, S0._milPend && S0._milPend.out);
+  S0._milPend = null;
 
   /* 5. 馆藏里的部件也计入进度，组装会取回（日票下降） */
   S0.store = []; S0.museum = []; S0.dex = {};

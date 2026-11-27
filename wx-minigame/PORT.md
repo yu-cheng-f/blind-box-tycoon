@@ -47,23 +47,70 @@
 
 合规提醒：榜单数据只读好友的 KV，不涉及收集手机号等敏感信息，个人主体可用。
 
+## 〇·八、好友榜：已落地（2026-11-27）
+
+方案照上面第 1~3 条实施完毕，`node test/rank.js` **46/46 全绿**，`phase2` 增补 6 条榜单断言后 **20/20 全绿**。
+
+| 文件 | 职责 |
+|---|---|
+| `open-data/index.js` | 开放数据域：`wx.onMessage` 收 `show/hide/size` → `wx.getFriendCloudStorage({keyList:['nw','day']})` → 排序 → 画到 `sharedCanvas`（头像圆形裁切、前三名金色、超长昵称省略号） |
+| `src/rank.js` | 主域：净资产上报（60s 节流 + 值未变不发）、右下角「榜」浮标（破纪录亮红点）、面板外壳（标题条 + ✕ + 贴 sharedCanvas）、触摸优先消费 |
+| `game.json` | 增 `"openDataContext": "open-data"` |
+| `game.js` | 主循环末尾 `rank.render(dt, 弹层/开屏/包裹雨时不出浮标)`；`onTouchEnd` 先给 rank 再给 engine；面板打开时锁底层滚动 |
+| `test/rank.js` | 46 项：节流/基线/红点/开合/穿透/降级/KV 格式/shape 排序 |
+
+**几个实现决定（踩过的坑）**：
+
+1. **逻辑层导出的 `S` 是加载时快照**，`newGame()` 换档后 `window.S` 不再同步。所以净资产走 `netWorth()`（闭包内实时 S），
+   天数走「当前槽存档」`JSON.parse(localStorage[SLOT_KEYS[curSlot()]]).day`——存档每天结算落盘，最多差一天，够用。
+2. **KV 用 `wxgame` 打分格式** `{"wxgame":{"score":n,"update_time":t}}`。好处是以后想接微信原生排行榜组件不用改数据，
+   开放数据域里 `parseScore` 同时兼容纯数字字符串（防旧数据）。
+3. **榜上是「当前净资产」不是「历史最高」**：净资产是存量指标，玩家破产了榜上还挂着一亿会很怪。
+   本地另存 `bbt.rank.best` 只用来点亮红点（首次开局静默建基线，不亮）。
+4. **尺寸只能算完再发**：开放数据域的画布大小由主域卡片内区决定，而内区要等布局跑完才知道。
+   所以 `drawPanel` 里比对 `sig = w+'x'+h`，变了才 `postMessage`——否则每帧一条消息，开放数据域会被刷爆。
+5. **降级链**：`wx.getOpenDataContext` 不存在 / 返回 null / 抛错 → `degraded=true`，浮标照画、点开显示
+   「开发者工具需正式 AppID」。`touristappid` 下就是这条路径，不影响主流程。
+
+**真机必做**：`project.config.json` 的 `appid` 换正式小游戏 appid，否则 `getFriendCloudStorage` 永远拿不到数据
+（开发者工具里也会提示开放数据域不可用）。上线前在后台「设置 → 基本设置」确认开放数据域已开启。
+
+## 〇·九、网页版要不要加排行榜：不加（结论）
+
+**不加，也不建议加。** 三条硬理由：
+
+1. **网页版没有关系链**。「好友榜」的前提是拿到「谁和谁是好友」，这个数据只有微信/QQ 这类 IM 给得了，
+   H5 页面拿不到。没有好友维度，就只剩「全服榜」。
+2. **全服榜 = 必须上后端**（服务器 + 数据库 + HTTPS 域名 + ICP 备案 + 防刷分），对一个还在迭代玩法的个人项目，
+   这是纯负债：每月几十块 + 备案时间 + 被刷分后的运营成本，换来的曝光几乎为零。
+3. **没登录就没有身份**。网页版是「打开就能玩、存档在 localStorage」，同一台设备换个浏览器就是另一个人。
+   强行做榜只能靠随机 ID，重装即失联，榜单很快变成几个幽灵 ID 的刷分墙。
+
+**真正该做的替代品（零成本，1 小时）**：在「我的」页加一块「个人纪录」——历史最高净资产、最高天数、
+最多开箱数、最快破百万，全部读 localStorage。它的作用不是攀比，而是**给玩家一个分享截图**（截图天然带传播）。
+等小游戏上架、好友榜跑起来之后，网页版这块纪录卡还能当「试玩版」的留存钩子，两边互不冲突。
+
 ## 一、现状：骨架已跑通的部分
 
 ```
 wx-minigame/
-├── game.js              入口：画布 → UI 引擎 → 触摸 → 主循环
-├── game.json            竖屏、无状态栏
+├── game.js              入口：画布 → UI 引擎 → 触摸 → 主循环（含榜单浮标/面板接层）
+├── game.json            竖屏、无状态栏、openDataContext: open-data
 ├── project.config.json  微信开发者工具工程配置（appid 先用 touristappid）
+├── open-data/
+│   └── index.js         ★ 开放数据域：好友榜（getFriendCloudStorage → sharedCanvas）
 ├── src/
 │   ├── adapter.js       环境垫片：屏幕/存储/音频(WebAudio兼容层)/CDN图片/震动
 │   ├── ui.js            Canvas 版 UI 引擎：col/text/btn/tag/img + 弹层 + 点击命中
+│   ├── dom.js           迷你 DOM 垫片：innerHTML → 节点树 → ui 节点（onclick 走 with(G)）
+│   ├── rank.js          ★ 好友榜主域：KV 上报 / 浮标 / 面板 / 触摸消费
 │   ├── boot.js          演示场景（验证管线）
-│   └── game/            ★ tools/extract.py 从 H5 抽出的原料（尚未接入）
-│       ├── data.js      697KB 主数据（IMG 已换成 CDN 占位地址）
-│       └── logic_*.js   125KB 逻辑分块（原样保留，含浏览器 DOM 调用，接入前不改）
+│   └── game/            ★ tools/extract.py 从 V4.99 抽出的逻辑层（已接入）
+│       ├── data.js      2.6MB 主数据（IMG 已换成 CDN 占位地址）
+│       └── logic_*.js   ~190KB 逻辑分块（九场景共用）
 ├── assets-src/          83 张原图（2.6MB，上传 CDN 用）
 ├── tools/extract.py     H5 → 小游戏原料抽取器
-└── test/smoke.js        Node 冒烟测试（mock wx，12 项全过）
+└── test/                smoke 12 / dom_test 29 / integration 17 / phase2 20 / rank 46 / audit 83
 ```
 
 **已验证**：环境垫片、Canvas 布局引擎（换行/不重叠/命中）、弹层、演示场景，
