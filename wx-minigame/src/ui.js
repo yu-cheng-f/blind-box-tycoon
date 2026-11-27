@@ -198,10 +198,10 @@ function createEngine(canvas) {
       }
       return false;
     },
-    /* 远程图片：CDN 域名记得加进 downloadFile 合法域名；
-       data: 内联与绝对地址直接加载（导航图标是内联 webp） */
+    /* 远程/包内图片：V5.02 起走 adapter.resolveImgSrc 重写
+       （CDN 占位符 → pkg-img 分包路径），data: 内联与其它地址原样加载 */
     loadInto(node, url) {
-      const full = /^(data:|https?:)/.test(url) ? url : __CDN + url;
+      const full = (typeof resolveImgSrc === 'function') ? resolveImgSrc(url) : url;
       loadImage(full, function (err, img) {
         if (!err) { node.s._img = img; node.s._loaded = true; }
       });

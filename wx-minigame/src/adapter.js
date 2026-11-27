@@ -67,18 +67,53 @@ function install() {
     }
   } catch (e) { globalThis.AudioContext = FakeAudio; }
 
-  /* ---- 图片：统一从 CDN 拉包体外的资源 ----
-     CDN 域名要在小程序后台「downloadFile 合法域名」里登记 */
-  globalThis.__CDN = 'https://YOUR_CDN_DOMAIN/bbt/';   /* TODO: 换成你自己的 CDN 目录 */
+  /* ---- 图片：分包本地资源（V5.02，替代原 CDN 方案） ----
+     83 张图放在 pkg-img/ 分包里（61 jpg + 22 png，2.8MB，主包仍 <4MB）。
+     data.js 里的 https://YOUR_CDN_DOMAIN/bbt/xxx.png 占位符不改动（该文件与 H5 共享），
+     在 loadImage 统一重写成包内路径。png 名单按实际文件写死，其余按 jpg 解析。 */
+  const PNG_SET = { av1: 1, av2: 1, av3: 1, av4: 1, av5: 1, av6: 1,
+    img00: 1, img01: 1, img02: 1, img03: 1, img48: 1, img49: 1, img50: 1,
+    img51: 1, img52: 1, img53: 1, img77: 1, img78: 1, img79: 1,
+    img80: 1, img81: 1, img82: 1 };
+  const CDN_PREFIX = 'https://YOUR_CDN_DOMAIN/bbt/';
+
+  globalThis.resolveImgSrc = function (url) {
+    if (typeof url !== 'string' || url.indexOf(CDN_PREFIX) !== 0) return url;
+    const name = url.slice(CDN_PREFIX.length).replace(/\.[a-z]+$/i, '');
+    return 'pkg-img/' + name + (PNG_SET[name] ? '.png' : '.jpg');
+  };
 
   globalThis.loadImage = function (url, cb) {
+    /* 分包未就绪 → 排队，ready 后统一放行（真机首次启动要下 2.8MB 分包） */
+    if (!globalThis.__PKG_READY) { globalThis.__IMG_QUEUE.push([url, cb]); return; }
+    const real = globalThis.resolveImgSrc(url);
     const img = (typeof canvas !== 'undefined' && canvas.createImage) ? canvas.createImage()
               : (wx.createImage ? wx.createImage() : null);
     if (!img) { cb && cb(new Error('no image api')); return; }
     img.onload = function () { cb && cb(null, img); };
     img.onerror = function (e) { cb && cb(e); };
-    img.src = url;
+    img.src = real;
   };
+
+  /* ---- 分包加载：pkg-img 就绪前图片请求全部排队 ----
+     loadSubpackage 不存在（mock/老基础库）或下载失败 → 直接放行，
+     图片走各自 onerror，主流程永不被分包卡死 */
+  globalThis.__PKG_READY = false;
+  globalThis.__IMG_QUEUE = [];
+  function pkgReady() {
+    if (globalThis.__PKG_READY) return;
+    globalThis.__PKG_READY = true;
+    const q = globalThis.__IMG_QUEUE;
+    globalThis.__IMG_QUEUE = [];
+    for (let i = 0; i < q.length; i++) { try { globalThis.loadImage(q[i][0], q[i][1]); } catch (e) {} }
+  }
+  if (typeof wx.loadSubpackage === 'function') {
+    wx.loadSubpackage({
+      name: 'pkg-img',
+      success: pkgReady,
+      fail: function (e) { console.warn('[adapter] pkg-img 分包加载失败，图片降级:', e && e.errMsg); pkgReady(); }
+    });
+  } else { pkgReady(); }
 
   /* ---- 游戏里用到的 navigator 抖动（小游戏没有 navigator，包一层 try） ---- */
   try {

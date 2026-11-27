@@ -50,8 +50,7 @@ H5 浏览器回归（v506b BGM 预渲染 43.3s、v500_rec 纪录卡 7 组）全�
 **已知未搬**（阶段 2.5）：~~金币粒子特效层（#fx）、包裹雨的绝对定位动画（降级为可点按钮列）、
 音量滑条（input[type=range] 显示成按钮）、BGM~~ —— 四件套已全部落地，见「〇·〇」节。
 
-**真机步骤**：微信开发者工具导入本目录（appid 先 touristappid）→ 图片传 CDN 改
-`adapter.js __CDN` 与 data.js 域名 → 后台登记 downloadFile 域名 → 真机预览调滚动/键盘/触感。
+**真机步骤**：微信开发者工具导入本目录（appid 先 touristappid）→ 图片已走 pkg-img 分包（V5.02，零域名配置）→ 真机预览调滚动/键盘/触感。
 
 ## 〇·七、排行榜：结论（2026-11-26）
 
@@ -119,15 +118,16 @@ wx-minigame/
 ├── open-data/
 │   └── index.js         ★ 开放数据域：好友榜（getFriendCloudStorage → sharedCanvas）
 ├── src/
-│   ├── adapter.js       环境垫片：屏幕/存储/音频(WebAudio兼容层)/CDN图片/震动
+│   ├── adapter.js       环境垫片：屏幕/存储/音频(WebAudio兼容层)/图片分包重写/震动
 │   ├── ui.js            Canvas 版 UI 引擎：col/text/btn/tag/img + 弹层 + 点击命中
 │   ├── dom.js           迷你 DOM 垫片：innerHTML → 节点树 → ui 节点（onclick 走 with(G)）
 │   ├── rank.js          ★ 好友榜主域：KV 上报 / 浮标 / 面板 / 触摸消费
 │   ├── boot.js          演示场景（验证管线）
 │   └── game/            ★ tools/extract.py 从 V4.99 抽出的逻辑层（已接入）
-│       ├── data.js      2.6MB 主数据（IMG 已换成 CDN 占位地址）
+│       ├── data.js      2.6MB 主数据（图片为 CDN 占位符，加载层重写进分包）
 │       └── logic_*.js   ~190KB 逻辑分块（九场景共用）
-├── assets-src/          83 张原图（2.6MB，上传 CDN 用）
+├── pkg-img/             ★ 图片分包（61 jpg + 22 png，2.8MB，随包发布）
+├── assets-src/          83 张原图（jpg+webp 双份，抽取源，不进包）
 ├── tools/extract.py     H5 → 小游戏原料抽取器
 └── test/                smoke 12 / dom_test 29 / integration 17 / phase2 20 / rank 46 / audit 83
 ```
@@ -141,15 +141,15 @@ wx-minigame/
 2. appid 先用测试号（touristappid），能直接看到演示场景
 3. 想传手机试：需要注册小游戏账号（mp.weixin.qq.com → 小游戏），换上正式 appid
 
-## 三、图片上 CDN
+## 三、图片：pkg-img 分包（V5.02 已落地，零域名配置）
 
-- 83 张图共 2.6MB。两个方案：
-  - **方案 A（推荐）**：上传到任意对象存储/CDN，把 `src/adapter.js` 的 `__CDN`
-    和 `src/game/data.js` 里的 `https://YOUR_CDN_DOMAIN/bbt/` 换成真实地址，
-    后台「downloadFile 合法域名」登记该域名
-  - 方案 B：直接打进分包（代码 0.9MB + 图 2.6MB ≈ 3.5MB，主包限 4MB 内可行），
-    省掉域名配置，但包体大了审核下载慢
-- 抽好的图在 `assets-src/`，文件名就是 data.js 里的 key（如 `av1.png`、`auction.jpg`）
+- **方案定稿：分包本地资源**，不再依赖任何 CDN。主包（代码）2.8MB < 4MB ✓，
+  图片独立分包 `pkg-img/` 2.8MB（61 jpg + 22 png），总包 6MB << 30MB ✓
+- `game.json` 配 `subpackages: [{ name: 'pkg-img', root: 'pkg-img/' }]`；
+  adapter 启动即 `wx.loadSubpackage('pkg-img')`，就绪前图片请求排队、失败也放行（永不被分包卡死）
+- data.js 里 67 处 `https://YOUR_CDN_DOMAIN/bbt/xxx.png` 占位符**保持原样**（该文件与 H5 共享），
+  `adapter.resolveImgSrc` 在加载层统一重写为 `pkg-img/xxx.jpg|.png`（av1~6 与 img* 是 png，其余 jpg）
+- 抽好的原图仍在 `assets-src/`（jpg+webp 双份，webp 备用）；`pkg-img/` 才是随包发布的图
 
 ## 四、分阶段移植计划（真正的工作量在这里）
 

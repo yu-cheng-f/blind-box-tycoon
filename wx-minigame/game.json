@@ -2,5 +2,8 @@
   "deviceOrientation": "portrait",
   "showStatusBar": false,
   "openDataContext": "open-data",
+  "subpackages": [
+    { "name": "pkg-img", "root": "pkg-img/" }
+  ],
   "networkTimeout": { "request": 10000, "downloadFile": 60000 }
 }

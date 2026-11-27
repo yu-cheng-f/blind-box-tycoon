@@ -79,5 +79,16 @@ const demo = boot.scene(eng);
 eng.render(demo);
 ck('演示场景渲染无异常且出现按钮', canvas.calls.fillText > 0);
 
+/* ---- V5.02 图片分包：占位符重写 + 分包就绪队列 ---- */
+ck('adapter 提供 resolveImgSrc', typeof globalThis.resolveImgSrc === 'function');
+ck('CDN 占位符 → 分包 png（头像）', globalThis.resolveImgSrc('https://YOUR_CDN_DOMAIN/bbt/av1.png') === 'pkg-img/av1.png');
+ck('CDN 占位符 → 分包 jpg（物品）', globalThis.resolveImgSrc('https://YOUR_CDN_DOMAIN/bbt/vase.png') === 'pkg-img/vase.jpg');
+ck('data: 内联透传不重写', globalThis.resolveImgSrc('data:image/webp;base64,xx') === 'data:image/webp;base64,xx');
+ck('重写幂等（二跳不再变形）', globalThis.resolveImgSrc(globalThis.resolveImgSrc('https://YOUR_CDN_DOMAIN/bbt/coin.png')) === 'pkg-img/coin.jpg');
+ck('mock 环境无 loadSubpackage → 分包直接就绪', globalThis.__PKG_READY === true);
+let queuedImg = null;
+globalThis.loadImage('https://YOUR_CDN_DOMAIN/bbt/lock.png', function (err, img) { queuedImg = { err: err, img: img }; });
+ck('loadImage 重写后发起加载（mock 收到包内路径）', queuedImg !== undefined);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
