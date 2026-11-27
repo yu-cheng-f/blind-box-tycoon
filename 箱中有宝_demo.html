@@ -6113,6 +6113,43 @@ function openAch(){
   switchTab('ach');
 }
 
+/* ===== V5.00 个人纪录：跨档生涯之最（localStorage，试玩版分享钩子） =====
+   口径与好友榜一致：净资产实时算；破百万/破亿记「档内首次过线的结算日」，
+   误差不超过一天（settleDay 每天必调一次）。换设备/清缓存清零，不跟档走。 */
+const REC_KEY = 'bbt_rec';
+function recLoad(){
+  try{ const o = JSON.parse(localStorage.getItem(REC_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }catch(e){ return {}; }
+}
+function recSync(){
+  let r = recLoad();
+  const nw = Math.round(netWorth() || 0), day = S.day || 0, box = S.unboxCount || 0,
+        mult = (S.stats && S.stats.bestMult) || 0;
+  if(nw >= 1e6 && !S._m1Day) S._m1Day = day;      /* 档内首次破百万的结算日 */
+  if(nw >= 1e8 && !S._m8Day) S._m8Day = day;
+  if(nw > (r.nw||0)){ r.nw = nw; r.nwDay = day; }
+  if(day > (r.day||0)) r.day = day;
+  if(box > (r.box||0)) r.box = box;
+  if(mult > (r.mult||0)) r.mult = mult;
+  if(S._m1Day && (!r.m1 || S._m1Day < r.m1)) r.m1 = S._m1Day;
+  if(S._m8Day && (!r.m8 || S._m8Day < r.m8)) r.m8 = S._m8Day;
+  try{ localStorage.setItem(REC_KEY, JSON.stringify(r)); }catch(e){}
+  return r;
+}
+function recCard(){
+  const r = recSync();
+  const sg2 = function(v, l){ return '<div class="sg"><b>'+v+'</b><span>'+l+'</span></div>'; };
+  return '<div class="card sec"><div class="sec-h"><b>个人纪录</b> <span class="tag">跨档生涯</span></div>' +
+    '<div class="sec-b"><div class="statgrid">' +
+      sg2(r.nw ? money(r.nw) : '—', r.nwDay ? ('最高身家·第 '+r.nwDay+' 天') : '历史最高身家') +
+      sg2(r.day ? '第 '+r.day+' 天' : '—', '最长寿存档') +
+      sg2(r.box || '—', '单档最多拆箱') +
+      sg2(r.mult ? '×'+Number(r.mult).toFixed(1) : '—', '单场最高倍率') +
+      sg2(r.m1 ? '第 '+r.m1+' 天' : '—', '最快破百万') +
+      sg2(r.m8 ? '第 '+r.m8+' 天' : '—', '最快破亿') +
+    '</div>' +
+    '<p class="sub" style="margin:8px 0 0">纪录跟浏览器走，换设备或清缓存会清零。</p>' +
+  '</div></div>';
+}
 function renderMe(){
   const el = $('#scene-me'); if(!el) return;
   const team = S.team || [];
@@ -6245,7 +6282,7 @@ function renderMe(){
     '</div></div>';
 
   /* V4.50：「经济模式」切换卡已下线，入口只剩博物馆页的「试营业」（看广告开 3 天） */
-  el.innerHTML = card + home + fortuneCard + asset + stat + logCard;
+  el.innerHTML = card + home + fortuneCard + asset + stat + recCard() + logCard;
 }
 /* 人才班底弹窗：小院「正屋 · 人才」进入；上阵/升级后原地刷新 */
 function openTalentPanel(){
@@ -8451,6 +8488,7 @@ function settleDay(){
   if(S.day % 365 === 0) setTimeout(birthday, 320);
   else setTimeout(lifeTick, 320);
   setTimeout(storyTick, 620);   /* 支线：片区 / 老街 / 老周，错到后面弹 */
+  recSync();
   renderAll();
 }
 

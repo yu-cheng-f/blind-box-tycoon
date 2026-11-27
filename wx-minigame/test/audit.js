@@ -468,6 +468,25 @@ let S = D.S;
   S0.museum = []; S0.colDone = {}; S0.colEmblems = {}; S0.relic = false; S0.dex = {}; S0.map = 'home';
 })();
 
+/* ========== 10. V5.00 个人纪录：跨档生涯落库 ========== */
+(function rec() {
+  const recSync = get('recSync'), recLoad = get('recLoad'), recCard = get('recCard');
+  const S0 = get('S');
+  delete storage['bbt_rec'];
+  S0.day = 30; S0.money = 3e6; S0.unboxCount = 40;
+  S0.stats = Object.assign(S0.stats || {}, { bestMult: 12.5 });
+  delete S0._m1Day; delete S0._m8Day;
+  const r = recSync();
+  ck('纪录基线：净资产/天数/拆箱/倍率落库', r.nw >= 3e6 && r.day === 30 && r.box === 40 && r.mult === 12.5,
+    JSON.stringify(r));
+  ck('破百万记档内首次过线结算日', r.m1 === 30, r.m1);
+  const raw = storage['bbt_rec'];
+  ck('纪录写进 localStorage（bbt_rec）', !!raw && raw.indexOf('"day":30') >= 0, raw && raw.slice(0, 120));
+  const html = recCard();
+  ck('纪录卡 HTML 含全部六项', ['最高身家','最长寿存档','单档最多拆箱','单场最高倍率','最快破百万','最快破亿']
+    .every(k => html.indexOf(k) >= 0));
+})();
+
 /* ---------- 输出 ---------- */
 console.log('\n通过 ' + P + ' 项，失败 ' + F + ' 项，提示 ' + W + ' 项');
 if (fails.length) { console.log('\n[失败]'); fails.forEach(x => console.log(' ✗ ' + x)); }
