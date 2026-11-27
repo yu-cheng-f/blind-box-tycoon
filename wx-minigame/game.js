@@ -13,10 +13,26 @@ const UI = require('./src/ui');
 const { createDocument } = require('./src/dom');
 const SHELL = require('./src/game/shell');
 const Rank = require('./src/rank');
+const rainfx = require('./src/rainfx');
+const fxmod = require('./src/fx');
 
 const canvas = wx.createCanvas();
 const engine = UI.createEngine(canvas);
 const W = engine.W, H = engine.H;
+
+/* ---------- 动画覆盖层：庆祝粒子 + 包裹雨（V5.01） ---------- */
+const FX = fxmod.create(engine);
+const RainFX = rainfx.create(engine, {
+  isActive: function () {
+    return !!(typeof RAIN !== 'undefined' && RAIN && RAIN.phase === 'rain' && !RAIN.ended);
+  },
+  onCatch: function () {
+    RAIN.caught++;
+    const cnt = shim.document.getElementById('rainCnt');
+    if (cnt) cnt.textContent = '接住 ×' + RAIN.caught;
+    if (typeof sfx === 'function') sfx('click');
+  }
+});
 
 /* ---------- DOM 垫片 + 静态骨架 ---------- */
 const shim = createDocument(globalThis.window);
@@ -86,6 +102,16 @@ const rank = Rank.createRank(engine, {
 
 /* ---------- 可见层收集 ---------- */
 globalThis.__rank = rank;      /* 调试/自动化测试入口（无副作用） */
+
+/* ---------- V5.01 动画/音频钩子：逻辑层检测到就走小游戏通道 ---------- */
+globalThis.window.__fxBurst = FX.burst;                    /* celebrate() 粒子 */
+globalThis.window.__rainAPI = {                            /* spawnRainBox() 下落动画 */
+  spawn: RainFX.spawn,
+  done: function () { return RainFX.done(); },
+  count: function () { return RainFX.count(); }
+};
+if (globalThis.__AUDIO_REAL) globalThis.__BGM_LIVE = true; /* bgmStart 走实时合成 */
+
 function hasCls(el, c) { return el && el._cls.indexOf(c) >= 0; }
 function el(id) { return shim.document.getElementById(id); }
 function collectText(elx) {
@@ -222,18 +248,30 @@ function frame(ts) {
   /* 好友榜：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
   rank.render(dt, maskOn || tutOn || rainOn);
 
+  /* V5.01 动画覆盖层：庆祝粒子全场景可放；包裹雨只在雨中画（压在雨弹层之上） */
+  FX.tick(dt); FX.draw(engine.ctx);
+  if (rainOn) { RainFX.tick(dt); RainFX.draw(engine.ctx); }
+
   canvas.requestAnimationFrame(frame);
 }
 
-/* ---------- 触摸：点击命中 + 场景纵向拖动滚动 ---------- */
+/* ---------- 触摸：点击命中 + 场景纵向拖动滚动 + 滑条拖动 + 包裹接取 ---------- */
+let sDrag = null;
 wx.onTouchStart(function (e) {
   const t = e.changedTouches[0];
+  sDrag = engine.sliderAt(t.clientX, t.clientY);   /* 滑条优先：拖动不走滚动/点击 */
+  if (sDrag) { touch0 = null; return; }
   touch0 = { x: t.clientX, y: t.clientY }; dragging = false; scrollStart = curScroll();
 });
 wx.onTouchMove(function (e) {
+  const t = e.changedTouches[0];
+  if (sDrag) {
+    const k = Math.max(0, Math.min(1, (t.clientX - sDrag._x - 10) / Math.max(1, sDrag._w - 20)));
+    if (sDrag.s.onInput) sDrag.s.onInput(k);
+    return;
+  }
   if (!touch0) return;
   if (rank.isOpen()) return;              /* 榜单面板打开时锁住底层滚动 */
-  const t = e.changedTouches[0];
   const dy = t.clientY - touch0.y;
   if (Math.abs(dy) > 12) dragging = true;
   if (dragging && lastSceneId) {
@@ -242,7 +280,10 @@ wx.onTouchMove(function (e) {
 });
 wx.onTouchEnd(function (e) {
   const t = e.changedTouches[0];
+  if (sDrag) { sDrag = null; touch0 = null; dragging = false; return; }
   if (!dragging) {
+    /* 包裹雨中的包裹优先接取：没碰上包裹才轮到底层按钮（✕ / 拆开） */
+    if (RainFX.touch(t.clientX, t.clientY)) { touch0 = null; dragging = false; return; }
     /* 榜单优先吃点击：开着就吃掉全场，关着只吃浮标那一下 */
     if (!rank.onTouch(t.clientX, t.clientY)) engine.onTouch(t.clientX, t.clientY);
   }

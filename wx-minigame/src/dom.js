@@ -104,7 +104,8 @@ const CSS_KEY = {
   'font-size': 'fontSize', 'color': 'color', 'background': 'bg', 'background-color': 'bg',
   'text-align': 'align', 'font-weight': 'fontWeight', 'margin': 'margin', 'margin-top': 'marginTop',
   'margin-bottom': 'marginBottom', 'padding': 'padding', 'border-radius': 'borderRadius',
-  'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity'
+  'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity',
+  'display': 'display'
 };
 function parseStyle(str) {
   const out = {};
@@ -261,6 +262,12 @@ EP.querySelectorAll = function (sel) {
   return out;
 };
 EP.getBoundingClientRect = function () { return { left: 0, top: 0, width: 380, height: 40 }; };
+/* V5.01：closest —— 逻辑层的 document click 监听用 e.target.closest('button') 判按钮 */
+EP.closest = function (sel) {
+  let cur = this;
+  while (cur && cur.tag) { if (matchSel(cur, sel)) return cur; cur = cur.parent; }
+  return null;
+};
 EP.focus = function () { this.doc._focus = this; };
 EP.blur = function () { this.doc._focus = null; };
 /* 逻辑层是「赋值式」绑定：b.onclick = fn、$('#snd').onclick = toggleSound。
@@ -327,9 +334,9 @@ function createDocument(G) {
     const L = (doc._listeners = doc._listeners || {});
     (L[type] = L[type] || []).push(fn);
   };
-  doc._fire = function (type) {
+  doc._fire = function (type, ev) {
     const L = (doc._listeners || {})[type] || [];
-    L.forEach(function (fn) { try { fn(); } catch (e) {} });
+    L.forEach(function (fn) { try { fn(ev); } catch (e) {} });
   };
   doc.querySelector = function (sel) {
     if (sel === '#mask') return doc._reg.mask || null;
@@ -357,11 +364,19 @@ function createDocument(G) {
   }
   doc._evalInline = evalInline;
 
+  /* V5.01：统一点击入口 —— 求值内联串后再派发 document click（捕获监听），
+     对齐 H5 行为：按钮点击音 sfx('click') + BGM 启动 + 教程点击追踪都靠它 */
+  function tapEl(el) {
+    evalInline(el._onclick);
+    doc._fire('click', { target: el });
+  }
+
   /* ---------- MiniElement 树 → ui.js 节点树 ---------- */
   function toNode(el) {
     const S = Object.assign({}, styleOfClass(el), el.style || {});
     if (S.marginTop != null) { S.margin = S.marginTop; }
-    const onTap = el._onclick ? function () { evalInline(el._onclick); } : null;
+    if (S.display === 'none') return h('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
+    const onTap = el._onclick ? function () { tapEl(el); } : null;
 
     if (el.tag === 'img') {
       const node = h('img', S);
@@ -369,6 +384,21 @@ function createDocument(G) {
       if (src && node.s.width == null) node.s.width = Math.min(340, 340);
       node.s._src = src;   /* 游戏主循环里用 engine.loadInto 拉真图 */
       return node;
+    }
+    if (el.tag === 'input' && (el.attrs.type || '').toLowerCase() === 'range') {
+      /* V5.01：Canvas 滑条 —— 拖动回调写回 el 值并派发 document 'input'，
+         逻辑层 setBgmVol 的监听原样工作；值走 read() 实时读，兼容节点树缓存 */
+      return h('slider', Object.assign({
+        min: parseFloat(el.attrs.min || 0), max: parseFloat(el.attrs.max || 100),
+        color: '#c8452c', width: S.width || 120, height: S.height || 24,
+        read: function () { return parseFloat(el._value) || 0; },
+        onInput: function (k) {
+          const max = parseFloat(el.attrs.max || 100);
+          el._value = String(Math.round(max * Math.max(0, Math.min(1, k))));
+          doc._dirty = true;
+          doc._fire('input', { target: el });
+        }
+      }, S));
     }
     if (el.tag === 'input') {
       /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘 */
@@ -409,11 +439,11 @@ function createDocument(G) {
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
       const tn = h('text', st);
       /* 带 onclick 的纯文本容器（backbar、me-chip、map-link）也要可点 */
-      if (el._onclick) tn.s.onTap = function () { evalInline(el._onclick); };
+      if (el._onclick) tn.s.onTap = function () { tapEl(el); };
       return tn;
     }
     const cn = h('col', S, kids);
-    if (el._onclick && kids.length) cn.s.onTap = function () { evalInline(el._onclick); };
+    if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };
     return cn;
   }
   function styleOfClass(el) {

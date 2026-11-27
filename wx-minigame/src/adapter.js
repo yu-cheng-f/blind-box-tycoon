@@ -61,6 +61,7 @@ function install() {
     if (typeof wx.createWebAudioContext === 'function') {
       const c = wx.createWebAudioContext();
       globalThis.AudioContext = function () { return c; };
+      globalThis.__AUDIO_REAL = true;   /* V5.01：真上下文 → game.js 放开 BGM 实时合成 */
     } else {
       globalThis.AudioContext = FakeAudio;
     }

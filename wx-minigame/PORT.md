@@ -1,5 +1,24 @@
 # 微信小游戏移植手册（箱中有宝）
 
+## 〇·〇、2026-11-27：动画四件套补齐（V5.01，阶段 2.5 收官）
+
+「已知未搬」清单全部落地，H5 与小游戏同一份 data.js，谱面/数值零分叉：
+
+| 项 | 方案 | 关键文件 |
+|---|---|---|
+| 金币粒子特效 | 逻辑层 `celebrate()` 检测到 `window.__fxBurst` → `src/fx.js` Canvas 覆盖层（90 颗五色、抛物线+自旋、80 帧淡出，参数与 H5 一致）；H5 仍走 #fx 画布 | `src/fx.js`、game.js 主循环 `FX.tick/draw` |
+| 包裹雨下落动画 | `spawnRainBox()` 检测到 `window.__rainAPI` → `src/rainfx.js` 覆盖层：76px 棕箱 SVG 复刻、3.2~4.6s 随机落差、随落渐转、接住 0.18s 放大淡出 + '+1' 飘字；`rainGo` 监测器结算条件加 `__rainAPI.done()`（垫片撑不起 CSS 动画和 `:not(.got)`） | `src/rainfx.js`、data.js 两处守卫 |
+| BGM | **在线实时调度**：谱面排法从 `bgmRenderCycle` 抽成 `bgmScheduleScore`（离线/在线共用一份谱），音色函数本就接收 `(ctx,dest,echo)` 零改动；`bgmLiveStart/Pump/Stop` 以 250ms lookahead 排未来 1.2s 音符；店内版前奏跨会话记忆（对齐 H5 `loopStart=introLen`）；能力探测不过关 → 沿用 `BGM.unsupported` 静默降级 | data.js（三处同步补丁） |
+| 音量滑条 | `input[type=range]` → ui.js 新 `slider` 节点类型（轨道/已拖段/圆滑块，值走 `read()` 实时读兼容节点缓存）；拖动手势在 game.js onTouchStart/Move 里优先于滚动；拖动写回 el 并派发 `document 'input'` → `setBgmVol` 原监听原样工作；`display:none` 正确隐藏（toggleBgm 展开/收起） | `src/ui.js`、`src/dom.js` |
+
+**顺带修复：小游戏里 `document click` 从未被派发**——dom 垫片只求值内联 onclick，H5 的捕获监听
+（按钮点击音 `sfx('click')` + BGM 启动 + 教程点击追踪）从未触发。现在 `tapEl()` 统一入口：
+求值 onclick 后 `doc._fire('click', {target})`，MiniElement 补了 `closest()`。
+
+回归：`test/animate.js` **39/0**（粒子/雨/live 调度/滑条/click 链全验），全套
+`smoke 12 + dom_test 29 + integration 17 + phase2 20 + rank 46 + audit 87` 不退化；
+H5 浏览器回归（v506b BGM 预渲染 43.3s、v500_rec 纪录卡 7 组）全过。
+
 ## 〇、2026-11-26 刷新：已对齐 V4.99（逻辑层自检通过）
 
 - `src/game/` 已用 V4.99 原版重新抽取（data.js 2.6MB + 逻辑 10 块 ~190KB，语法全过）
@@ -28,8 +47,8 @@
 | 生命周期 | wx.onHide/onShow → `__APP_HIDDEN` → document.hidden + visibilitychange（行情暂停、BGM 停播） |
 | 兜底垫片 | window Proxy 镜像到 globalThis（裸标识符 S/IMG 等可解析）、scrollTo、EP.onclick/src/clientWidth、复合选择器 'nav button'、纯文本容器 onclick 可点 |
 
-**已知未搬**（阶段 2.5）：金币粒子特效层（#fx）、包裹雨的绝对定位动画（降级为可点按钮列）、
-音量滑条（input[type=range] 显示成按钮）、BGM（见上节方案二选一）。
+**已知未搬**（阶段 2.5）：~~金币粒子特效层（#fx）、包裹雨的绝对定位动画（降级为可点按钮列）、
+音量滑条（input[type=range] 显示成按钮）、BGM~~ —— 四件套已全部落地，见「〇·〇」节。
 
 **真机步骤**：微信开发者工具导入本目录（appid 先 touristappid）→ 图片传 CDN 改
 `adapter.js __CDN` 与 data.js 域名 → 后台登记 downloadFile 域名 → 真机预览调滚动/键盘/触感。

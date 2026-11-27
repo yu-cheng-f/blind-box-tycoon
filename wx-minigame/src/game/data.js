@@ -2853,8 +2853,6 @@ function doorThump(t0, ctx, dest){
 }
 /* V4.82 核心：把 A+B 两段整循环离线渲染成缓存；V4.83 换多乐器编配排法 */
 function bgmRenderCycle(mode, mul, leadA){
-  const MUL = mul || 1;
-  const scaleM = BGM.scale.map(function(x){ return x * MUL; });   /* 移调后的五声（供倚音） */
   const sr = 44100, beat = 60 / BGM.bpm, GAP = 0.9;
   const seg = 32 * beat;
   const isPark = (mode === 'park');
@@ -2878,19 +2876,35 @@ function bgmRenderCycle(mode, mul, leadA){
   const fb = oc.createGain(); fb.gain.value = 0.22;
   const wet = oc.createGain(); wet.gain.value = 0.10;
   d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(g);
-  /* 开市前奏排程（仅店内版）：拨浪鼓摇三声渐近 → 算盘噼里啪啦清账 → 货郎吆喝亮嗓 → 卷帘门落定，
-     静一拍之后淘货主旋律进来——「逛市集 → 进店」的动线写进了声音里。
-     园区版没有前奏：热闹直接织在循环体 A 段里，每圈循环都热闹一回 */
-  if(!isPark){
-    rattleDrum(0.40, 0.055, oc, g);
-    rattleDrum(1.70, 0.050, oc, g);
-    rattleDrum(3.00, 0.046, oc, g);
+  /* V5.01：谱面排法抽到 bgmScheduleScore，离线渲染与小游戏在线调度共用一份谱 */
+  bgmScheduleScore(mode, mul, leadA, 0, oc, g, d);
+  return oc.startRendering();
+}
+/* ===== V5.01 谱面排法（离线渲染 / 小游戏在线实时调度共用） =====
+   音色函数本就接收 (ctx, dest, echo)，调用方给谁就往谁身上排：
+   离线传 OfflineAudioContext + 渲染链；小游戏在线传 AudioContext + 实时链。
+   withIntro=false 时跳过开市前奏——店内版循环体只有 A+B，
+   与 H5 BufferSource.loopStart=10 的行为逐帧对齐。 */
+function bgmScheduleScore(mode, mul, leadA, t0, ctx, dest, echo, withIntro){
+  const MUL = mul || 1;
+  const scaleM = BGM.scale.map(function(x){ return x * MUL; });   /* 移调后的五声（供倚音） */
+  const beat = 60 / BGM.bpm, GAP = 0.9;
+  const seg = 32 * beat;
+  const isPark = (mode === 'park');
+  const INTRO = (isPark || withIntro === false) ? 0 : 10.0;
+  if(!isPark && withIntro !== false){
+    /* 开市前奏排程（仅店内版）：拨浪鼓摇三声渐近 → 算盘噼里啪啦清账 → 货郎吆喝亮嗓 → 卷帘门落定，
+       静一拍之后淘货主旋律进来——「逛市集 → 进店」的动线写进了声音里。
+       园区版没有前奏：热闹直接织在循环体 A 段里，每圈循环都热闹一回 */
+    rattleDrum(t0 + 0.40, 0.055, ctx, dest);
+    rattleDrum(t0 + 1.70, 0.050, ctx, dest);
+    rattleDrum(t0 + 3.00, 0.046, ctx, dest);
     [0, .07, .14, .21, .28, .42, .49, .56, .70, .77, .92, .99, 1.06, 1.20, 1.44, 1.51, 1.65, 1.86, 2.0, 2.14, 2.28]
-      .forEach(function(dt, k){ abacusTick(3.40 + dt, k % 3 ? 0.014 : 0.019, oc, g); });
-    hawkCall(6.60, oc, g, d);
-    doorThump(9.30, oc, g);
+      .forEach(function(dt, k){ abacusTick(t0 + 3.40 + dt, k % 3 ? 0.014 : 0.019, ctx, dest); });
+    hawkCall(t0 + 6.60, ctx, dest, echo);
+    doorThump(t0 + 9.30, ctx, dest);
   }
-  const starts = [INTRO + 0.10, INTRO + seg + GAP + 0.10];
+  const starts = [t0 + INTRO + 0.10, t0 + INTRO + seg + GAP + 0.10];
   /* V4.85 强弱曲线：起 92% → 转句 114% 最亮 → 收 84%，三声部同步呼吸 */
   const DYN = [0.92, 1.02, 1.10, 1.04, 1.14, 1.02, 0.90, 0.84];
   [BGM.melody, BGM.melodyB].forEach(function(mel, si){
@@ -2904,61 +2918,61 @@ function bgmRenderCycle(mode, mul, leadA){
         /* A 段：箫主奏，连奏重叠收到 10%——够黏、不糊、无拍频；
            长音中点拨弦轻轻应一声；第 5 小节头（转句）风铃 */
         const durN = last ? nt.beats * beat * 0.96 : nt.beats * beat * 1.10;
-        if(!last && nt.beats >= 3) ornGrace(nt.f, nt.t, vol, 0, oc, g, d, false, scaleM);
+        if(!last && nt.beats >= 3) ornGrace(nt.f, nt.t, vol, 0, ctx, dest, echo, false, scaleM);
         if(leadA === 'bow'){
-          bowNote(nt.f, nt.t, durN, vol * 0.92, oc, g, d);          /* 拉弦主奏：沉稳怀旧 */
+          bowNote(nt.f, nt.t, durN, vol * 0.92, ctx, dest, echo);          /* 拉弦主奏：沉稳怀旧 */
         } else if(leadA === 'duo'){
-          bowNote(nt.f, nt.t, durN, vol * 0.68, oc, g, d);          /* 吹拉齐上：厚而繁忙 */
-          fluteNote(nt.f, nt.t, durN, vol * 0.75, oc, g, d, false);
+          bowNote(nt.f, nt.t, durN, vol * 0.68, ctx, dest, echo);          /* 吹拉齐上：厚而繁忙 */
+          fluteNote(nt.f, nt.t, durN, vol * 0.75, ctx, dest, echo, false);
         } else {
-          fluteNote(nt.f, nt.t, durN, vol, oc, g, d, i === 0);      /* 箫主奏（默认） */
+          fluteNote(nt.f, nt.t, durN, vol, ctx, dest, echo, i === 0);      /* 箫主奏（默认） */
         }
-        if(!last && nt.beats >= 2) softPluck(nt.f, nt.t + nt.beats * beat * 0.5, 0.02, oc, g, d);
+        if(!last && nt.beats >= 2) softPluck(nt.f, nt.t + nt.beats * beat * 0.5, 0.02, ctx, dest, echo);
         if(isPark && !last){
           /* V4.90 集市版：市集声音只在 A 段三个语义点出现，不当节拍器——每圈到这儿就热闹 */
-          if(i === 0)  rattleDrum(Math.max(0.02, nt.t - 0.12), 0.050, oc, g);   /* 动机起：开市一记 */
-          if(i === 14) rattleDrum(nt.t, 0.045, oc, g);                          /* 答句峰：拨浪鼓应一声 */
+          if(i === 0)  rattleDrum(Math.max(0.02, nt.t - 0.12), 0.050, ctx, dest);   /* 动机起：开市一记 */
+          if(i === 14) rattleDrum(nt.t, 0.045, ctx, dest);                          /* 答句峰：拨浪鼓应一声 */
           if(i === 18) [0, .12, .24, .42, .5, .62, .8, .92, 1.04, 1.2].forEach(function(dt){
-            abacusTick(nt.t + dt, 0.012, oc, g);                                /* 流动段：算盘噼啪 */
+            abacusTick(nt.t + dt, 0.012, ctx, dest);                                /* 流动段：算盘噼啪 */
           });
         }
-        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, oc, g);
-        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, oc, g);   /* 答句峰：宝箱开盖的那一闪 */
+        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, ctx, dest);
+        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, ctx, dest);   /* 答句峰：宝箱开盖的那一闪 */
       } else {
         /* B 段：二胡拉弦主奏（音色主 swapped），箫同度轻裹成双——「吹」与「拉」对话 */
         const durN = last ? nt.beats * beat * 0.96 : nt.beats * beat * 1.12;
-        bowNote(nt.f, nt.t, durN, vol * 0.9, oc, g, d);
-        fluteNote(nt.f, nt.t, durN, 0.016, oc, g, d, false);
-        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, oc, g);
-        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, oc, g);   /* B 段峰同样一闪 */
+        bowNote(nt.f, nt.t, durN, vol * 0.9, ctx, dest, echo);
+        fluteNote(nt.f, nt.t, durN, 0.016, ctx, dest, echo, false);
+        if(i === 16) chime(1046.5 * MUL, nt.t, 0.016, ctx, dest);
+        if(i === 14) chime(1568.0 * MUL, nt.t, 0.014, ctx, dest);   /* B 段峰同样一闪 */
       }
       if(last){   /* 每段收尾：风铃轻撒 + 拨弦点宫音 + 「成交叮当」签名句 */
-        chime(1046.5 * MUL, nt.t, 0.02, oc, g);
-        softPluck(nt.f, nt.t, 0.03, oc, g, d);
+        chime(1046.5 * MUL, nt.t, 0.02, ctx, dest);
+        softPluck(nt.f, nt.t, 0.03, ctx, dest, echo);
         /* V4.88 主题签名：把游戏「入账」音效的三连叮当（1047/1319/1760）轻轻埋进收尾——
            每次曲子落定都像捡漏成交了一声，BGM 从此只属于这个游戏 */
         [1046.5, 1318.5, 1760.0].forEach(function(cf, k){
-          chime(cf * MUL, nt.t + 0.30 + k * 0.075, 0.012, oc, g);
+          chime(cf * MUL, nt.t + 0.30 + k * 0.075, 0.012, ctx, dest);
         });
       }
     });
     /* V4.84 和声织体：每小节一个三~四音和弦（长垫）+ 每拍一个分解音（拨弦伴奏）。
-       A 段原位、B 段转位——同一个进行走两遍，色彩一换就不腻 */
-    /* V4.85 错落感：8 小节一条强弱曲线（起 92% → 转句 114% 最亮 → 收 84%），
-       转句琶音加密成八分音符、收束两小节稀疏到两下——旋律、和弦、琶音同步呼吸 */
+       V4.85 错落感：转句琶音加密、收束稀疏——旋律、和弦、琶音同步呼吸 */
     const chordSet = si === 0 ? BGM.chords : BGM.chordsB;
     chordSet.forEach(function(ch, i){
       const ct = starts[si] + i * 4 * beat;
-      bgmChord(ch.map(function(f){ return f * MUL; }), ct, 4 * beat, oc, g, DYN[i]);
+      bgmChord(ch.map(function(f){ return f * MUL; }), ct, 4 * beat, ctx, dest, DYN[i]);
       const mode = (i === 4 || i === 5) ? 'eighth' : (i >= 6 ? 'sparse' : 'each');
-      bgmArp(ch.map(function(f){ return f * MUL; }), ct, beat, (si === 0 ? 0.020 : 0.015) * DYN[i], oc, g, d, mode);
+      bgmArp(ch.map(function(f){ return f * MUL; }), ct, beat, (si === 0 ? 0.020 : 0.015) * DYN[i], ctx, dest, echo, mode);
     });
   });
-  return oc.startRendering();
+  return INTRO + seg + GAP + seg + GAP + 1.5;
 }
 function bgmStart(){
   const c = ac(); if(!c || !S || !bgmVolOf() || BGM.src || BGM.rendering) return;
   if(BGM.unsupported) return;   /* V4.99：环境不支持离线渲染，BGM 静默关闭（音效正常） */
+  /* V5.01：小游戏无 OfflineAudioContext → 走在线实时调度（谱面与预渲染一致） */
+  if(window.__BGM_LIVE){ bgmLiveStart(); return; }
   if(!BGM_SCENE) BGM_SCENE = bgmSceneOf(bgmCurrentTab());
   const music = bgmMusicOf();
   const key = (S.map || 'home') + ':' + BGM_SCENE;   /* V4.91：每张地图 × 场景各一份缓存 */
@@ -2995,7 +3009,60 @@ function bgmPlay(){
   BGM.src = s;
 }
 function bgmStop(){
+  if(typeof bgmLiveStop === 'function') bgmLiveStop();   /* V5.01：在线调度会话一并停 */
   if(BGM.src){ try{ BGM.src.stop(); }catch(e){} BGM.src = null; }
+}
+/* ================= V5.01 小游戏实时合成 BGM =================
+   微信小游戏 WebAudio 兼容层没有 OfflineAudioContext，整循环预渲染走不通。
+   改用在线上下文 + lookahead 调度：每 250ms 排未来 1.2s 的音符。
+   开关 window.__BGM_LIVE 由 game.js 检测到真实 WebAudio 时打开；
+   音色函数零改动，谱面与 H5 完全一致（见 bgmScheduleScore）。 */
+function bgmLiveChain(c){
+  /* 与预渲染同参的主链：0.9 总闸 → 低通 2600 → 音量滑条(_bgmOut) + 湿声一成的回声 */
+  const g = c.createGain(); g.gain.value = 0.9;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.5;
+  g.connect(lp); lp.connect(bgmOut() || masterOut() || c.destination);
+  const d = c.createDelay(1.0); d.delayTime.value = 0.34;
+  const fb = c.createGain(); fb.gain.value = 0.22;
+  const wet = c.createGain(); wet.gain.value = 0.10;
+  d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(g);
+  return { g: g, d: d };
+}
+function bgmLiveStart(){
+  const c = ac();
+  if(!c || typeof c.createOscillator !== 'function' || typeof c.createDelay !== 'function' ||
+     typeof c.createBiquadFilter !== 'function' || typeof c.createBufferSource !== 'function'){
+    BGM.unsupported = true;   /* 能力探测不过关 → 与离线降级同待遇，静默关闭 */
+    return;
+  }
+  if(BGM.live) return;
+  if(!BGM_SCENE) BGM_SCENE = bgmSceneOf(bgmCurrentTab());
+  const music = bgmMusicOf();
+  /* 跨会话记忆：这张地图×场景播过前奏没（对齐 H5 续播 start(0, introLen) 不重播前奏） */
+  const key = (S.map || 'home') + ':' + BGM_SCENE;
+  const ent = BGM.caches[key] || (BGM.caches[key] = { buf: null, done: false, introLen: (BGM_SCENE === 'park') ? 0 : 10.0 });
+  BGM.curKey = key;
+  BGM.live = { ctx: c, ch: bgmLiveChain(c), nextT: c.currentTime + 0.15,
+               mode: BGM_SCENE, mul: music.mul, lead: music.lead, first: !ent.done, key: key, timer: null };
+  bgmLivePump();
+  BGM.live.timer = setInterval(bgmLivePump, 250);
+}
+function bgmLivePump(){
+  const L = BGM.live; if(!L) return;
+  let guard = 0;
+  while(L.nextT < L.ctx.currentTime + 1.2 && guard++ < 8){
+    /* 店内版首圈带前奏，之后循环体只有 A+B（与 H5 loopStart=introLen 行为一致） */
+    const dur = bgmScheduleScore(L.mode, L.mul, L.lead, L.nextT, L.ctx, L.ch.g, L.ch.d, L.first);
+    L.nextT += dur;
+    if(L.first){ const ent = BGM.caches[L.key]; if(ent) ent.done = true; }   /* 前奏播过一次就记住 */
+    L.first = false;
+  }
+}
+function bgmLiveStop(){
+  if(!BGM.live) return;
+  if(BGM.live.timer){ clearInterval(BGM.live.timer); }
+  try{ BGM.live.ch.g.disconnect(); BGM.live.ch.d.disconnect(); }catch(e){}   /* 立刻哑火，不等已排音符放完 */
+  BGM.live = null;
 }
 document.addEventListener('visibilitychange', function(){
   if(!S) return;
@@ -3020,6 +3087,8 @@ function renderMoney(){
 
 /* ================= 庆祝粒子 ================= */
 function celebrate(){
+  /* V5.01 小游戏接入：有 Canvas 粒子钩子就走覆盖层（H5 仍走 fx 画布） */
+  if(typeof window !== 'undefined' && window.__fxBurst){ window.__fxBurst(); return; }
   const c = $('#fx'), ctx = c.getContext('2d');
   c.width = window.innerWidth; c.height = window.innerHeight;
   const cols = ['#d8b45c','#e6e1d6','#fff3d0','#c8452c','#9fd8c8'];
@@ -7261,13 +7330,15 @@ function rainGo(){
   const watcher = setInterval(function(){
     if(!RAIN){ clearInterval(watcher); return; }
     if(RAIN.phase !== 'rain') return;
-    if(RAIN.allSpawned && !document.querySelector('.rain-box:not(.got)')){
+    if(RAIN.allSpawned && !document.querySelector('.rain-box:not(.got)') && (!window.__rainAPI || !window.__rainAPI.done())){
       clearInterval(watcher); rainEnd();
     }
   }, 280);
   setTimeout(rainEnd, total * 760 + 7000);   /* 兜底：防止后台标签页动画暂停导致监测失效 */
 }
 function spawnRainBox(){
+  /* V5.01 小游戏接入：有下落动画钩子就交给 Canvas 覆盖层 */
+  if(typeof window !== 'undefined' && window.__rainAPI && window.__rainAPI.spawn){ window.__rainAPI.spawn(); return; }
   const b = document.createElement('button');
   b.className = 'rain-box';
   b.innerHTML = '<svg viewBox="0 0 100 100" width="40" height="40"><rect x="20" y="32" width="60" height="42" rx="4" fill="#8a6543" stroke="#2e2519" stroke-width="3"/><rect x="15" y="22" width="70" height="13" rx="3" fill="#a67c52" stroke="#2e2519" stroke-width="3"/><rect x="46" y="22" width="8" height="52" fill="#5a4426"/></svg>';

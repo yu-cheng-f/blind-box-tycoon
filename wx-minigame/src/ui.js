@@ -71,6 +71,9 @@ function createEngine(canvas) {
       ctx.font = fontOf(n);
       n._w = Math.min(maxW, ctx.measureText(n.s.text).width + 16);
       n._h = (n.s.fontSize || 11) + 12;
+    } else if (n.t === 'slider') {
+      /* V5.01：input[type=range] 的 Canvas 化，值实时从 read() 取（节点树会缓存复用） */
+      n._w = Math.min(n.s.width || 120, maxW); n._h = n.s.height || 24;
     } else if (n.t === 'img') {
       n._w = Math.min(n.s.width || maxW, maxW); n._h = n.s.height || n._w;
     } else if (n.t === 'spacer') {
@@ -118,17 +121,37 @@ function createEngine(canvas) {
       ctx.fillStyle = n.s.color || '#c8bfae';
       ctx.textBaseline = 'top';
       ctx.fillText(n.s.text, x + 8, y + 6);
+    } else if (n.t === 'slider') {
+      drawSlider(n, x, y);
+      sliders.push(n);
     } else if (n.t === 'img' && n.s._img) {
       try { ctx.drawImage(n.s._img, x, y, n._w, n._h); } catch (e) {}
     }
   }
 
   /* ---------- 对外接口 ---------- */
+  const sliders = [];     /* 本帧出现的滑条（拖动手势用） */
+
+  /* V5.01 滑条绘制：轨道 + 已拖段 + 圆形滑块；值从 read() 实时读 */
+  function drawSlider(n, x, y) {
+    const pad = 10, cy = y + n._h / 2;
+    const min = n.s.min != null ? n.s.min : 0, max = n.s.max != null ? n.s.max : 100;
+    const v = n.s.read ? n.s.read() : (n.s.value || 0);
+    const k = Math.max(0, Math.min(1, (v - min) / Math.max(1e-6, max - min)));
+    ctx.fillStyle = 'rgba(230,225,214,.18)';
+    rr(x + pad, cy - 3, n._w - pad * 2, 6, 3); ctx.fill();
+    if (k > 0) { ctx.fillStyle = n.s.color || '#c8452c'; rr(x + pad, cy - 3, (n._w - pad * 2) * k, 6, 3); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x + pad + (n._w - pad * 2) * k, cy, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8dcc0'; ctx.fill();
+    ctx.strokeStyle = '#241a0e'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
   const engine = {
     W, H, ctx,
     /* 新主循环 API：beginFrame 清命中表 → drawRoot 画各层 → 弹层用 mask */
     beginFrame(bg) {
       hits.length = 0;
+      sliders.length = 0;
       ctx.fillStyle = bg || '#1c150c';
       ctx.fillRect(0, 0, W, H);
     },
@@ -150,6 +173,14 @@ function createEngine(canvas) {
       this.drawRoot(frame.root, 0);
     },
     getHits() { return hits; },
+    /* V5.01：滑条拖动命中（命中区外扩 8px 好按） */
+    sliderAt(x, y) {
+      for (let i = sliders.length - 1; i >= 0; i--) {
+        const n = sliders[i];
+        if (x >= n._x - 8 && x <= n._x + n._w + 8 && y >= n._y - 8 && y <= n._y + n._h + 8) return n;
+      }
+      return null;
+    },
     /* 弹层：暗色遮罩 + 居中卡片，对应原版 .mask/.mask-box */
     mask(cardNode) {
       ctx.fillStyle = 'rgba(8,7,6,.86)'; ctx.fillRect(0, 0, W, H);
