@@ -2,3 +2,7 @@
 *.log
 .DS_Store
 答辩备考手册_附录D_28题.md
+backend/data/*.db
+backend/__pycache__/
+output/
+*.docx

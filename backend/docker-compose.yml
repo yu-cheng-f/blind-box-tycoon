@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # 演示用固定值；生产应从 .env 注入，绝不把真实密钥写进仓库
+      - BBT_SECRET=demo-local-secret
+    volumes:
+      # 数据卷：容器删了数据还在宿主机（答辩 Q27）
+      - ./data:/app/data
+    restart: unless-stopped

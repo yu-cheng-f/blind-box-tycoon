@@ -13,6 +13,8 @@ const UI = require('./src/ui');
 const { createDocument } = require('./src/dom');
 const SHELL = require('./src/game/shell');
 const Rank = require('./src/rank');
+const Cloud = require('./src/cloud');
+const CloudUI = require('./src/cloudui');
 const rainfx = require('./src/rainfx');
 const fxmod = require('./src/fx');
 
@@ -100,8 +102,27 @@ const rank = Rank.createRank(engine, {
   }
 });
 
+/* ---------- 云同步（F12）：本地优先，后端连不上照玩 ---------- */
+Cloud.cfg('http://127.0.0.1:8000');
+const cloudUI = CloudUI.createCloudUI(engine, Cloud, {
+  navH: 58,
+  getSlot: function () { return (typeof curSlot === 'function') ? curSlot() : 1; },
+  getRev: function () {
+    /* revision 存本地，首次为 1；云端会校验 revision+1 */
+    try { return Number(localStorage.getItem('bbt.cloud.rev') || 0) || 0; } catch (e) { return 0; }
+  },
+  getSnapshot: function () {
+    try {
+      if (typeof SLOT_KEYS === 'undefined' || typeof curSlot !== 'function') return {};
+      const raw = localStorage.getItem(SLOT_KEYS[curSlot()]);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+});
+
 /* ---------- 可见层收集 ---------- */
 globalThis.__rank = rank;      /* 调试/自动化测试入口（无副作用） */
+globalThis.__cloud = cloudUI;
 
 /* ---------- V5.01 动画/音频钩子：逻辑层检测到就走小游戏通道 ---------- */
 globalThis.window.__fxBurst = FX.burst;                    /* celebrate() 粒子 */
@@ -245,8 +266,9 @@ function frame(ts) {
     loadImages(box);
   }
 
-  /* 好友榜：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
+  /* 好友榜 / 云同步：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
   rank.render(dt, maskOn || tutOn || rainOn);
+  cloudUI.render(dt, maskOn || tutOn || rainOn || rank.isOpen());
 
   /* V5.01 动画覆盖层：庆祝粒子全场景可放；包裹雨只在雨中画（压在雨弹层之上） */
   FX.tick(dt); FX.draw(engine.ctx);
@@ -271,7 +293,7 @@ wx.onTouchMove(function (e) {
     return;
   }
   if (!touch0) return;
-  if (rank.isOpen()) return;              /* 榜单面板打开时锁住底层滚动 */
+  if (rank.isOpen() || cloudUI.isOpen()) return;   /* 榜单/云面板打开时锁住底层滚动 */
   const dy = t.clientY - touch0.y;
   if (Math.abs(dy) > 12) dragging = true;
   if (dragging && lastSceneId) {
@@ -284,8 +306,10 @@ wx.onTouchEnd(function (e) {
   if (!dragging) {
     /* 包裹雨中的包裹优先接取：没碰上包裹才轮到底层按钮（✕ / 拆开） */
     if (RainFX.touch(t.clientX, t.clientY)) { touch0 = null; dragging = false; return; }
-    /* 榜单优先吃点击：开着就吃掉全场，关着只吃浮标那一下 */
-    if (!rank.onTouch(t.clientX, t.clientY)) engine.onTouch(t.clientX, t.clientY);
+    /* 榜单/云同步面板优先吃点击：开着就吃掉全场，关着只吃浮标那一下 */
+    if (!rank.onTouch(t.clientX, t.clientY) && !cloudUI.onTouch(t.clientX, t.clientY)) {
+      engine.onTouch(t.clientX, t.clientY);
+    }
   }
   touch0 = null; dragging = false;
 });
