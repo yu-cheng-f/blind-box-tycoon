@@ -356,7 +356,14 @@
 
 所有标的、行情、新闻、拍品均为程序算法虚构生成，仅游戏娱乐模拟，不对应现实市场，不构成任何投资建议。
 
-## 数据库方案（已定稿，待实施）
+## 数据库方案（V6.0 已落地）
+
+> 2026-12-01：本节方案已实施，代码在 `backend/`（server.py + Dockerfile + docker-compose.yml + test_api.py），
+> 小游戏侧真调用见 `wx-minigame/src/cloud.js` + `cloudui.js`。启动：`cd backend && docker compose up --build -d`，
+> 打开 http://127.0.0.1:8000/docs 看接口文档。实测 API 20 项全绿、容器重启后数据卷持久。
+> 下面保留原设计说明作为答辩依据。
+
+## 数据库方案（原始设计稿）
 
 课程要求用上学的内容，定为「SQLite + FastAPI 本地演示」路线。**设计原则：本地为主、云端为辅**——游戏保持纯前端离线可玩（localStorage 永远是主档），登录后走 `SaveAdapter` 双写同步；断网或服务器挂掉照玩不误。这既是产品决策也是答辩考点（离线优先 / 渐进增强）。
 
