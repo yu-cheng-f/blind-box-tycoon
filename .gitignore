@@ -6,3 +6,4 @@ backend/data/*.db
 backend/__pycache__/
 output/
 *.docx
+答辩备份_截图/
