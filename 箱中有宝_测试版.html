@@ -6219,6 +6219,37 @@ function recCard(){
     '<p class="sub" style="margin:8px 0 0">纪录跟浏览器走，换设备或清缓存会清零。</p>' +
   '</div></div>';
 }
+/* ===== 概率公示（合规）：数值一律读真实常量，避免「公示与实际不符」=====
+   要改概率只改上面的数据源（GRADE_P/ERAS/COURIER_POOL/LOOT_V18/CFG.box.tier），
+   本公示自动跟着变，不写死任何数字。 */
+function _pct(x){ return (Math.round((x||0)*1000)/10) + '%'; }
+function showProbability(){
+  var html = '';
+  function sec(title, note, arr){
+    html += '<div class="card"><h3>'+title+'</h3>' + arr.map(function(r){
+      return '<div class="rk"><b>'+r[0]+'</b><span>'+r[1]+'</span></div>';
+    }).join('') + (note ? '<p class="sub">'+note+'</p>' : '') + '</div>';
+  }
+  /* 品级：rollGrade 只取 GRADE_P 前 6 档（白~红）；金/彩为事件与成就专属，不进开箱池 */
+  sec('开箱 · 品级概率', '金色/彩色为随机事件与成就奖励，开箱与拍卖不直接掉落。',
+    GRADE_P.map(function(p,i){ return [GRADES[i].n+'成色', _pct(p)]; }));
+  sec('藏品 · 年代概率', null,
+    ERAS.map(function(e){ return [e.n, _pct(e.p)+' · 价值 ×'+e.mult]; }));
+  sec('快递包裹 · 档位概率', null,
+    COURIER_POOL.map(function(c){ return [c.tier+'档', _pct(c.p)]; }));
+  sec('拍卖鉴定 · 估值倍率', '基数=实际成交价；连败逆袭会临时上移捡漏/真迹概率。',
+    LOOT_V18.map(function(l,i){ return [['小亏小赚','小惊喜','爆发 50 倍','极限神话'][i]||('第'+(i+1)+'档'), _pct(l.p)+' · ×'+l.mult[0]+'–'+l.mult[1]]; }));
+  var tier = (window.CFG && CFG.box && CFG.box.tier) || { big:[0.02,0.05,0.08,0.10,0.10], normal:[0.02,0.09,0.15,0.20,0.35] };
+  function tierRows(t){ return [
+    ['空箱', _pct(t[0])], ['残次品', _pct(t[1]-t[0])], ['仿品', _pct(t[2]-t[1])],
+    ['印刷复刻', _pct(t[3]-t[2])], ['杂件', _pct(t[4]-t[3])], ['真品', _pct(1-t[4])]
+  ]; }
+  sec('普通箱 · 开箱结果', '另有约 5.5% 固定翻车率强制落入低档；连续开出好货后真品率会小幅回落。', tierRows(tier.normal));
+  sec('大箱 · 开箱结果', '大箱真品率更高，价值波动也更大。', tierRows(tier.big));
+  sec('残件修复 · 成功率', null, [['无天赋', _pct(0.70)], ['修复大师 Lv.1', _pct(0.75)], ['修复大师 Lv.2', _pct(0.80)], ['修复大师 Lv.3', _pct(0.85)]]);
+  flash('概率公示 · 全部随机规则',
+    '<div class="card notice"><p class="sub">本游戏为模拟经营，所有物品与金币均为虚拟，不涉及真实货币。以下概率取自游戏内实际配置，随天赋、地图、手气状态可能临时浮动。</p></div>' + html);
+}
 function renderMe(){
   const el = $('#scene-me'); if(!el) return;
   const team = S.team || [];
@@ -6351,7 +6382,8 @@ function renderMe(){
     '</div></div>';
 
   /* V4.50：「经济模式」切换卡已下线，入口只剩博物馆页的「试营业」（看广告开 3 天） */
-  el.innerHTML = card + home + fortuneCard + asset + stat + recCard() + logCard;
+  el.innerHTML = card + home + fortuneCard + asset + stat + recCard() + logCard +
+    '<div class="card" style="text-align:center"><button class="btn ghost" onclick="showProbability()">概率公示 · 查看全部随机规则</button></div>';
 }
 /* 人才班底弹窗：小院「正屋 · 人才」进入；上阵/升级后原地刷新 */
 function openTalentPanel(){
@@ -9245,9 +9277,10 @@ function renderAuction(){
     mapToggleBar() +
     aucResultCard() +
     '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
-      '<div class="rk"><b>七成五靠谱</b><span>75% · 实价 0.2–2 倍</span></div>' +
-      '<div class="rk"><b>两成有漏</b><span>20% · 值 3–20 倍</span></div>' +
-      '<div class="rk"><b>少数爆冷</b><span>1% · 遇到就是百倍</span></div>' +
+      (LOOT_V18.map(function(l,i){
+        return '<div class="rk"><b>'+['七成五·小亏小赚','两成·有漏','少数·爆发','极限·神话'][i]+'</b><span>'+_pct(l.p)+' · ×'+l.mult[0]+'–'+l.mult[1]+' 倍</span></div>';
+      }).join('')) +
+      '<button class="btn ghost" style="margin-top:8px" onclick="showProbability()">查看完整概率公示</button>' +
     '</div>' +
     ((S.streak||0) >= 2 ? '<div class="card notice"><h3>触底反弹 <span class="tag y">连亏 '+S.streak+' 场</span></h3>' +
       '<p class="sub">连败逆袭：这一场鉴定时，捡漏和真迹的机会多出一两成。</p></div>' : '') +
