@@ -8,29 +8,50 @@
 function install() {
   const sys = wx.getSystemInfoSync();
 
-  /* ---- 屏幕（CSS 逻辑像素，渲染层自己再乘 DPR） ---- */
-  globalThis.__SCREEN = { w: sys.windowWidth, h: sys.windowHeight, dpr: sys.pixelRatio || 2 };
+  /* ---- 安全全局赋值（V5.03）：新版基础库（3.x）把 window 等全局做成
+     只读 getter，直接赋值会 throw「Cannot set property window of #<Window>
+     which has only a getter」。所有全局注入统一走 defGlobal。 ---- */
+  function defGlobal(k, v) {
+    try { globalThis[k] = v; return; } catch (e) {}
+    try { Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true }); return; } catch (e) {}
+    console.warn('[adapter] 全局 ' + k + ' 不可写，保留环境自带实现');
+  }
+  globalThis.__defGlobal = defGlobal;   /* game.js 等后续模块复用 */
 
-  /* ---- window / location 垫片（V4.99 审计补） ----
+  /* ---- 屏幕（CSS 逻辑像素，渲染层自己再乘 DPR） ---- */
+  defGlobal('__SCREEN', { w: sys.windowWidth, h: sys.windowHeight, dpr: sys.pixelRatio || 2 });
+
+  /* ---- window / location 垫片（V4.99 审计补，V5.03 兼容 3.x 基础库） ----
      逻辑层有 15 处 window.innerWidth/innerHeight（特效层、K 线定位）和
      6 处 location.search/hash（boot 门槛 ?nolog/#quick/#dev）。
-     小游戏没有这两个对象，缺了第一屏就 ReferenceError。
-     window 必须是镜像 Proxy：逻辑层往 window.X 塞的东西（G/Bridge/renderAll…）
-     同时进 globalThis，裸标识符才能在后续逻辑块里解析到 */
-  const win = new Proxy({
+     新版基础库自带只读 window（通常即全局对象别名）→ 不覆盖 window 本身，
+     只把缺失的垫片属性注入进去；window 属性可写，逻辑层 window.X = v 的
+     塞全局行为（CFG/G/Bridge/renderAll…）天然成立。
+     旧版无 window → 沿用镜像 Proxy 方案。 */
+  const SHIMS = {
     innerWidth: sys.windowWidth, innerHeight: sys.windowHeight,
     devicePixelRatio: sys.pixelRatio || 2,
     addEventListener: function () {},       /* 游戏的 resize/scroll 监听在小游戏里无意义 */
     removeEventListener: function () {},
     scrollTo: function () {},               /* switchTab 每次都调 window.scrollTo(0,0) */
     requestAnimationFrame: function (fn) { return setTimeout(fn, 16); }
-  }, {
-    set: function (t, k, v) { t[k] = v; if (!(k in globalThis)) { try { globalThis[k] = v; } catch (e) {} } return true; },
-    get: function (t, k) { return k in t ? t[k] : globalThis[k]; }
-  });
-  globalThis.window = win;
+  };
+  let hostWin = null;
+  try { hostWin = globalThis.window; } catch (e) {}
+  if (hostWin) {
+    for (const k in SHIMS) {
+      try { if (hostWin[k] === undefined) hostWin[k] = SHIMS[k]; } catch (e) {}
+      if (globalThis[k] === undefined) defGlobal(k, SHIMS[k]);
+    }
+  } else {
+    const win = new Proxy(SHIMS, {
+      set: function (t, k, v) { t[k] = v; if (!(k in globalThis)) { try { globalThis[k] = v; } catch (e) {} } return true; },
+      get: function (t, k) { return k in t ? t[k] : globalThis[k]; }
+    });
+    defGlobal('window', win);
+  }
   /* location：boot 门槛只读 search/hash，恒空即可全部跳过（小游戏没有 URL） */
-  globalThis.location = { search: '', hash: '', protocol: 'game:', reload: function () {} };
+  defGlobal('location', { search: '', hash: '', protocol: 'game:', reload: function () {} });
 
   /* ---- 前后台切换：游戏用 document.hidden / visibilitychange 暂停行情与 BGM ----
      垫片先记状态并暴露生命周期钩子；boot/game 接好 document 后，把
@@ -41,11 +62,11 @@ function install() {
 
   /* ---- localStorage：游戏存档是纯 JSON，wx 存储足够 ---- */
   const mem = {};   /* wx 存储异常时的内存兜底 */
-  globalThis.localStorage = {
+  defGlobal('localStorage', {
     getItem(k) { try { const v = wx.getStorageSync(k); return v === '' ? null : v; } catch (e) { return mem[k] || null; } },
     setItem(k, v) { try { wx.setStorageSync(k, v); } catch (e) { mem[k] = v; } },
     removeItem(k) { try { wx.removeStorageSync(k); } catch (e) { delete mem[k]; } }
-  };
+  });
 
   /* ---- 音频：游戏用 Web Audio 合成音效（oscillator），微信有兼容层 ----
      基础库 >= 2.19.0 才有 wx.createWebAudioContext，没有就静默降级为假 AudioContext */
@@ -60,12 +81,12 @@ function install() {
   try {
     if (typeof wx.createWebAudioContext === 'function') {
       const c = wx.createWebAudioContext();
-      globalThis.AudioContext = function () { return c; };
-      globalThis.__AUDIO_REAL = true;   /* V5.01：真上下文 → game.js 放开 BGM 实时合成 */
+      defGlobal('AudioContext', function () { return c; });
+      defGlobal('__AUDIO_REAL', true);   /* V5.01：真上下文 → game.js 放开 BGM 实时合成 */
     } else {
-      globalThis.AudioContext = FakeAudio;
+      defGlobal('AudioContext', FakeAudio);
     }
-  } catch (e) { globalThis.AudioContext = FakeAudio; }
+  } catch (e) { defGlobal('AudioContext', FakeAudio); }
 
   /* ---- 图片：分包本地资源（V5.02，替代原 CDN 方案） ----
      83 张图放在 pkg-img/ 分包里（61 jpg + 22 png，2.8MB，主包仍 <4MB）。
@@ -77,13 +98,13 @@ function install() {
     img80: 1, img81: 1, img82: 1 };
   const CDN_PREFIX = 'https://YOUR_CDN_DOMAIN/bbt/';
 
-  globalThis.resolveImgSrc = function (url) {
+  defGlobal('resolveImgSrc', function (url) {
     if (typeof url !== 'string' || url.indexOf(CDN_PREFIX) !== 0) return url;
     const name = url.slice(CDN_PREFIX.length).replace(/\.[a-z]+$/i, '');
     return 'pkg-img/' + name + (PNG_SET[name] ? '.png' : '.jpg');
-  };
+  });
 
-  globalThis.loadImage = function (url, cb) {
+  defGlobal('loadImage', function (url, cb) {
     /* 分包未就绪 → 排队，ready 后统一放行（真机首次启动要下 2.8MB 分包） */
     if (!globalThis.__PKG_READY) { globalThis.__IMG_QUEUE.push([url, cb]); return; }
     const real = globalThis.resolveImgSrc(url);
@@ -93,13 +114,13 @@ function install() {
     img.onload = function () { cb && cb(null, img); };
     img.onerror = function (e) { cb && cb(e); };
     img.src = real;
-  };
+  });
 
   /* ---- 分包加载：pkg-img 就绪前图片请求全部排队 ----
      loadSubpackage 不存在（mock/老基础库）或下载失败 → 直接放行，
      图片走各自 onerror，主流程永不被分包卡死 */
-  globalThis.__PKG_READY = false;
-  globalThis.__IMG_QUEUE = [];
+  defGlobal('__PKG_READY', false);
+  defGlobal('__IMG_QUEUE', []);
   function pkgReady() {
     if (globalThis.__PKG_READY) return;
     globalThis.__PKG_READY = true;

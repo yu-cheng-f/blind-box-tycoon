@@ -38,8 +38,12 @@ const RainFX = rainfx.create(engine, {
 
 /* ---------- DOM 垫片 + 静态骨架 ---------- */
 const shim = createDocument(globalThis.window);
-globalThis.document = shim.document;
-globalThis.$ = shim.$;
+/* V5.03：document/$ 也可能被 3.x 基础库锁成只读，走 defGlobal 兜底 */
+(function () {
+  const dg = globalThis.__defGlobal || function (k, v) { globalThis[k] = v; };
+  dg('document', shim.document);
+  dg('$', shim.$);
+})();
 shim.document.body.innerHTML = SHELL;
 shim.document._navButtons = shim.document.body.querySelectorAll('nav button');
 
