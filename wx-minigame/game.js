@@ -38,10 +38,48 @@ const RainFX = rainfx.create(engine, {
 
 /* ---------- DOM 垫片 + 静态骨架 ---------- */
 const shim = createDocument(globalThis.window);
-/* V5.03：document/$ 也可能被 3.x 基础库锁成只读，走 defGlobal 兜底 */
+/* V5.03：document/$ 也可能被 3.x 基础库锁成只读，走 defGlobal 兜底
+   V5.04：基础库 3.18.1 实测自带「残缺版」document——对象存在但没有
+   querySelector 等方法。defGlobal 遇到它只能保留残缺品，逻辑层
+   document.querySelector 直接 TypeError。
+   解法：全局引用改不了，就把环境自带的对象本身改造成垫片——
+   把 shim.document 的自有属性以 getter/setter 转发的方式镜像过去，
+   逻辑层读到的 document.querySelector/body/hidden 全部等于垫片实现，
+   且后续对 shim.document 的更新（hidden 联动、_navButtons 注入）自动生效。 */
 (function () {
   const dg = globalThis.__defGlobal || function (k, v) { globalThis[k] = v; };
-  dg('document', shim.document);
+  function mirrorDoc(host) {
+    const keys = Object.getOwnPropertyNames(shim.document);
+    let ok = 0, fail = 0;
+    keys.forEach(function (k) {
+      const desc = Object.getOwnPropertyDescriptor(shim.document, k);
+      const d = { configurable: true, enumerable: true };
+      if (desc && (desc.get || desc.set)) { d.get = desc.get; d.set = desc.set; }
+      else {
+        d.get = function () { return shim.document[k]; };
+        d.set = function (x) { shim.document[k] = x; };
+      }
+      try { Object.defineProperty(host, k, d); ok++; }
+      catch (e) {
+        try { host[k] = shim.document[k]; ok++; }
+        catch (e2) { fail++; console.warn('[game] document.' + k + ' 混入失败'); }
+      }
+    });
+    return fail === 0;
+  }
+  let placed = false;
+  try {
+    dg('document', shim.document);
+    placed = globalThis.document === shim.document;
+  } catch (e) {}
+  if (!placed && globalThis.document && typeof globalThis.document === 'object') {
+    /* 环境自带 document（只读引用）→ 镜像垫片 */
+    if (mirrorDoc(globalThis.document)) {
+      console.log('[game] 环境自带 document 已镜像为完整垫片');
+    } else {
+      console.warn('[game] document 镜像部分失败：逻辑层 DOM 调用可能报错');
+    }
+  }
   dg('$', shim.$);
 })();
 shim.document.body.innerHTML = SHELL;
