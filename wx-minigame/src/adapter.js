@@ -50,6 +50,21 @@ function install() {
     });
     defGlobal('window', win);
   }
+  /* ---- window 独立对象兜底（V5.05）：逻辑层靠 window.CFG=x 塞全局，
+     裸标识符 CFG 要从 globalThis 解析。若 3.x 基础库的 window 是独立对象
+     （非全局对象别名），只写 window 会导致裸标识符全部失效。
+     此函数把 window 自有属性同步到 globalThis（幂等，window===globalThis 时直接返回），
+     game.js 在逻辑层每个模块加载后调用。 ---- */
+  globalThis.__syncWindowGlobals = function () {
+    var w = globalThis.window;
+    if (!w || w === globalThis) return;
+    Object.keys(w).forEach(function (k) {
+      if (!(k in globalThis)) {
+        try { globalThis[k] = w[k]; } catch (e) {}
+      }
+    });
+  };
+
   /* location：boot 门槛只读 search/hash，恒空即可全部跳过（小游戏没有 URL） */
   defGlobal('location', { search: '', hash: '', protocol: 'game:', reload: function () {} });
 

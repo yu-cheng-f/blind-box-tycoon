@@ -115,16 +115,18 @@ require('./src/game/data.js')();
 delete globalThis.__ctx;
 Object.keys(ctxDump.dump).forEach(function (k) {
   try { globalThis.window[k] = ctxDump.dump[k]; } catch (e) { globalThis[k] = ctxDump.dump[k]; }
+  globalThis[k] = ctxDump.dump[k];   /* V5.05：window 独立对象时保证裸标识符解析 */
 });
-require('./src/game/logic_00.js');
-require('./src/game/logic_01.js');
-require('./src/game/logic_03.js');
-require('./src/game/logic_04.js');
-require('./src/game/logic_05.js');
-require('./src/game/logic_06.js');
-require('./src/game/logic_07.js');
-require('./src/game/logic_08.js');
-require('./src/game/logic_09.js');
+const syncWin = globalThis.__syncWindowGlobals || function () {};
+require('./src/game/logic_00.js'); syncWin();
+require('./src/game/logic_01.js'); syncWin();
+require('./src/game/logic_03.js'); syncWin();
+require('./src/game/logic_04.js'); syncWin();
+require('./src/game/logic_05.js'); syncWin();
+require('./src/game/logic_06.js'); syncWin();
+require('./src/game/logic_07.js'); syncWin();
+require('./src/game/logic_08.js'); syncWin();
+require('./src/game/logic_09.js'); syncWin();
 
 /* ---------- 好友身家榜：主域上报 + 右下浮标 + 面板 ---------- */
 /* 注意：逻辑层导出的 S 是加载时的快照，newGame 换档后不再同步；
@@ -220,6 +222,9 @@ function frame(ts) {
   const now = (typeof ts === 'number') ? ts : Date.now();
   const dt = lastT ? Math.min(200, now - lastT) : 16;
   lastT = now;
+
+  /* V5.05：window 独立对象时，运行期塞进 window 的全局（__saveFail 等）低频同步 */
+  if ((frame.__syncTick = (frame.__syncTick || 0) + 1) % 30 === 0) syncWin();
 
   /* 生命周期：前后台切换 → document.hidden → 行情暂停/BGM 停播 */
   const doc = shim.document;
