@@ -65,7 +65,31 @@ const CLASS_MAP = {
   'slot-main': { gap: 3 },
   'slot-t':    { fontSize: 14, color: C.ink },
   'slot-d':    { fontSize: 11, color: C.dim },
-  'slot-x':    { bg: C.ghostBg, borderColor: C.line, borderWidth: 1, borderRadius: 8, padding: 6, fontSize: 11 }
+  'slot-x':    { bg: C.ghostBg, borderColor: C.line, borderWidth: 1, borderRadius: 8, padding: 6, fontSize: 11 },
+  /* ---- V5.11 后续界面高频排版类：Canvas 引擎无 grid，grid 类退化为纵向堆叠（gap 生效） ---- */
+  'lotgrid':   { gap: 8, marginTop: 8 },
+  'boxgrid':   { gap: 9, marginTop: 10, marginBottom: 10 },
+  'dex-grid':  { gap: 6, marginTop: 4 },
+  'ach-grid':  { gap: 6, marginTop: 4 },
+  'boxico':    { width: 60, height: 60, align: 'center' },
+  'illo':      { width: 58, height: 58, borderRadius: 6 },
+  'stamp':     { fontSize: 19, color: '#cc6d55', borderColor: '#b8563f', borderWidth: 2, padding: 7, align: 'center' },
+  'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
+  'me-chip':   { gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
+  'close':     { width: 380, marginTop: 8, padding: 11, align: 'center' },
+  'backbar':   { gap: 8, padding: 11, marginBottom: 10 },
+  'pbar':      { height: 7, borderRadius: 4, bg: '#26241f', marginTop: 4, marginBottom: 10 },
+  'pbtn':      { gap: 8, marginTop: 10, padding: 14, borderColor: C.line, borderWidth: 1 },
+  'skbtn':     { padding: 8, marginTop: 6, borderRadius: 8, borderColor: C.line, borderWidth: 1, fontSize: 11 },
+  'dbtn':      { padding: 7, borderColor: 'rgba(179,137,63,.45)', borderWidth: 1, fontSize: 11 },
+  'gp-hd':     { gap: 11, marginBottom: 10, paddingBottom: 9, borderColor: 'rgba(125,100,60,.32)', borderWidth: 1 },
+  'pl-cell':   { gap: 12 },
+  'pl-main':   { gap: 4 },
+  'tellbox':   { bg: C.cardBg, borderRadius: 10, padding: 10, gap: 6 },
+  'bidbox':    { bg: C.cardBg, borderRadius: 10, padding: 12, gap: 8 },
+  'fee-table': { bg: C.cardBg, borderRadius: 8, padding: 8, gap: 4 },
+  'tut-tip':   { bg: 'rgba(216,180,92,.1)', borderRadius: 8, padding: 10, gap: 6 },
+  'rain-hud':  { gap: 8, padding: 10 }
 };
 
 /* ---------- HTML 解析器（子集足够，快而不求全） ---------- */
