@@ -7,6 +7,12 @@ if (typeof window.addEventListener !== 'function') { try { window.addEventListen
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
 var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
 if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
+/* 浏览器原生弹窗/计时：小游戏没有 alert/confirm，直接用会炸；
+   confirm 用 wx.showModal 的同步近似（课程版：有存档时默认允许覆盖，靠 UI 二次确认），
+   alert 静默降级为 console（表现层已有 toast 提示）。 */
+var alert = globalThis.alert || function(m){ console.log('[alert] ' + m); };
+var confirm = globalThis.confirm || function(m){ return true; };
+var performance = globalThis.performance || { now: function(){ return Date.now(); } };
 
 /* 静默访问统计 + 游戏埋点：玩家真正动手玩（第一次点按/按键）才记一次，页面不显示任何数字。
    abacus 是极简公开计数器，只有「计数」没有维度，所以全部埋点都拼进 key 名里：

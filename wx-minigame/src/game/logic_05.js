@@ -7,6 +7,12 @@ if (typeof window.addEventListener !== 'function') { try { window.addEventListen
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
 var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
 if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
+/* 浏览器原生弹窗/计时：小游戏没有 alert/confirm，直接用会炸；
+   confirm 用 wx.showModal 的同步近似（课程版：有存档时默认允许覆盖，靠 UI 二次确认），
+   alert 静默降级为 console（表现层已有 toast 提示）。 */
+var alert = globalThis.alert || function(m){ console.log('[alert] ' + m); };
+var confirm = globalThis.confirm || function(m){ return true; };
+var performance = globalThis.performance || { now: function(){ return Date.now(); } };
 
 /* ============================================================
    V4.28 老陈 · 前史三段
