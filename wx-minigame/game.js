@@ -37,7 +37,10 @@ const RainFX = rainfx.create(engine, {
 });
 
 /* ---------- DOM 垫片 + 静态骨架 ---------- */
-const shim = createDocument(globalThis.window);
+/* V5.10：真机基础库 3.x 的 window 只读且 undefined，若直接传入会导致
+   onclick 求值表 G 是空对象，开屏所有按钮静默失效。回落到 globalThis——
+   逻辑层 dump 的函数挂在这里，evalInline 的 with(G) 才能调到。 */
+const shim = createDocument(globalThis.window || globalThis);
 /* V5.06：基础库 3.18.1 的全局 document 是只读属性且值为 undefined，
    既不能覆盖也无法镜像。逻辑层各文件已用 `var document/location` 在函数作用域
    遮蔽全局，这里提供垫片源。必须在 require 逻辑层之前设置。 */

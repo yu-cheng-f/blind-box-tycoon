@@ -48,7 +48,24 @@ const CLASS_MAP = {
   lotline:   { gap: 4 },
   'map-link':{ color: C.gold },
   dn:        { fontSize: 12 },
-  tx:        { fontSize: 12 }
+  tx:        { fontSize: 12 },
+  /* ---- V5.10 开屏/建号界面样式：原版 .boot-* / .slot* / .gender 在 Canvas 版缺失，
+       导致开屏排版全用默认宽高堆叠成一团，这里补齐对齐原版 CSS 的关键值 ---- */
+  'boot-logo': { fontSize: 19, color: C.gold, align: 'center', fontWeight: 'bold', marginTop: 12 },
+  'boot-tag':  { fontSize: 11, color: C.faint, align: 'center', marginTop: 7 },
+  'boot-sub':  { fontSize: 12, color: C.dim, align: 'center', marginTop: 9, marginBottom: 14 },
+  'boot-in':   { gap: 10 },
+  'boot-back': { fontSize: 12, color: C.dim, align: 'center', marginTop: 14 },
+  'boot-dice': { fontSize: 11, color: C.gold },
+  'field':     { gap: 6, marginBottom: 10 },
+  'tip':       { fontSize: 11, color: C.faint, marginTop: 4 },
+  'gender':    { gap: 8 },
+  'slot':      { bg: C.cardBg, borderColor: C.line, borderWidth: 1, borderRadius: 12, padding: 12, gap: 8, marginBottom: 8 },
+  'slot-ava':  { bg: '#241c12', borderRadius: 22, width: 44, height: 44 },
+  'slot-main': { gap: 3 },
+  'slot-t':    { fontSize: 14, color: C.ink },
+  'slot-d':    { fontSize: 11, color: C.dim },
+  'slot-x':    { bg: C.ghostBg, borderColor: C.line, borderWidth: 1, borderRadius: 8, padding: 6, fontSize: 11 }
 };
 
 /* ---------- HTML 解析器（子集足够，快而不求全） ---------- */
