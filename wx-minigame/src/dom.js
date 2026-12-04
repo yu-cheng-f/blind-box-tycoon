@@ -327,7 +327,24 @@ function createDocument(G) {
   };
   doc._cssVars = cssVars;
 
-  doc.getElementById = function (id) { return doc._reg[id] || null; };
+  /* V5.07 惰性桩：小游戏里 H5 静态骨架的元素不一定注册（Canvas 层自绘），未注册 id
+     返回缓存桩而不是 null，链式 DOM 操作安全 no-op，避免真机 null 炸 */
+  const _stubCache = {};
+  function _stubEl(key) {
+    if (!_stubCache[key]) {
+      const el = new MiniElement('div', doc);
+      el.attrs.id = key.replace(/^[#.]/, '');
+      /* 桩也具备 canvas 能力（行情 K 线等会向未注册元素要 ctx），与 build 的 canvas 路径一致 */
+      el.getContext = function () {
+        if (!el._ctx) el._ctx = doc._ctxFor ? doc._ctxFor(el) : noopCtx();
+        return el._ctx;
+      };
+      doc._reg[el.attrs.id] = el;
+      _stubCache[key] = el;
+    }
+    return _stubCache[key];
+  }
+  doc.getElementById = function (id) { return doc._reg[id] || _stubEl('#' + id); };
   doc.createElement = function (tag) { return new MiniElement(tag, doc); };
   doc.addEventListener = function (type, fn) {
     /* 游戏注册了两个 visibilitychange 监听（行情暂停 + BGM 停播），要都保留 */
@@ -339,9 +356,9 @@ function createDocument(G) {
     L.forEach(function (fn) { try { fn(ev); } catch (e) {} });
   };
   doc.querySelector = function (sel) {
-    if (sel === '#mask') return doc._reg.mask || null;
-    if (sel === '#mask-box') return doc._reg['mask-box'] || null;
-    return doc.body.querySelector(sel);
+    if (sel === '#mask') return doc._reg.mask || _stubEl(sel);
+    if (sel === '#mask-box') return doc._reg['mask-box'] || _stubEl(sel);
+    return doc.body.querySelector(sel) || _stubEl(sel);
   };
   doc.querySelectorAll = function (sel) {
     /* nav button → 底部导航（游戏里静态注册） */
@@ -352,8 +369,8 @@ function createDocument(G) {
 
   /* $ 选择器：原版同款 */
   const $ = function (sel) {
-    if (sel[0] === '#') return doc._reg[sel.slice(1)] || null;
-    return doc.body.querySelector(sel);
+    if (sel[0] === '#') return doc._reg[sel.slice(1)] || _stubEl(sel);
+    return doc.body.querySelector(sel) || _stubEl(sel);
   };
 
   /* onclick 内联串求值：with(G){ ... }，G 是逻辑层导出的全局函数表 */
