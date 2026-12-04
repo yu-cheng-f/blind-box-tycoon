@@ -3,6 +3,8 @@
 Object.defineProperty(globalThis, 'window', { get: function(){ return undefined; }, configurable: true });
 Object.defineProperty(globalThis, 'document', { get: function(){ return undefined; }, configurable: true });
 Object.defineProperty(globalThis, 'location', { get: function(){ return undefined; }, configurable: true });
+/* 基础库 3.x：navigator 同样只读且 undefined（这次真机报错的根因） */
+Object.defineProperty(globalThis, 'navigator', { get: function(){ return undefined; }, configurable: true });
 
 globalThis.wx = globalThis.wx || { getSystemInfoSync:function(){ return { windowWidth:390, windowHeight:844, pixelRatio:2 }; }, onShow:function(){}, onHide:function(){}, request:function(o){ o.fail&&o.fail({}); }, getStorageSync:function(){ return ''; }, setStorageSync:function(){}, loadImage:function(o){ o.fail&&o.fail({}); } };
 require('../src/adapter').install();

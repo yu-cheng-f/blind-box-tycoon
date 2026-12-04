@@ -5,6 +5,8 @@ var location = globalThis.__LOC || globalThis.location;
 var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
 if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
+if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 
 /* 微信内锁定 WebView 字号：用户调大调小系统字体，界面都保持固定大小 */
 (function(){

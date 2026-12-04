@@ -5,6 +5,8 @@ var location = globalThis.__LOC || globalThis.location;
 var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
 if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
+if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 
 /* ======================================================================
    V4.29 对家 · 老周（07号） + 结怨 + 抢价战 + 行里教学 + 说明书 + 账房 + 收山结算

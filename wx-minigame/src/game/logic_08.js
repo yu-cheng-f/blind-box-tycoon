@@ -5,6 +5,8 @@ var location = globalThis.__LOC || globalThis.location || { protocol: 'game:', h
 var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
 if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
+if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 
 /* 静默访问统计 + 游戏埋点：玩家真正动手玩（第一次点按/按键）才记一次，页面不显示任何数字。
    abacus 是极简公开计数器，只有「计数」没有维度，所以全部埋点都拼进 key 名里：

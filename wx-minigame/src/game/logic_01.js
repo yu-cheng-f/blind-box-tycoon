@@ -5,6 +5,8 @@ var location = globalThis.__LOC || globalThis.location;
 var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
 if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
+if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 
 /* V4.55 同浏览器多标签互斥
    localStorage 按「域名 + 浏览器配置」共享：同一浏览器开两个标签玩同一个档，

@@ -5,6 +5,8 @@ var location = globalThis.__LOC || globalThis.location;
 var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
 if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
 if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
+if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 
 /* ================= 数据层：全部数值写死在这里，改这里就能改手感 ================= */
 const START_MONEY = 1000;
