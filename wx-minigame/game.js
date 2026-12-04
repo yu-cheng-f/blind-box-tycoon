@@ -38,6 +38,11 @@ const RainFX = rainfx.create(engine, {
 
 /* ---------- DOM 垫片 + 静态骨架 ---------- */
 const shim = createDocument(globalThis.window);
+/* V5.06：基础库 3.18.1 的全局 document 是只读属性且值为 undefined，
+   既不能覆盖也无法镜像。逻辑层各文件已用 `var document/location` 在函数作用域
+   遮蔽全局，这里提供垫片源。必须在 require 逻辑层之前设置。 */
+globalThis.__DOC = shim.document;
+globalThis.__LOC = globalThis.location || { search: '', hash: '', protocol: 'game:', reload: function () {} };
 /* V5.03：document/$ 也可能被 3.x 基础库锁成只读，走 defGlobal 兜底
    V5.04：基础库 3.18.1 实测自带「残缺版」document——对象存在但没有
    querySelector 等方法。defGlobal 遇到它只能保留残缺品，逻辑层

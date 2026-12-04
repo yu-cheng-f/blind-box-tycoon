@@ -1,4 +1,7 @@
 module.exports = function(){
+/* V5.06 环境绑定：局部 var 遮蔽只读全局 document/location，指向垫片（微信基础库3.x document 只读且 undefined） */
+var document = globalThis.__DOC || globalThis.document;
+var location = globalThis.__LOC || globalThis.location;
 
 /* ================= 数据层：全部数值写死在这里，改这里就能改手感 ================= */
 const START_MONEY = 1000;

@@ -1,4 +1,7 @@
 (function(){
+/* V5.06 环境绑定：局部 var 遮蔽只读全局 document/location，指向垫片（微信基础库3.x document 只读且 undefined） */
+var document = globalThis.__DOC || globalThis.document;
+var location = globalThis.__LOC || globalThis.location;
 
 /* ======================================================================
    V4.29 对家 · 老周（07号） + 结怨 + 抢价战 + 行里教学 + 说明书 + 账房 + 收山结算
