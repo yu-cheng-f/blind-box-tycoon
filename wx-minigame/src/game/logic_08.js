@@ -1,4 +1,8 @@
 (function(){
+/* 与其余逻辑文件一致：小游戏基础库 3.x 下 location/window 可能只读或 undefined，
+   用局部遮蔽兜底，避免裸全局访问再次抛 Cannot read properties of undefined。 */
+var location = globalThis.__LOC || globalThis.location || { protocol: 'game:', hash: '', search: '' };
+var window = globalThis.window || globalThis;
 
 /* 静默访问统计 + 游戏埋点：玩家真正动手玩（第一次点按/按键）才记一次，页面不显示任何数字。
    abacus 是极简公开计数器，只有「计数」没有维度，所以全部埋点都拼进 key 名里：
