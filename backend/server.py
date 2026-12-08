@@ -128,6 +128,15 @@ def verify_token(authorization: str = Header(default="")) -> int:
     return int(payload["uid"])
 
 # ---------------------------------------------------------------- Pydantic 校验（答辩 Q11）
+def pw_bytes_ok(v: str) -> str:
+    """bcrypt 只吃前 72 字节，超出会抛 ValueError 导致 500。
+    注册与登录入口统一按【字节】而非字符校验（中文 1 字 3 字节），
+    在进 bcrypt 前用 422 挡掉，避免服务端崩。"""
+    if len(v.encode("utf-8")) > 72:
+        raise ValueError("密码超过 72 字节上限")
+    return v
+
+
 class RegIn(BaseModel):
     name: str = Field(..., min_length=2, max_length=20)
     password: str = Field(..., min_length=6, max_length=64)
@@ -138,10 +147,18 @@ class RegIn(BaseModel):
             raise ValueError("用户名含非法字符")
         return v.strip()
 
+    @validator("password")
+    def pw_bytes(cls, v):
+        return pw_bytes_ok(v)
+
 
 class LoginIn(BaseModel):
     name: str
     password: str
+
+    @validator("password")
+    def pw_bytes(cls, v):
+        return pw_bytes_ok(v)
 
 
 class SaveIn(BaseModel):

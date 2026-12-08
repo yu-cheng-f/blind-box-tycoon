@@ -56,6 +56,9 @@ const window = new Proxy({
   AudioContext: function () { return liveAC; }
 }, { set(t, k, v) { t[k] = v; if (!(k in globalThis)) { try { globalThis[k] = v; } catch (e) {} } return true; } });
 globalThis.window = window;
+/* V5.14：逻辑层 window=globalThis，ac() 读 window.AudioContext 即 globalThis.AudioContext。
+   上面的 Proxy 构造初值不经过 set 陷阱，这里显式补一份，否则 bgmStart 首行 !c 直接 return。 */
+globalThis.AudioContext = window.AudioContext;
 
 const { createDocument, parseHTML } = require('../src/dom.js');
 const shim = createDocument(window);
