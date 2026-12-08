@@ -65,6 +65,19 @@ function install() {
     });
   };
 
+  /* V5.13：主循环与金币滚动动画都用裸 requestAnimationFrame。
+     真机基础库 3.18.1 的 canvas 上没有 requestAnimationFrame 方法，
+     而 SHIMS 里的 rAF 只挂在 window（真机 window===undefined 时是 Proxy），
+     没进 globalThis，导致 game.js 的 canvas.requestAnimationFrame 直接 TypeError、
+     主循环首帧即断，所有点击失效。这里把 rAF 显式注入 globalThis：
+     优先用环境原生全局 rAF，没有就用 setTimeout(16) 兜底。 */
+  if (typeof globalThis.requestAnimationFrame !== 'function') {
+    defGlobal('requestAnimationFrame', function (fn) { return setTimeout(fn, 16); });
+  }
+  if (typeof globalThis.cancelAnimationFrame !== 'function') {
+    defGlobal('cancelAnimationFrame', function (id) { return clearTimeout(id); });
+  }
+
   /* location：boot 门槛只读 search/hash，恒空即可全部跳过（小游戏没有 URL） */
   defGlobal('location', { search: '', hash: '', protocol: 'game:', reload: function () {} });
 

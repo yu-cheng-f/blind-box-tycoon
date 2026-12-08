@@ -225,6 +225,18 @@ let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
 function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
 
 /* ---------- 主循环 ---------- */
+/* V5.13：帧调度只认全局 requestAnimationFrame（adapter 保证注入）。
+   真机基础库 3.18.1 的 wx.createCanvas() 返回的 canvas 没有
+   requestAnimationFrame 方法，旧代码 canvas.requestAnimationFrame(frame)
+   首帧即抛 TypeError → 后续帧全停 → 命中表不刷新 → 点击全部失效。 */
+function nextFrame(fn) {
+  try {
+    if (typeof globalThis.requestAnimationFrame === 'function') {
+      return globalThis.requestAnimationFrame(fn);
+    }
+  } catch (e) {}
+  return setTimeout(fn, 16);
+}
 let lastT = 0;
 function frame(ts) {
   const now = (typeof ts === 'number') ? ts : Date.now();
@@ -256,7 +268,7 @@ function frame(ts) {
   if (bootOn) {
     const card = cachedNode(bootEl.querySelector('.boot-in') || bootEl);
     engine.mask(card); loadImages(card);
-    canvas.requestAnimationFrame(frame);
+    nextFrame(frame);
     return;
   }
 
@@ -329,7 +341,7 @@ function frame(ts) {
   FX.tick(dt); FX.draw(engine.ctx);
   if (rainOn) { RainFX.tick(dt); RainFX.draw(engine.ctx); }
 
-  canvas.requestAnimationFrame(frame);
+  nextFrame(frame);
 }
 
 /* ---------- 触摸：点击命中 + 场景纵向拖动滚动 + 滑条拖动 + 包裹接取 ---------- */
