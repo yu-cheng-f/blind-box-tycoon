@@ -2,9 +2,12 @@
 /* 与其余逻辑文件一致：小游戏基础库 3.x 下 location/window 可能只读或 undefined，
    用局部遮蔽兜底，避免裸全局访问再次抛 Cannot read properties of undefined。 */
 var location = globalThis.__LOC || globalThis.location || { protocol: 'game:', hash: '', search: '' };
-var window = (globalThis.window && typeof globalThis.window.addEventListener === 'function') ? globalThis.window : globalThis;
-if (typeof window.addEventListener !== 'function') { try { window.addEventListener = function(){}; } catch(e) {} }
-if (typeof window.addEventListener !== 'function') { window = Object.create(globalThis); window.addEventListener = function(){}; }
+/* V5.14 终极统一：全局表恒为 globalThis。基础库 3.x 给的 window 可能是独立且冻结的对象，
+   写 window.CFG=... 会抛 object is not extensible；彻底不依赖它，所需方法由 adapter 注入 globalThis。 */
+var window = globalThis;
+var __dgWin = globalThis.__defGlobal || function(k,v){ try { globalThis[k] = v; } catch(e) {} };
+if (typeof window.addEventListener !== 'function') __dgWin('addEventListener', function(){});
+if (typeof window.scrollTo !== 'function') __dgWin('scrollTo', function(){});
 var navigator = globalThis.navigator || { vibrate: function(){ try { wx.vibrateShort({ type: 'light' }); } catch(e) {} } };
 if (typeof navigator.webdriver === 'undefined') { try { Object.defineProperty(navigator, 'webdriver', { value: undefined }); } catch(e) {} }
 /* 浏览器原生弹窗/计时：小游戏没有 alert/confirm，直接用会炸；

@@ -14,7 +14,9 @@ function install() {
   function defGlobal(k, v) {
     try { globalThis[k] = v; return; } catch (e) {}
     try { Object.defineProperty(globalThis, k, { value: v, writable: true, configurable: true }); return; } catch (e) {}
-    console.warn('[adapter] 全局 ' + k + ' 不可写，保留环境自带实现');
+    /* V5.14：逻辑层全局表已锁死 globalThis（不再依赖基础库给的 window/document），
+       这里属正常适配路径，降为普通日志，避免 Console 里出现误导性的黄色警告。 */
+    console.log('[adapter] 全局 ' + k + ' 环境只读，逻辑层走 globalThis 垫片（正常）');
   }
   globalThis.__defGlobal = defGlobal;   /* game.js 等后续模块复用 */
 
@@ -36,14 +38,21 @@ function install() {
     scrollTo: function () {},               /* switchTab 每次都调 window.scrollTo(0,0) */
     requestAnimationFrame: function (fn) { return setTimeout(fn, 16); }
   };
+  /* V5.14：SHIMS 无条件注入 globalThis——逻辑层的 window 已统一指向 globalThis，
+     基础库给的 window 可能是只读 undefined 或冻结对象，绝不能再作为属性注入的唯一落点。
+     （旧版只在 hostWin 分支注入 → window 为只读 undefined 时 scrollTo/innerWidth/addEventListener
+       全没进全局，逻辑层 window.scrollTo(0,0) 与 K 线定位会拿到 undefined。） */
+  for (const k in SHIMS) {
+    if (globalThis[k] === undefined) defGlobal(k, SHIMS[k]);
+  }
   let hostWin = null;
   try { hostWin = globalThis.window; } catch (e) {}
-  if (hostWin) {
+  if (hostWin && hostWin !== globalThis) {
+    /* 独立 window 对象也补一份（供 adapter 之外的表现层代码读取），但逻辑层不再依赖它 */
     for (const k in SHIMS) {
       try { if (hostWin[k] === undefined) hostWin[k] = SHIMS[k]; } catch (e) {}
-      if (globalThis[k] === undefined) defGlobal(k, SHIMS[k]);
     }
-  } else {
+  } else if (!hostWin) {
     const win = new Proxy(SHIMS, {
       set: function (t, k, v) { t[k] = v; if (!(k in globalThis)) { try { globalThis[k] = v; } catch (e) {} } return true; },
       get: function (t, k) { return k in t ? t[k] : globalThis[k]; }
@@ -93,7 +102,17 @@ function install() {
   defGlobal('localStorage', {
     getItem(k) { try { const v = wx.getStorageSync(k); return v === '' ? null : v; } catch (e) { return mem[k] || null; } },
     setItem(k, v) { try { wx.setStorageSync(k, v); } catch (e) { mem[k] = v; } },
-    removeItem(k) { try { wx.removeStorageSync(k); } catch (e) { delete mem[k]; } }
+    removeItem(k) { try { wx.removeStorageSync(k); } catch (e) { delete mem[k]; } },
+    /* V5.14 补齐：logic_01.js:35 的存档槽枚举用 localStorage.length + key(i)，
+       旧垫片没实现 → i<undefined 直接跳过，所有存档槽读不出来。 */
+    get length() {
+      try { const info = wx.getStorageInfoSync && wx.getStorageInfoSync(); return (info && info.keys && info.keys.length) || Object.keys(mem).length; }
+      catch (e) { return Object.keys(mem).length; }
+    },
+    key(i) {
+      try { const info = wx.getStorageInfoSync && wx.getStorageInfoSync(); const ks = (info && info.keys) || Object.keys(mem); return ks[i] || null; }
+      catch (e) { const ks = Object.keys(mem); return ks[i] || null; }
+    }
   });
 
   /* ---- 音频：游戏用 Web Audio 合成音效（oscillator），微信有兼容层 ----

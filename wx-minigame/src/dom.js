@@ -417,7 +417,11 @@ function createDocument(G) {
   /* onclick 内联串求值：with(G){ ... }，G 是逻辑层导出的全局函数表 */
   function evalInline(code, extra) {
     const f = new Function('_G', 'with(_G){ ' + code + ' }');
-    try { f(Object.assign({}, G, extra || {})); }
+    /* V5.14：直接把全局表 G（=globalThis）交给 with，不再 Object.assign 快照复制。
+       快照会把 dump 导出的几百个变量（含 f/a/b 等单字母）一起塞进 with 作用域，
+       onclick 内联串里的标识符会被同名变量遮蔽——这正是截图里
+       「bootGender('M') f is not a function」那类警报的来源。 */
+    try { f(G); }
     catch (e) { console.warn('[dom] onclick 出错:', code.slice(0, 60), e && e.message); }
   }
   doc._evalInline = evalInline;

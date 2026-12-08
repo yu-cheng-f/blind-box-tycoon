@@ -62,8 +62,8 @@ for (const f of logicFiles) {
   catch (e) { loadErrors.push(f + ': ' + e.message); }
 }
 ck('logic 块加载顺序 ' + logicFiles.join(','), loadErrors.length === 0, loadErrors);
-ck('模块插槽层就绪（window.G）', window.G && Array.isArray(window.G.seq));
-ck('Bridge 就绪（window.Bridge）', window.Bridge && typeof window.Bridge.state === 'function');
+ck('模块插槽层就绪（window.G）', globalThis.G && Array.isArray(globalThis.G.seq));
+ck('Bridge 就绪（window.Bridge）', globalThis.Bridge && typeof globalThis.Bridge.state === 'function');
 
 /* ---------- #quick 已自启：S 存在且已进游戏 ---------- */
 const S = ctx.dump.S;

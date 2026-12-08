@@ -40,7 +40,7 @@ const RainFX = rainfx.create(engine, {
 /* V5.10：真机基础库 3.x 的 window 只读且 undefined，若直接传入会导致
    onclick 求值表 G 是空对象，开屏所有按钮静默失效。回落到 globalThis——
    逻辑层 dump 的函数挂在这里，evalInline 的 with(G) 才能调到。 */
-const shim = createDocument(globalThis.window || globalThis);
+const shim = createDocument(globalThis);   /* V5.14：求值表恒为 globalThis，与逻辑层 window 遮蔽一致 */
 /* V5.06：基础库 3.18.1 的全局 document 是只读属性且值为 undefined，
    既不能覆盖也无法镜像。逻辑层各文件已用 `var document/location` 在函数作用域
    遮蔽全局，这里提供垫片源。必须在 require 逻辑层之前设置。 */
@@ -122,8 +122,9 @@ globalThis.__ctx = ctxDump;
 require('./src/game/data.js')();
 delete globalThis.__ctx;
 Object.keys(ctxDump.dump).forEach(function (k) {
-  try { globalThis.window[k] = ctxDump.dump[k]; } catch (e) { globalThis[k] = ctxDump.dump[k]; }
-  globalThis[k] = ctxDump.dump[k];   /* V5.05：window 独立对象时保证裸标识符解析 */
+  globalThis[k] = ctxDump.dump[k];   /* V5.14：唯一落点 globalThis，与逻辑层 window 遮蔽、evalInline 求值表三方一致 */
+  /* 基础库 window 若是独立且可写对象，顺手镜像一份供表现层读取；失败无害 */
+  try { if (globalThis.window && globalThis.window !== globalThis) globalThis.window[k] = ctxDump.dump[k]; } catch (e) {}
 });
 const syncWin = globalThis.__syncWindowGlobals || function () {};
 require('./src/game/logic_00.js'); syncWin();
@@ -177,8 +178,10 @@ globalThis.__rank = rank;      /* 调试/自动化测试入口（无副作用）
 globalThis.__cloud = cloudUI;
 
 /* ---------- V5.01 动画/音频钩子：逻辑层检测到就走小游戏通道 ---------- */
-globalThis.window.__fxBurst = FX.burst;                    /* celebrate() 粒子 */
-globalThis.window.__rainAPI = {                            /* spawnRainBox() 下落动画 */
+/* V5.14：钩子挂到 globalThis（逻辑层 window 就是它）。旧写法 globalThis.window.__fxBurst
+   在 window 为只读 undefined / 冻结对象时会直接抛 TypeError，中断 game.js 顶层执行。 */
+globalThis.__fxBurst = FX.burst;                           /* celebrate() 粒子 */
+globalThis.__rainAPI = {                                   /* spawnRainBox() 下落动画 */
   spawn: RainFX.spawn,
   done: function () { return RainFX.done(); },
   count: function () { return RainFX.count(); }
