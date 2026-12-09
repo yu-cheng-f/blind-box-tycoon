@@ -38,7 +38,10 @@ globalThis.requestAnimationFrame = function (fn) { frames++; if (frames <= 6) re
 globalThis.cancelAnimationFrame = function () {};
 
 /* 5) wx mock —— 注意 createWebAudioContext 故意 undefined，强制走 FakeAudio 降级路径 */
-function ctx2d() { return new Proxy({ canvas: null, measureText: function (t) { return { width: String(t).length * 12 }; } }, { get: function (t, k) { return k in t ? t[k] : function () {}; }, set: function (t, k, v) { t[k] = v; return true; } }); }
+function ctx2d() { return new Proxy({ canvas: null, measureText: function (t) { return { width: String(t).length * 12 }; },
+    createLinearGradient: function () { return { addColorStop: function () {} }; },
+    createRadialGradient: function () { return { addColorStop: function () {} }; },
+    createPattern: function () { return {}; } }, { get: function (t, k) { return k in t ? t[k] : function () {}; }, set: function (t, k, v) { t[k] = v; return true; } }); }
 function makeCanvas() { const c = { width: 0, height: 0, _ctx: ctx2d() }; c.getContext = function () { return c._ctx; }; return c; }
 const touchCbs = {};
 globalThis.wx = {

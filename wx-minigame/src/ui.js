@@ -122,7 +122,10 @@ function createEngine(canvas) {
         const tx = x + p + (n.s.align === 'center' ? (n._w - p * 2 - lw) / 2 : 0);
         ctx.fillText(ln, tx, y + p + i * n.s.fontSize * 1.45 + (n.t === 'btn' ? 6 : 0));
       });
-      if (n.t === 'btn') hits.push(n);
+      /* V6.4：可点的纯文本节点（游客入口、backbar、me-chip…）也要进命中表。
+         旧实现只收 btn，这类文字节点 onTap 永远收不到点击——"点了没反应"。 */
+      if (n.s.onTap) hits.push(n);
+      else if (n.t === 'btn') hits.push(n);
     } else if (n.t === 'tag') {
       ctx.font = fontOf(n);
       ctx.fillStyle = n.s.color || '#c8bfae';

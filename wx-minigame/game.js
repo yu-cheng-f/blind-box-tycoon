@@ -178,6 +178,7 @@ const cloudUI = CloudUI.createCloudUI(engine, Cloud, {
 
 /* ---------- 可见层收集 ---------- */
 globalThis.__rank = rank;      /* 调试/自动化测试入口（无副作用） */
+globalThis.__engine = engine;  /* 同上：测试用它取命中表，验证按钮真的能点到 */
 globalThis.__cloud = cloudUI;
 
 /* ---------- V5.01 动画/音频钩子：逻辑层检测到就走小游戏通道 ---------- */

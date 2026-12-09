@@ -19,15 +19,18 @@ function ck(name, cond, detail) {
 });
 Object.defineProperty(globalThis, 'eval', { value: function () { throw new Error('eval disabled'); }, writable: true, configurable: true });
 
+/* 16ms 一帧、不设上限：登录屏要等缓存重建成新帧，帧数不够会拿到旧命中表 */
 let frames = 0;
 globalThis.requestAnimationFrame = function (fn) {
   frames++;
-  if (frames <= 40) return setTimeout(function () { fn(Date.now() + frames * 16); }, 0);
-  return frames;
+  return setTimeout(function () { fn(Date.now() + frames * 16); }, 16);
 };
 
 function ctx2d() {
-  return new Proxy({ canvas: null, measureText: function (t) { return { width: String(t).length * 12 }; } },
+  return new Proxy({ canvas: null, measureText: function (t) { return { width: String(t).length * 12 }; },
+    createLinearGradient: function () { return { addColorStop: function () {} }; },
+    createRadialGradient: function () { return { addColorStop: function () {} }; },
+    createPattern: function () { return {}; } },
     { get: function (t, k) { return k in t ? t[k] : function () {}; }, set: function (t, k, v) { t[k] = v; return true; } });
 }
 function makeCanvas() { const c = { width: 0, height: 0, _ctx: ctx2d() }; c.getContext = function () { return c._ctx; }; return c; }
@@ -99,7 +102,26 @@ setTimeout(function () {
   ck('7 主循环无异常日志', logs.filter(function (s) { return /is not a function|undefined is not/.test(s); }).length === 0,
     logs.slice(0, 2).join(' | '));
 
-  ol('---');
-  ol('通过 ' + pass + '，失败 ' + fail);
-  process.exit(fail ? 1 : 0);
+  /* 真触摸链路：从命中表里找「游客开始」，按它的真实矩形去点 —— 验证不是只有函数能调、按钮点不动 */
+  globalThis.openLaunch();
+  setTimeout(function () {
+    const eng = globalThis.__engine;
+    const hits = eng.getHits();
+    const guest = hits.filter(function (n) {
+      return n.s && (String(n.s.label || '') + String(n.s.text || '')).indexOf('游客') >= 0;
+    })[0];
+    ck('8 游客入口进了命中表（可点）', !!guest, 'hits=' + hits.length);
+
+    if (guest) {
+      const cx = guest._x + guest._w / 2, cy = guest._y + guest._h / 2;
+      ck('9 命中矩形在屏幕内', cx > 0 && cx < eng.W && cy > 0 && cy < eng.H,
+        'x=' + cx.toFixed(0) + ' y=' + cy.toFixed(0));
+      eng.onTouch(cx, cy);
+      ck('10 点游客真的能离开登录屏', !vis('launch'));
+    }
+
+    ol('---');
+    ol('通过 ' + pass + '，失败 ' + fail);
+    process.exit(fail ? 1 : 0);
+  }, 120);
 }, 500);
