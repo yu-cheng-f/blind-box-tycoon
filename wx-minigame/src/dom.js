@@ -19,10 +19,16 @@
 const { h } = require('./ui.js');
 
 /* ---------- class → ui.js 样式表（对齐原版 CSS 的关键值） ---------- */
+/* 色板严格对齐网页版 demo 的 :root ——
+   网页版的 --gold 是砖红 #c8452c（主按钮底/印章），--gold2 是米白 #e6e1d6（标题），
+   --cash 才是金额金 #d8b45c。Canvas 版早期把 --gold 当"金色"理解，
+   结果标题、按钮、金额全糊成一片金，和网页版气质完全不是一回事。 */
 const C = {
-  ink: '#e8dcc0', dim: '#a89b84', faint: '#8a8272', gold: '#d8b45c',
-  cardBg: 'rgba(230,225,214,.07)', line: 'rgba(230,225,214,.14)',
-  btnBg: '#3a2f1f', ghostBg: 'rgba(230,225,214,.06)'
+  ink: '#e6e1d6', text: '#e2ddd2', dim: '#8f8a80', faint: '#7d7361',
+  red: '#c8452c', cash: '#d8b45c', gold: '#d8b45c',
+  panel: '#2e2820', panel2: '#352d23', line: '#4a3f2e', inputBg: '#161210',
+  cardBg: 'rgba(230,225,214,.06)',
+  btnBg: '#3a3226', ghostBg: 'transparent'
 };
 
 /* 未知 class 的兜底：无样式，照常渲染内容 */
@@ -33,35 +39,58 @@ const CLASS_MAP = {
   'hide':    { display: 'none' },
   'navhide': { display: 'none' },
   'hdhide':  { display: 'none' },
-  card:      { bg: C.cardBg, borderColor: C.line, borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  /* .card{background:var(--panel);border:none;border-radius:8px;padding:14px 0;margin-bottom:14px;
+           border-bottom:1px solid var(--line)} —— 实心深卡，不是描边框 */
+  card:      { bg: C.panel, borderRadius: 8, padding: 14, gap: 8, marginBottom: 14,
+               borderColor: C.line, borderBottom: true },
   notice:    { bg: 'rgba(216,180,92,.08)', borderColor: 'rgba(216,180,92,.3)', borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   sec:       { marginTop: 10 },
-  item:      { bg: 'rgba(230,225,214,.05)', borderRadius: 8, padding: 10, gap: 4 },
-  row:       { gap: 8 },
+  /* .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:13px}
+     网页版是虚线下边框的列表行，不是圆角卡片 */
+  item:      { dir: 'row', justify: 'between', gap: 8, padding: 9 },
+  row:       { dir: 'row', gap: 8 },
   sub:       { color: C.dim, fontSize: 12 },
   center:    { align: 'center' },
   big:       { fontSize: 17, color: C.ink },
   mini:      { fontSize: 11, color: C.faint },
-  money:     { color: C.gold, fontSize: 15 },
-  price:     { color: C.gold },
+  money:     { color: C.cash, fontSize: 15, fontWeight: 'bold' },
+  price:     { color: C.cash, fontWeight: 'bold' },
   whisper:   { color: C.faint, fontSize: 12 },
-  'sec-h':   { fontSize: 14, color: C.gold, fontWeight: 'bold' },
+  'sec-h':   { dir: 'row', justify: 'between', gap: 9, fontSize: 14, color: C.ink, fontWeight: 'bold' },
   'sec-b':   { fontSize: 12, color: C.dim },
   plate:     { bg: 'rgba(230,225,214,.06)', borderRadius: 10, padding: 12 },
-  statgrid:  { gap: 8 },
+  statgrid:  { grid: 3, gap: 8 },
   pad:       { padding: 4 },
   lotline:   { gap: 4 },
-  'map-link':{ color: C.gold },
+  'map-link':{ color: C.cash },
+  /* .rk{display:flex;gap:8px;align-items:baseline} 朱点 + 短标题 + 说明 */
+  rk:        { dir: 'row', gap: 8, alignItems: 'top', padding: 7 },
+  /* .map-card{display:flex;gap:11px;align-items:flex-start} */
+  'map-card':{ dir: 'row', gap: 11, alignItems: 'top', padding: 11,
+               bg: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 12, marginBottom: 9 },
+  'map-ic':  { flex: 0, width: 34, align: 'center', fontSize: 20 },
+  'map-name':{ flex: 1 },
+  'mu-cat-h':{ dir: 'row', gap: 10, padding: 9, alignItems: 'center',
+               bg: 'rgba(0,0,0,.14)', borderColor: 'rgba(230,225,214,.10)', borderWidth: 1, borderRadius: 7 },
+  fbrow:     { dir: 'row', gap: 8, alignItems: 'center' },
+  trow:      { dir: 'row', gap: 8, marginTop: 11 },
+  /* .boxcell 是 3 列网格里的小卡：竖排居中、最小高 104 */
+  boxcell:   { align: 'center', padding: 8, borderRadius: 11,
+               bg: '#2a2318',
+               borderColor: '#3d3222', borderWidth: 1, height: 104 },
   dn:        { fontSize: 12 },
   tx:        { fontSize: 12 },
   /* ---- V5.10 开屏/建号界面样式：原版 .boot-* / .slot* / .gender 在 Canvas 版缺失，
        导致开屏排版全用默认宽高堆叠成一团，这里补齐对齐原版 CSS 的关键值 ---- */
-  'boot-logo': { fontSize: 19, color: C.gold, align: 'center', fontWeight: 'bold', marginTop: 12 },
-  'boot-tag':  { fontSize: 11, color: C.faint, align: 'center', marginTop: 7 },
-  'boot-sub':  { fontSize: 12, color: C.dim, align: 'center', marginTop: 9, marginBottom: 14 },
-  'boot-in':   { gap: 10 },
+  /* .boot-logo{font-size:19px;letter-spacing:1px;color:var(--gold2);text-align:center;margin-top:12px;font-weight:600} */
+  'boot-logo': { fontSize: 19, color: C.ink, align: 'center', fontWeight: 'bold', marginTop: 12 },
+  /* .boot-tag{font-size:11px;letter-spacing:2.5px;color:rgba(200,180,140,.5);text-align:center;margin-top:7px} */
+  'boot-tag':  { fontSize: 11, color: 'rgba(200,180,140,.5)', align: 'center', marginTop: 7 },
+  /* .boot-sub{margin:9px 0 20px;line-height:1.7} —— 底部 20px 是标题区与表单的呼吸位 */
+  'boot-sub':  { fontSize: 12, color: C.dim, align: 'center', marginTop: 9, marginBottom: 20 },
+  'boot-in':   { gap: 0 },
   'boot-back': { fontSize: 12, color: C.dim, align: 'center', marginTop: 14 },
-  'boot-dice': { fontSize: 11, color: C.gold },
+  'boot-dice': { fontSize: 11, color: '#c8a05c', align: 'right' },
   /* 合规：健康游戏忠告 + 适龄提示（开屏底部，弱化但不隐藏） */
   'boot-law':  { fontSize: 10, color: '#c9a24a', align: 'center', marginTop: 14 },
   'boot-law2': { fontSize: 9,  color: C.faint,  align: 'center', marginTop: 4, marginBottom: 4 },
@@ -76,42 +105,60 @@ const CLASS_MAP = {
   'launch-tag':  { fontSize: 12, color: C.faint, align: 'center', marginBottom: 12 },
   'launch-msg':  { fontSize: 11, color: C.dim, align: 'center' },
   'launch-guest': { fontSize: 12, color: C.dim, align: 'center', marginTop: 8 },
-  'primary':   { bg: '#c9a24a', color: '#241a0e' },
+  'primary':   { bg: C.red, color: '#f7f2e6' },
   /* 原版 CSS .btn 就是居中文本，Canvas 版之前默认左对齐，按钮文字贴左边 */
   'btn':       { align: 'center' },
-  'field':     { gap: 6, marginBottom: 10 },
-  'tip':       { fontSize: 11, color: C.faint, marginTop: 4 },
-  'gender':    { gap: 8 },
-  'slot':      { bg: C.cardBg, borderColor: C.line, borderWidth: 1, borderRadius: 12, padding: 12, gap: 8, marginBottom: 8 },
-  'slot-ava':  { bg: '#241c12', borderRadius: 22, width: 44, height: 44 },
-  'slot-main': { gap: 3 },
-  'slot-t':    { fontSize: 14, color: C.ink },
-  'slot-d':    { fontSize: 11, color: C.dim },
-  'slot-x':    { bg: C.ghostBg, borderColor: C.line, borderWidth: 1, borderRadius: 8, padding: 6, fontSize: 11 },
+  /* .field{margin-bottom:13px} .field label{font-size:12px;color:var(--dim);margin-bottom:7px} */
+  'field':     { gap: 7, marginBottom: 13 },
+  'field-lbl': { fontSize: 12, color: C.dim },
+  slim:        { marginBottom: 8 },
+  /* .field .tip{font-size:11px;color:#7d7361;margin-top:6px} */
+  'tip':       { fontSize: 11, color: '#7d7361', marginTop: 6 },
+  /* .gender{display:flex;gap:8px} —— 必须横排，否则男/女、三个存档位会竖着堆 */
+  'gender':    { dir: 'row', gap: 8 },
+  /* .gender button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:#161210;color:var(--dim);font-size:13px} */
+  'choice':    { flex: 1, bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
+                 padding: 10, fontSize: 13, color: C.dim, align: 'center' },
+  /* .gender button.on{border-color:#d8b45c;color:var(--gold2);background:#221a10} */
+  'choice-on': { borderColor: '#d8b45c', color: C.ink, bg: '#221a10' },
+  /* .field input{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#161210;font-size:14px} */
+  'input':     { bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
+                 padding: 11, fontSize: 14, color: C.text },
+  'slot':      { dir: 'row', bg: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 12,
+                 padding: 12, gap: 12, marginBottom: 10 },
+  'slot-ava':  { flex: 0, width: 44, height: 44, bg: '#241c12', borderColor: C.line, borderWidth: 1, borderRadius: 22, align: 'center', fontSize: 12, color: C.red },
+  'slot-main': { flex: 1 },
+  'slot-empty': { opacity: .75 },
+  'slot-t':    { fontSize: 14, color: C.text },
+  'slot-d':    { fontSize: 11, color: C.dim, marginTop: 4 },
+  'slot-x':    { flex: 0, bg: '#1c1710', borderColor: C.line, borderWidth: 1, borderRadius: 8,
+                 padding: 7, fontSize: 11, color: C.dim, align: 'center' },
   /* ---- V5.11 后续界面高频排版类：Canvas 引擎无 grid，grid 类退化为纵向堆叠（gap 生效） ---- */
-  'lotgrid':   { gap: 8, marginTop: 8 },
-  'boxgrid':   { gap: 9, marginTop: 10, marginBottom: 10 },
-  'dex-grid':  { gap: 6, marginTop: 4 },
-  'ach-grid':  { gap: 6, marginTop: 4 },
+  /* grid 列数严格照网页版：lotgrid 2 / boxgrid 3 / statgrid 3 / dex-grid 4 / ach-grid 3 / skillbar 3 */
+  'lotgrid':   { grid: 2, gap: 8, marginTop: 8 },
+  'boxgrid':   { grid: 3, gap: 9, marginTop: 10, marginBottom: 10 },
+  'dex-grid':  { grid: 4, gap: 6, marginTop: 4 },
+  'ach-grid':  { grid: 3, gap: 6, marginTop: 4 },
+  'skillbar':  { grid: 3, gap: 7, marginTop: 8 },
   'boxico':    { width: 60, height: 60, align: 'center' },
   'illo':      { width: 58, height: 58, borderRadius: 6 },
   'stamp':     { fontSize: 19, color: '#cc6d55', borderColor: '#b8563f', borderWidth: 2, padding: 7, align: 'center' },
   'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
-  'me-chip':   { gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
+  'me-chip':   { dir: 'row', gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
   'close':     { width: 380, marginTop: 8, padding: 11, align: 'center' },
-  'backbar':   { gap: 8, padding: 11, marginBottom: 10 },
+  'backbar':   { dir: 'row', gap: 8, padding: 11, marginBottom: 10 },
   'pbar':      { height: 7, borderRadius: 4, bg: '#26241f', marginTop: 4, marginBottom: 10 },
-  'pbtn':      { gap: 8, marginTop: 10, padding: 14, borderColor: C.line, borderWidth: 1 },
+  'pbtn':      { dir: 'row', gap: 8, marginTop: 10, padding: 14, borderColor: C.line, borderWidth: 1 },
   'skbtn':     { padding: 8, marginTop: 6, borderRadius: 8, borderColor: C.line, borderWidth: 1, fontSize: 11 },
   'dbtn':      { padding: 7, borderColor: 'rgba(179,137,63,.45)', borderWidth: 1, fontSize: 11 },
-  'gp-hd':     { gap: 11, marginBottom: 10, paddingBottom: 9, borderColor: 'rgba(125,100,60,.32)', borderWidth: 1 },
-  'pl-cell':   { gap: 12 },
+  'gp-hd':     { dir: 'row', gap: 11, marginBottom: 10, paddingBottom: 9, borderColor: 'rgba(125,100,60,.32)', borderWidth: 1 },
+  'pl-cell':   { dir: 'row', gap: 12 },
   'pl-main':   { gap: 4 },
   'tellbox':   { bg: C.cardBg, borderRadius: 10, padding: 10, gap: 6 },
   'bidbox':    { bg: C.cardBg, borderRadius: 10, padding: 12, gap: 8 },
   'fee-table': { bg: C.cardBg, borderRadius: 8, padding: 8, gap: 4 },
   'tut-tip':   { bg: 'rgba(216,180,92,.1)', borderRadius: 8, padding: 10, gap: 6 },
-  'rain-hud':  { gap: 8, padding: 10 }
+  'rain-hud':  { dir: 'row', gap: 8, padding: 10 }
 };
 
 /* ---------- HTML 解析器（子集足够，快而不求全） ---------- */
@@ -168,7 +215,7 @@ const CSS_KEY = {
   'text-align': 'align', 'font-weight': 'fontWeight', 'margin': 'margin', 'margin-top': 'marginTop',
   'margin-bottom': 'marginBottom', 'padding': 'padding', 'border-radius': 'borderRadius',
   'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity',
-  'display': 'display'
+  'display': 'display', 'flex': 'flex', 'flex-direction': 'dir', 'letter-spacing': 'letterSpacing'
 };
 function parseStyle(str) {
   const out = {};
@@ -181,6 +228,8 @@ function parseStyle(str) {
     if (ui === 'align') { out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined); return; }
     if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
     if (ui === 'display') { out[ui] = v; return; }
+    if (ui === 'dir') { out[ui] = v === 'row' ? 'row' : 'col'; return; }
+    if (ui === 'flex') { const n0 = parseFloat(v); out[ui] = isFinite(n0) ? n0 : (v === '1' ? 1 : 1); return; }
     if (ui === 'color' || ui === 'borderColor') { out[ui] = v; return; }
     /* 数值类（margin/padding/border-radius/gap…）一律转 number。
        绝不能把 "40px" 原样塞进布局运算——`y + "40px"` 会变成字符串拼接
@@ -481,6 +530,10 @@ function createDocument(G) {
     const onTap = el._onclick ? function () { tapEl(el); } : null;
 
     if (el.tag === 'img') {
+      /* 顶栏头像在 .me-chip 里，网页版是 30px 小圆图；不给尺寸会被当成通栏大图 */
+      if (el.parent && el.parent._cls && el.parent._cls.indexOf('me-chip') >= 0) {
+        S.width = 30; S.height = 30;
+      }
       const node = mk('img', S);
       const src = el.attrs.src || '';
       if (src && node.s.width == null) node.s.width = Math.min(340, 340);
@@ -503,48 +556,140 @@ function createDocument(G) {
       }, S));
     }
     if (el.tag === 'input') {
-      /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘 */
-      return mk('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: el._value ? C.ink : C.faint, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
+      /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘。
+         外观照抄 .field input：深底 #161210 + 1px 边框 + 圆角 10 + padding 11/12，
+         之前是浅灰实心条，跟网页版的"凹进去的输入格"完全不像。 */
+      return mk('btn', Object.assign({
+        label: el._value || el.attrs.placeholder || '点击输入',
+        fontSize: 14, padding: 11, paddingX: 12, extraH: 0,
+        bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
+        color: el._value ? C.text : C.faint, align: 'left',
+        onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); }
+      }, S));
     }
     if (el.tag === 'canvas') {
       /* 行情 K 线等：登记为绘制占位，主循环里调 drawKline 真画 */
       return mk('col', Object.assign({ bg: '#241e16', borderRadius: 8, height: parseFloat(el.attrs.style && el.attrs.style.height) || 150, _canvasId: el.attrs.id }, S), []);
     }
     if (el.tag === 'button' || el._cls.indexOf('btn') >= 0) {
-      const label = textOf(el) || S.label || '';
-      return mk('btn', Object.assign({
-        label: label, fontSize: S.fontSize || 15,
-        bg: el._cls.indexOf('ghost') >= 0 || el._cls.indexOf('danger') >= 0 ? C.ghostBg : (el._cls.indexOf('on') >= 0 ? C.gold : C.btnBg),
-        color: el._cls.indexOf('on') >= 0 ? '#241a0e' : '#f3ede0',
-        borderColor: el._cls.indexOf('danger') >= 0 ? '#a05a4a' : undefined,
-        borderWidth: el._cls.indexOf('danger') >= 0 ? 1 : undefined,
-        borderRadius: 10, padding: 8, onTap: onTap
-      }, S));
+      const label = textOf(el) || el._text || S.label || '';
+      const isOn = el._cls.indexOf('on') >= 0;
+      const inGender = !!(el.parent && el.parent._cls && el.parent._cls.indexOf('gender') >= 0);
+      /* .gender 里的按钮是「选择块」：flex:1 均分、深底描边，选中换金边——
+         和 .btn（砖红实心主按钮）是两套完全不同的外观，不能混用 */
+      if (inGender) {
+        const base = Object.assign({
+          label: label, flex: 1, fontSize: 13, padding: 10, extraH: 0,
+          bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
+          color: C.dim, align: 'center', onTap: onTap
+        }, S);
+        if (isOn) Object.assign(base, { borderColor: '#d8b45c', color: C.ink, bg: '#221a10' });
+        return mk('btn', base);
+      }
+      /* 底部导航：无底色、10px 字、均分（nav button{flex:1;font-size:10px;background:none}） */
+      if (el.parent && el.parent.tag === 'nav') {
+        return mk('btn', Object.assign({
+          label: label, flex: 1, fontSize: 10, paddingY: 6, paddingX: 0, extraH: 0,
+          bg: 'transparent', color: isOn ? C.ink : C.dim, align: 'center', onTap: onTap
+        }, S));
+      }
+      /* 顶栏 .snd：透明底 + 1px 描边 + 20 圆角 + 11px */
+      if (el._cls.indexOf('snd') >= 0) {
+        return mk('btn', Object.assign({
+          label: label, fontSize: 11, paddingY: 5, paddingX: 9, extraH: 0,
+          bg: 'transparent', color: '#9d9384', borderColor: C.line, borderWidth: 1,
+          borderRadius: 20, align: 'right', shrink: true, onTap: onTap
+        }, S));
+      }
+      const isGhost = el._cls.indexOf('ghost') >= 0;
+      const isDanger = el._cls.indexOf('danger') >= 0;
+      const base = {
+        label: label, fontSize: 14, fontWeight: 'bold',
+        padding: 12, paddingX: 12, extraH: 0, align: 'center',
+        bg: isDanger ? 'rgba(74,26,14,.45)' : isGhost ? 'transparent' : C.red,
+        color: isDanger ? '#e2a288' : isGhost ? C.dim : '#f7f2e6',
+        borderColor: isDanger ? '#9a4a32' : isGhost ? C.line : undefined,
+        borderWidth: isDanger || isGhost ? 1 : undefined,
+        borderRadius: 6, onTap: onTap
+      };
+      /* 自身 class 已给了底色/边框（.slot-x / .pbtn / .dbtn 等）时，别用主按钮样式盖掉 */
+      if (S.bg != null || S.borderColor != null) {
+        return mk('btn', Object.assign(base, { bg: undefined, color: C.dim, borderColor: undefined, borderWidth: undefined }, S));
+      }
+      return mk('btn', Object.assign(base, S));
     }
     if (el._cls.indexOf('tag') >= 0) {
       return mk('tag', Object.assign({
-        text: textOf(el), fontSize: 11,
+        text: textOf(el) || el._text || '', fontSize: 11,
         bg: el._cls.indexOf('y') >= 0 ? 'rgba(216,180,92,.15)' : 'rgba(230,225,214,.1)',
         color: el._cls.indexOf('y') >= 0 ? C.gold : C.dim, borderRadius: 4, padding: 3
       }, S));
     }
+    if (el.tag === 'label') {
+      /* <label>主理人名号 <span class="boot-dice">懒得想？摇一个</span></label>
+         网页版是 block 文本 + 右侧 float 链接；Canvas 里拍成一行，右侧项 flex 撑开 */
+      const kids = [];
+      let head = '';
+      el.children.forEach(function (c) {
+        if (c.text != null) { head += c.text; return; }
+        if (c._cls && c._cls.indexOf('boot-dice') >= 0) {
+          kids.push(mk('text', { text: textOf(c), fontSize: 11, color: '#c8a05c', align: 'right',
+            onTap: c._onclick ? function () { tapEl(c); } : null }));
+        } else { const n = toNode(c); if (n) kids.push(n); }
+      });
+      if (head.trim()) kids.unshift(mk('text', { text: head.trim(), fontSize: 12, color: C.dim, flex: 1 }));
+      return mk('row', { dir: 'row', gap: 6, marginBottom: 7, alignItems: 'center' }, kids);
+    }
+    if (el.tag === 'h3') {
+      /* .card h3{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+         之前 h3 内混排的 tag 被挤到下一行 —— 标题和"0/6 格"分家了 */
+      const kids3 = [];
+      let head3 = '';
+      el.children.forEach(function (c) {
+        if (c.text != null) { head3 += c.text; return; }
+        const n0 = toNode(c); if (n0) kids3.push(n0);
+      });
+      if (head3.trim()) kids3.unshift(mk('text', { text: head3.trim(), fontSize: 14, color: C.text, fontWeight: 'bold', flex: 1 }));
+      if (kids3.length === 1 && kids3[0].t === 'text') return kids3[0];
+      return mk('row', { dir: 'row', justify: 'between', alignItems: 'center', gap: 8, marginBottom: 10 }, kids3);
+    }
     if (el.tag === 'b') return mk('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: S.fontSize || 14 }, S));
     /* div/span/p/h3/b/i/em/li/ul → 容器或文本 */
     const kids = [];
-    let txt = '';
+    /* textContent setter 只写 _text、清空 children；不读 _text 的话，
+       boot-sub（"签下这间仓库…"）、launch-msg 这类用 textContent 更新的文案会整条消失 */
+    let txt = el._text || '';
     el.children.forEach(function (c) {
       if (c.text != null) txt += c.text;
       else { const n = toNode(c); if (n) kids.push(n); }
     });
     if (kids.length === 0 && txt) {
-      const st = Object.assign({ text: txt, color: S.color || C.ink, fontSize: S.fontSize || 14 }, S);
+      const st = Object.assign({ text: txt, color: S.color || C.text, fontSize: S.fontSize || 14 }, S);
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
       const tn = mk('text', st);
       /* 带 onclick 的纯文本容器（backbar、me-chip、map-link）也要可点 */
       if (el._onclick) tn.s.onTap = function () { tapEl(el); };
       return tn;
     }
-    const cn = mk('col', S, kids);
+    /* header{display:flex;justify-content:space-between;align-items:flex-end}
+       nav button{flex:1} —— 这两个是标签选择器，class 表拿不到，只能按 tag 认 */
+    const isRow = S.dir === 'row' || String(S.display || '').indexOf('flex') >= 0;
+    const isHeader = el.tag === 'header';
+    const isNav = el.tag === 'nav';
+    /* 场景页左右留白（网页版 main 有 12px 边距），否则卡片直接贴屏幕边 */
+    if (el.tag === 'section' && !S.paddingX) Object.assign(S, { paddingX: 12 });
+    if (isHeader) {
+      Object.assign(S, { dir: 'row', justify: 'between', alignItems: 'bottom',
+        paddingX: 12, paddingBottom: 10, marginBottom: 10, borderColor: C.line, borderBottom: true });
+      /* 左右两栏按内容测量很容易算窄（顶栏里的名字会被挤成竖排），直接各占一半 */
+      /* 左栏（头像+名字+钱）比右栏（净值+三个胶囊）宽，按 1.4:1 分 */
+      kids.forEach(function (k, i) { if (k.s.flex == null) k.s.flex = i === 0 ? 1.4 : 1; });
+      /* 右栏是 text-align:right 的块：净值/日收益要和右侧胶囊对齐 */
+      if (kids[1] && kids[1].c) kids[1].c.forEach(function (k) { if (k.t === 'text') k.s.align = 'right'; });
+    }
+    if (isNav) Object.assign(S, { dir: 'row', justify: 'between', gap: 0, padding: 8 });
+    const kind = S.grid ? 'grid' : (isRow || isHeader || isNav ? 'row' : 'col');
+    const cn = mk(kind, S, kids);
     if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };
     return cn;
   }

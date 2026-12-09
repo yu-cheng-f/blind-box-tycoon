@@ -93,7 +93,8 @@ const n = toNode(card);
 ck('toNode 根是 col', n.t === 'col');
 const kids = n.c;
 ck('h3 映射为文本(bold)', kids[0].t === 'text' && kids[0].s.fontWeight === 'bold', kids[0].s);
-ck('item 是嵌套 col', kids[1].t === 'col' && kids[1].c.length > 0);
+/* V6.5：.item 在网页版是 display:flex（左内容 + 右价格），Canvas 侧对齐成 row */
+ck('item 是横向行(row)', kids[1].t === 'row' && kids[1].c.length > 0);
 const btnNode = kids[1].c.find(x => x.t === 'btn');
 ck('button → btn 且带 onTap', btnNode != null && typeof btnNode.s.onTap === 'function');
 btnNode.s.onTap();

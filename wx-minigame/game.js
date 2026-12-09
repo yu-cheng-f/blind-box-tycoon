@@ -282,7 +282,7 @@ function ensureParkBg() {
 function launchPicH() {
   /* 图区比例随屏高让路：矮屏先保证登录区可点，别让按钮骑到建筑上。
      上限仍是「按屏宽铺满」的自然高度，避免把图拉扁。 */
-  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.38 : 0.44);
+  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.36 : 0.44);
   return Math.min(H * ratio, W * 1036 / 760);
 }
 function drawLaunchBg() {
@@ -380,8 +380,20 @@ function frame(ts) {
 
   /* 开屏：求签/建号界面全屏接管 */
   if (bootOn) {
+    /* 网页版 .boot 是整屏页面：padding 26px 16px 34px、.boot-in 最宽 520 居中，
+       内容从顶部往下排。之前走 engine.mask（380 宽卡片垂直居中），
+       所以同一个表单在小游戏里"缩成屏幕中间一坨"，和网页版完全不像。
+       内容比屏幕高时允许整体上移，不裁字。 */
     const card = cachedNode(bootEl.querySelector('.boot-in') || bootEl);
-    engine.mask(card); loadImages(card);
+    const iv = 16;
+    const cw = Math.min(engine.W - iv * 2, 520);
+    const offX = (engine.W - cw) / 2;
+    engine.layout(card, cw);
+    let top = SAFE_TOP + 26;
+    const maxH = engine.H - top - 34;
+    if (card._h > maxH) top = Math.max(SAFE_TOP + 8, engine.H - 34 - card._h);
+    engine.paint(card, offX, top);
+    loadImages(card);
     nextFrame(frame);
     return;
   }

@@ -79,7 +79,7 @@ CASES.forEach(function (cs) {
   /* 新引擎 = 新的排版坐标系；node 是纯数据树，可反复排 */
   const engine = UI.createEngine(fakeCanvas());
   const W = engine.W, H = engine.H;
-  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.38 : 0.44);
+  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.36 : 0.44);
   const picH = Math.min(H * ratio, W * 1036 / 760);
   const picTop = H - picH;
   const SAFE_TOP = 0;   /* mock 无 safeArea */
