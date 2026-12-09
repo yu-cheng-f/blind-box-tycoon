@@ -414,15 +414,14 @@ function createDocument(G) {
     return doc.body.querySelector(sel) || _stubEl(sel);
   };
 
-  /* onclick 内联串求值：with(G){ ... }，G 是逻辑层导出的全局函数表 */
+  /* V6.0 onclick 内联串求值：真机禁 new Function / eval，改用静态解释器。
+     G 是求值表（=globalThis），裸标识符从它读写，等价旧 with(G){...}。
+     绝不能再引入 new Function——真机上它返回非函数，每次点击都报
+     「f is not a function」，开屏按钮全废、无法注册。 */
+  const Inline = require('./inline');
   function evalInline(code, extra) {
-    const f = new Function('_G', 'with(_G){ ' + code + ' }');
-    /* V5.14：直接把全局表 G（=globalThis）交给 with，不再 Object.assign 快照复制。
-       快照会把 dump 导出的几百个变量（含 f/a/b 等单字母）一起塞进 with 作用域，
-       onclick 内联串里的标识符会被同名变量遮蔽——这正是截图里
-       「bootGender('M') f is not a function」那类警报的来源。 */
-    try { f(G); }
-    catch (e) { console.warn('[dom] onclick 出错:', code.slice(0, 60), e && e.message); }
+    try { Inline.doEval(code, G, extra && extra.event); }
+    catch (e) { console.warn('[dom] onclick 出错:', String(code).slice(0, 60), e && e.message); }
   }
   doc._evalInline = evalInline;
 
