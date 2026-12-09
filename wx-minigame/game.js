@@ -157,6 +157,9 @@ const rank = Rank.createRank(engine, {
 
 /* ---------- 云同步（F12）：本地优先，后端连不上照玩 ---------- */
 Cloud.cfg('http://127.0.0.1:8000');
+/* 逻辑层（wxGo/accGo）拿不到模块，这里挂一份供登录时后台换 openid / 建云端账号。
+   连不上就静默失败——本地存档永远是主档。 */
+globalThis.__cloudApi = Cloud;
 const cloudUI = CloudUI.createCloudUI(engine, Cloud, {
   navH: 58,
   getSlot: function () { return (typeof curSlot === 'function') ? curSlot() : 1; },
@@ -199,17 +202,35 @@ function collectText(elx) {
   return t.trim();
 }
 
-/* 节点缓存：innerHTML + class 没变就复用上一帧的树（图片/行高缓存都保住） */
+/* 节点缓存：innerHTML + class 没变就复用上一帧的树（图片/行高缓存都保住）。
+   V6.4：登录屏的输入值/提示语是子节点 textContent，不会改父节点 _raw，
+   只按 _raw 判缓存会导致“打了字屏幕上不显示、暗号错误提示不出来”。
+   弹层容器（登录屏、忠告、建号、modal）额外算一份子树签名。 */
 const nodeCache = new Map();   /* el -> {key, node} */
+const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'mask-box': 1 };
+function deepSig(e) {
+  let s = '';
+  (function walk(n) {
+    if (!n) return;
+    if (n.tag === 'input') s += '\u0001' + (n._value || '');
+    s += '\u0002' + (n._text || n.text || '');
+    (n.children || []).forEach(walk);
+  })(e);
+  return s;
+}
 function cachedNode(elx) {
   if (!elx) return null;
-  const key = (elx._raw || elx._text || '') + '|' + elx._cls.join(',');
+  const id = elx.attrs && elx.attrs.id;
+  const deep = (id && DEEP_SIG[id]) || elx._cls.indexOf('launch-in') >= 0;
+  const key = (elx._raw || elx._text || '') + '|' + elx._cls.join(',') +
+    (deep ? '|' + deepSig(elx) : '');
   const hit = nodeCache.get(elx);
   if (hit && hit.key === key) return hit.node;
   const node = shim.toNode(elx);
   nodeCache.set(elx, { key: key, node: node });
   return node;
 }
+globalThis.__cachedNode = cachedNode;   /* 调试/测试入口：验证缓存键包含输入值 */
 function loadImages(root) {
   (function walk(n) {
     if (!n) return;
@@ -226,6 +247,70 @@ let lastSceneId = null;
 const scrollY = {};
 let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
 function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
+
+/* 刘海/状态栏安全顶：登录屏标题不能被系统状态栏压住 */
+const SAFE_TOP = (function () {
+  try {
+    const s = wx.getSystemInfoSync();
+    return (s && s.safeArea && s.safeArea.top) || 0;
+  } catch (e) { return 0; }
+})();
+
+/* 矮屏（<640）把登录区收紧一档：gap 与标题让 40px 出来，
+   否则 320×568 这种老机型上「游客开始」会压到园区图上。 */
+if (H < 640) {
+  const M = require('./src/dom').CLASS_MAP;
+  M['launch-in'].gap = 6;
+  M['launch-logo'].fontSize = 25;
+  M['launch-logo'].marginBottom = 2;
+  M['launch-tag'].marginBottom = 8;
+  M['launch-msg'].fontSize = 10;
+  M['launch-guest'].marginTop = 4;
+}
+
+/* ---------- V6.4 启动屏底图：园区全景（只有图，不放小人/热区） ----------
+   原画 760x1036，按屏宽铺满、底部对齐；图区最多占 44% 屏高，避免把建筑压扁。
+   图顶压一层同色渐隐，和上方暗底自然衔接。 */
+let parkImg = null, parkAsked = false;
+function ensureParkBg() {
+  if (parkImg || parkAsked) return;
+  if (typeof IMG === 'undefined' || !IMG.park) return;
+  parkAsked = true;
+  loadImage(IMG.park, function (err, img) { if (!err) parkImg = img; });
+}
+function launchPicH() {
+  /* 图区比例随屏高让路：矮屏先保证登录区可点，别让按钮骑到建筑上。
+     上限仍是「按屏宽铺满」的自然高度，避免把图拉扁。 */
+  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.38 : 0.44);
+  return Math.min(H * ratio, W * 1036 / 760);
+}
+function drawLaunchBg() {
+  const c = engine.ctx;
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#241c12'); g.addColorStop(0.55, '#1b140d'); g.addColorStop(1, '#120d08');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  const ph = launchPicH(), top = H - ph;
+  ensureParkBg();
+  if (parkImg) {
+    const iw = parkImg.width || 760, ih = parkImg.height || 1036;
+    const s = Math.max(W / iw, ph / ih);
+    const dw = iw * s, dh = ih * s;
+    c.save();
+    c.beginPath(); c.rect(0, top, W, ph); c.clip();
+    c.drawImage(parkImg, (W - dw) / 2, top + (ph - dh) / 2, dw, dh);
+    const fg = c.createLinearGradient(0, top, 0, top + 92);
+    fg.addColorStop(0, '#1a130c'); fg.addColorStop(1, 'rgba(26,19,12,0)');
+    c.fillStyle = fg; c.fillRect(0, top, W, 92);
+    /* 图顶一条细金线，像装裱的画芯，和上面的登录区分开 */
+    c.fillStyle = 'rgba(216,180,92,.22)';
+    c.fillRect(0, top, W, 1);
+    c.restore();
+  } else {
+    c.fillStyle = '#1a140d'; c.fillRect(0, top, W, ph);
+  }
+  return top;
+}
 
 /* ---------- 主循环 ---------- */
 /* V5.13：帧调度只认全局 requestAnimationFrame（adapter 保证注入）。
@@ -258,14 +343,39 @@ function frame(ts) {
   }
 
   const bootEl = el('boot'), maskEl = el('mask'), tutEl = el('tut'),
+        lawEl = el('law'), launchEl = el('launch'),
         rainEl = el('rainMask'), headerEl = shim.document.body.querySelector('header'),
         navEl = el('bnav'), backEl = el('backbar'), tickerEl = el('ticker');
   const bootOn = !hasCls(bootEl, 'hide');
+  const lawOn = !hasCls(lawEl, 'hide');
+  const launchOn = !hasCls(launchEl, 'hide');
   const rainOn = !hasCls(rainEl, 'hide');
   const maskOn = !hasCls(maskEl, 'hide');
   const tutOn = !hasCls(tutEl, 'hide');
 
   engine.beginFrame('#1c150c');
+
+  /* V6.4 启动序列：健康忠告弹窗（最上层）→ 登录屏 → 原有选档/定名 */
+  if (lawOn) {
+    const card = cachedNode(el('law-in'));
+    engine.mask(card); loadImages(card);
+    nextFrame(frame);
+    return;
+  }
+  if (launchOn) {
+    const picTop = drawLaunchBg();
+    const card = cachedNode(launchEl.querySelector('.launch-in'));
+    engine.drawInset(card, 26, function (h) {
+      const avail = picTop - 14;
+      const low = SAFE_TOP + 18;
+      let ty = Math.max(low, (avail - h) / 2);
+      if (ty + h > avail) ty = Math.max(low, avail - h);
+      return ty;
+    });
+    loadImages(card);
+    nextFrame(frame);
+    return;
+  }
 
   /* 开屏：求签/建号界面全屏接管 */
   if (bootOn) {

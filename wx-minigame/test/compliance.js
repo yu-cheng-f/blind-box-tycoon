@@ -44,10 +44,15 @@ t('A1 未使用页面栈 API（小游戏不支持 navigateTo/switchTab 等）', 
   assert(hit.length === 0, '发现页面栈 API：' + hit.join(', '));
 });
 
-t('A2 未接入支付/登录/用户信息（本项目无 IAP，走备案情况二）', function () {
-  const badApi = ['requestPayment', 'getUserInfo', 'getUserProfile', 'wx.login(', 'wx.authorize'];
+t('A2 无支付/用户信息接口；微信登录可选且有游客兜底', function () {
+  /* wx.login 只换 code 做身份，不弹授权框、不拿头像昵称，不属需资质接口；
+     但登录绝不能成为唯一入口——游客必须能直接进，否则违反"不得强制登录" */
+  const badApi = ['requestPayment', 'getUserInfo', 'getUserProfile', 'wx.authorize'];
   const hit = badApi.filter(a => codeOnly.indexOf(a) >= 0);
   assert(hit.length === 0, '发现需资质/授权的 API：' + hit.join(', '));
+  assert(codeOnly.indexOf('wx.login(') >= 0, '缺少微信快捷登录能力');
+  assert(codeOnly.indexOf('function guestGo') >= 0 && dataSrc.indexOf('游客') >= 0,
+    '登录必须可跳过（缺游客入口）');
 });
 
 t('A3 无强制分享链路（分享不得作为继续游戏的条件）', function () {

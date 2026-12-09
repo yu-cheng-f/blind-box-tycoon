@@ -65,10 +65,13 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
   const W = globalThis.window;
   ck('逻辑层已挂全局（renderAll/money）', typeof W.renderAll === 'function' && typeof W.money === 'function');
 
-  /* 开屏状态：#boot 可见，boot-body 有内容（建号/读档流程） */
+  /* 启动序列：先健康忠告弹窗（#law 可见且已注入 48 字文案），点掉后才进登录屏 */
   const doc = globalThis.document;
-  const bootEl = doc.getElementById('boot');
-  ck('开屏流程已就绪（#boot 非隐藏）', bootEl && !bootEl._cls.includes('hide'), bootEl && bootEl._cls.join(','));
+  const lawEl = doc.getElementById('law');
+  const lawIn = doc.getElementById('law-in');
+  ck('启动先弹健康游戏忠告（#law 可见且注入文案）',
+     !!(lawEl && !lawEl._cls.includes('hide') && (lawIn._raw || '').indexOf('健康游戏忠告') >= 0),
+     lawEl && lawEl._cls.join(','));
 
   /* 跳过开屏直接进档（逻辑层函数，等价 #quick）
      注意：S 是 data.js 模块作用域变量，不暴露到全局——用 netWorth() 与头栏渲染做可观察断言 */

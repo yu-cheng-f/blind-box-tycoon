@@ -21,7 +21,8 @@ function createEngine(canvas) {
   const hits = [];   /* 本帧可点节点 */
 
   /* ---------- 文本测量与换行（中文按字断行） ---------- */
-  function fontOf(n) { return (n.s.fontWeight === 'bold' ? 'bold ' : '') + n.s.fontSize + 'px sans-serif'; }
+  /* 字体族可指定：国风标题用 serif（iOS 落到宋体，安卓多为思源宋体/黑体），正文仍 sans */
+  function fontOf(n) { return (n.s.fontWeight === 'bold' ? 'bold ' : '') + n.s.fontSize + 'px ' + (n.s.font || 'sans-serif'); }
   function wrapText(str, maxW, f) {
     ctx.font = f;
     const out = [];
@@ -194,6 +195,16 @@ function createEngine(canvas) {
       cardNode._x = (W - cardNode._w) / 2;
       cardNode._y = Math.max(60, (H - cardNode._h) / 2);
       draw(cardNode, 0, 0);
+    },
+    /* V6.4：左右留白的整屏内容树（登录屏上半部）。
+       topY 可传函数 —— 先排完版拿到真实高度，再决定垂直位置，避免小屏把按钮压到图上。 */
+    drawInset(root, padX, topY) {
+      const cw = W - padX * 2;
+      layoutNode(root, cw);
+      root._x = 0; root._y = 0;
+      const y = (typeof topY === 'function') ? topY(root._h) : (topY || 0);
+      draw(root, padX, y);
+      return root._h;
     },
     onTouch(x, y) {
       for (let i = hits.length - 1; i >= 0; i--) {

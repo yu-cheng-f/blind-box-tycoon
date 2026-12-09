@@ -8604,8 +8604,139 @@ function esc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,
 
 /* 合规基线：健康游戏忠告（48 字）+ 适龄提示。平台备案与审核要求启动界面可见，
    两条文案均为规定原文，勿随意改写。拆成两个节点是因为垫片的文本层会把换行压成空格。 */
-const BOOT_LAW = '<div class="boot-law">适龄提示 8+ · 本游戏适合 8 周岁以上用户</div>' +
-  '<div class="boot-law2">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>';
+const LAW_TEXT = '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。';
+const BOOT_LAW = '<div class="boot-law">适龄提示 8+ · 本游戏适合 8 周岁以上用户</div>';
+
+/* ================= V6.4 启动流程：健康忠告弹窗 → 登录屏 → 选档/定名 =================
+   平台审核要求启动可见健康忠告，所以先弹一次（每次冷启动一次，进程内不重复打扰）。
+   账号只做身份与云备份绑定：连不上后端（体验包没有备案域名）时全部回落到本机身份，
+   绝不把玩家挡在门外——单机存档永远是主档。 */
+const ACC_KEY = 'bbt_acc';        /* 本机记住的名号 / 暗号摘要 / 云 token */
+const WXID_KEY = 'bbt_wxid';      /* 微信快捷登录在本机的稳定身份 */
+let APP_LAW_OK = false;           /* 本次启动是否已点掉忠告 */
+let BOOT_ACC_NAME = '';           /* 登录用的名号 → 预填开局表单 */
+
+function accHash(s){
+  let h = 2166136261;
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function accGet(){ try{ return JSON.parse(localStorage.getItem(ACC_KEY) || 'null') || {}; }catch(e){ return {}; } }
+function accSet(o){ try{ localStorage.setItem(ACC_KEY, JSON.stringify(o)); }catch(e){} }
+
+function lawHTML(){
+  /* 一句一行：13px 字在 298px 宽里每行约 22 字，两句挤一段会被断成
+     「谨防受/骗上当」，条文排版也跟着乱。拆开反而更像正式公告。 */
+  const rows = LAW_TEXT.split('。').filter(Boolean)
+    .map(function(t){ return '<div class="law-p">' + t + '。</div>'; }).join('');
+  return '<div class="law-t">健康游戏忠告</div>' + rows +
+    '<div class="law-age">适龄提示 8+ · 本游戏适合 8 周岁以上用户</div>' +
+    '<button class="btn primary" onclick="lawOk()">我知道了</button>';
+}
+
+function appStart(){
+  if(APP_LAW_OK){ openLaunch(); return; }
+  const b = document.getElementById('law');
+  if(b){
+    const inner = document.getElementById('law-in');
+    if(inner) inner.innerHTML = lawHTML();
+    b.classList.remove('hide');
+  }
+  document.body.style.overflow = 'hidden';
+}
+
+function lawOk(){
+  APP_LAW_OK = true;
+  const b = document.getElementById('law');
+  if(b) b.classList.add('hide');
+  openLaunch();
+}
+
+function launchMsg(t){ const m = document.getElementById('launch-msg'); if(m) m.textContent = t || ''; }
+
+function openLaunch(){
+  const a = accGet();
+  const nm = document.getElementById('acc-name');
+  if(nm && a.n) nm.value = a.n;
+  const p = document.getElementById('launch');
+  if(p) p.classList.remove('hide');
+  document.body.style.overflow = 'hidden';
+}
+
+function hideLaunch(){
+  const p = document.getElementById('launch');
+  if(p) p.classList.add('hide');
+  document.body.style.overflow = '';
+}
+
+function launchDone(name){
+  hideLaunch();
+  BOOT_ACC_NAME = String(name || '').slice(0, 8);
+  bootStart();
+}
+
+/* 名号 + 暗号：本机注册/登录。同名同暗号=登录，换名号=注册新账号（本机只记最近一个） */
+function accGo(){
+  const nmEl = document.getElementById('acc-name'), pwEl = document.getElementById('acc-pass');
+  const nm = ((nmEl && nmEl.value) || '').trim();
+  const pw = ((pwEl && pwEl.value) || '').trim();
+  if(nm.length < 2){ launchMsg('名号至少 2 个字'); return; }
+  if(pw.length < 6){ launchMsg('暗号至少 6 位'); return; }
+  const a = accGet(), h = accHash(pw);
+  if(a.n && a.n === nm){
+    if(a.h && a.h !== h){ launchMsg('暗号不对，再试一次'); return; }
+    launchMsg('欢迎回来，' + nm);
+    cloudAuth('login', nm, pw);
+    launchDone(nm);
+    return;
+  }
+  accSet({ n: nm, h: h, wxid: a.wxid || '', at: Date.now() });
+  launchMsg('已注册「' + nm + '」');
+  cloudAuth('register', nm, pw);
+  launchDone(nm);
+}
+
+/* 后台把本地账号同步到云端（成功才有 token，供云存档用）。
+   慢、失败、超时都不影响进游戏：这是备份，不是门槛。 */
+function cloudAuth(kind, nm, pw){
+  try{
+    const api = globalThis.__cloudApi;
+    if(api && typeof api[kind] === 'function') api[kind](nm, pw, function(){});
+  }catch(e){}
+}
+
+/* 微信快捷登录：wx.login 换 code，本机落一个稳定身份；有后端时顺手换 openid。
+   体验包 / 游客 appid / 断网都会失败，失败即降级游客，不阻断开局。 */
+function wxGo(){
+  launchMsg('正在唤起微信登录…');
+  if(typeof wx === 'undefined' || !wx.login){ guestGo('当前环境不支持微信登录，先以游客进入'); return; }
+  wx.login({
+    success: function(r){
+      if(!r || !r.code){ guestGo('微信登录失败，先以游客进入'); return; }
+      let id = '';
+      try{ id = localStorage.getItem(WXID_KEY) || ''; }catch(e){}
+      if(!id){
+        id = 'wx' + accHash(r.code + '|' + Date.now());
+        try{ localStorage.setItem(WXID_KEY, id); }catch(e){}
+      }
+      const a = accGet();
+      accSet({ n: a.n || '', h: a.h || '', wxid: id, at: Date.now() });
+      launchMsg('微信登录成功');
+      try{
+        const api = globalThis.__cloudApi;
+        if(api && api.wxLogin) api.wxLogin(r.code, function(){});   /* 失败静默：云只是备份 */
+      }catch(e){}
+      launchDone('');
+    },
+    fail: function(){ guestGo('微信登录不可用，先以游客进入'); }
+  });
+}
+
+function guestGo(msg){
+  if(msg) launchMsg(msg);
+  try{ if(!localStorage.getItem(WXID_KEY)) localStorage.setItem(WXID_KEY, 'guest' + accHash(String(Date.now()))); }catch(e){}
+  launchDone('');
+}
 
 function bootStart(){
   /* V4.1 及更早的单档自动迁入 1 号槽（只做一次） */
@@ -8680,7 +8811,7 @@ function showBoot(mode, wantSlot){
     });
     document.getElementById('boot-body').innerHTML =
       '<div class="field"><label>主理人名号 <span class="boot-dice" onclick="bootDice()">懒得想？摇一个</span></label>' +
-        '<input id="boot-name" maxlength="8" value="陈三宝" autocomplete="off"></div>' +
+        '<input id="boot-name" maxlength="8" value="' + esc(BOOT_ACC_NAME || '陈三宝') + '" autocomplete="off"></div>' +
       '<div class="field"><label>仓库招牌</label>' +
         '<input id="boot-repo" maxlength="10" value="老城西仓" autocomplete="off">' +
         '<div class="tip">招牌会挂在园区门口，往后赚的钱都算在这块牌子下。名字招牌都预填好了，直接开张也行。</div></div>' +
@@ -8754,6 +8885,9 @@ function bootResume(){
 
 /* 测试/调试用：跳过开局界面直接进档 */
 function bootSkip(mode){
+  /* 启动序列的任何遮罩都要先撤掉，否则帧循环一直停在 law/launch 分支，主场景不重绘 */
+  const lw = document.getElementById('law'); if(lw) lw.classList.add('hide');
+  hideLaunch();
   const list = SLOT_KEYS.map(function(_, i){ return readSlot(i); });
   const filled = list.findIndex(Boolean);
   if(filled >= 0){ bootEnter(filled); return 'loaded'; }
@@ -8776,7 +8910,7 @@ function resetGo(){
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 $('#snd').onclick = toggleSound;
 $('#reset').onclick = resetGame;
-if(location.hash === '#quick'){ bootSkip(); } else { bootStart(); }   /* #quick 供测试/调试直达 */
+if(location.hash === '#quick'){ bootSkip(); } else { appStart(); }   /* #quick 供测试/调试直达；正常走忠告→登录→选档 */
 window.addEventListener('hashchange', function(){ if(location.hash === '#quick') bootSkip(); });
 
 
@@ -8843,7 +8977,16 @@ try{ d.bootGender=bootGender; }catch(e){}
 try{ d.bootPickSlot=bootPickSlot; }catch(e){}
 try{ d.bootResume=bootResume; }catch(e){}
 try{ d.bootSkip=bootSkip; }catch(e){}
+try{ d.accGo=accGo; }catch(e){}
+try{ d.appStart=appStart; }catch(e){}
 try{ d.bootStart=bootStart; }catch(e){}
+try{ d.guestGo=guestGo; }catch(e){}
+try{ d.hideLaunch=hideLaunch; }catch(e){}
+try{ d.launchDone=launchDone; }catch(e){}
+try{ d.launchMsg=launchMsg; }catch(e){}
+try{ d.lawOk=lawOk; }catch(e){}
+try{ d.openLaunch=openLaunch; }catch(e){}
+try{ d.wxGo=wxGo; }catch(e){}
 try{ d.bootWipe=bootWipe; }catch(e){}
 try{ d.bowNote=bowNote; }catch(e){}
 try{ d.boxCap=boxCap; }catch(e){}

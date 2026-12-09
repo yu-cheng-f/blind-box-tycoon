@@ -49,7 +49,6 @@ const CLASS_MAP = {
   'sec-b':   { fontSize: 12, color: C.dim },
   plate:     { bg: 'rgba(230,225,214,.06)', borderRadius: 10, padding: 12 },
   statgrid:  { gap: 8 },
-  field:     { gap: 6 },
   pad:       { padding: 4 },
   lotline:   { gap: 4 },
   'map-link':{ color: C.gold },
@@ -66,6 +65,20 @@ const CLASS_MAP = {
   /* 合规：健康游戏忠告 + 适龄提示（开屏底部，弱化但不隐藏） */
   'boot-law':  { fontSize: 10, color: '#c9a24a', align: 'center', marginTop: 14 },
   'boot-law2': { fontSize: 9,  color: C.faint,  align: 'center', marginTop: 4, marginBottom: 4 },
+  /* ---- V6.4 启动流程：健康忠告弹窗 + 登录屏 ----
+     弹窗走 engine.mask（全屏暗遮罩 + 居中卡片），登录屏走 drawInset（底部留图区、内容居中） */
+  'law-in':    { bg: '#241d14', borderColor: '#4a3f2e', borderWidth: 1, borderRadius: 14, padding: 20, gap: 10 },
+  'law-t':     { fontSize: 18, color: C.gold, align: 'center', fontWeight: 'bold', marginBottom: 4, font: 'serif' },
+  'law-p':     { fontSize: 13, color: C.dim, align: 'center' },
+  'law-age':   { fontSize: 11, color: '#c9a24a', align: 'center', marginTop: 6, marginBottom: 6 },
+  'launch-in': { gap: 10 },
+  'launch-logo': { fontSize: 30, color: C.gold, align: 'center', fontWeight: 'bold', marginBottom: 4, font: 'serif' },
+  'launch-tag':  { fontSize: 12, color: C.faint, align: 'center', marginBottom: 12 },
+  'launch-msg':  { fontSize: 11, color: C.dim, align: 'center' },
+  'launch-guest': { fontSize: 12, color: C.dim, align: 'center', marginTop: 8 },
+  'primary':   { bg: '#c9a24a', color: '#241a0e' },
+  /* 原版 CSS .btn 就是居中文本，Canvas 版之前默认左对齐，按钮文字贴左边 */
+  'btn':       { align: 'center' },
   'field':     { gap: 6, marginBottom: 10 },
   'tip':       { fontSize: 11, color: C.faint, marginTop: 4 },
   'gender':    { gap: 8 },
@@ -491,7 +504,7 @@ function createDocument(G) {
     }
     if (el.tag === 'input') {
       /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘 */
-      return mk('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: C.ink, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
+      return mk('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: el._value ? C.ink : C.faint, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
     }
     if (el.tag === 'canvas') {
       /* 行情 K 线等：登记为绘制占位，主循环里调 drawKline 真画 */

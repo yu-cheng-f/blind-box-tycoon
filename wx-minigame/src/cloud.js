@@ -86,6 +86,18 @@ function login(name, password, cb) {
   });
 }
 
+/* 微信快捷登录：code 交给后端换 openid（服务端持有 appid/secret，前端不碰密钥）。
+   后端未配置或域名未备案时必然失败——调用方按渐进增强处理，失败即游客，不阻断开局。 */
+function wxLogin(code, cb) {
+  request('POST', '/api/wx/login', { code: code }, function (err, data) {
+    if (!err && data && data.token) {
+      state.token = data.token; state.user = { uid: data.uid, wx: true };
+      try { wx.setStorageSync(TOKEN_KEY, data.token); wx.setStorageSync(USER_KEY, state.user); } catch (e) {}
+    }
+    cb && cb(err, data);
+  });
+}
+
 function logout() {
   state.token = null; state.user = null;
   try { wx.removeStorageSync(TOKEN_KEY); wx.removeStorageSync(USER_KEY); } catch (e) {}
@@ -120,6 +132,6 @@ function flush(cb) {
 
 module.exports = {
   cfg: cfg, state: state, request: request, health: health,
-  register: register, login: login, logout: logout,
+  register: register, login: login, wxLogin: wxLogin, logout: logout,
   pull: pull, push: push, track: track, flush: flush
 };

@@ -83,6 +83,12 @@ def init_db():
         );
         CREATE INDEX IF NOT EXISTS idx_events_key ON events(key);
         CREATE INDEX IF NOT EXISTS idx_events_user_day ON events(user_id, created_at);
+        -- 微信快捷登录：openid → 本站用户，一次绑定长期复用（不需账号密码）
+        CREATE TABLE IF NOT EXISTS wx_users (
+            openid TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TEXT DEFAULT (datetime('now'))
+        );
         """)
 
 
@@ -207,6 +213,48 @@ def login(body: LoginIn):
     if not row or not bcrypt.checkpw(body.password.encode(), row["pass_hash"].encode()):
         raise HTTPException(401, "用户名或密码错误")
     return {"ok": True, "token": make_token(row["id"])}
+
+
+# ---------------------------------------------------------------- 微信快捷登录
+WX_APPID = os.environ.get("WX_APPID", "")
+WX_SECRET = os.environ.get("WX_SECRET", "")
+
+
+class WxIn(BaseModel):
+    code: str = Field(..., min_length=4, max_length=128)
+
+
+@app.post("/api/wx/login")
+def wx_login(body: WxIn):
+    """wx.login 的 code → openid → 本站 token。
+    没配 WX_APPID / WX_SECRET 时返回 501，前端据此降级游客，不阻断开局。"""
+    if not WX_APPID or not WX_SECRET:
+        raise HTTPException(501, "未配置 WX_APPID / WX_SECRET，微信登录未启用")
+    import urllib.parse
+    import urllib.request
+    qs = urllib.parse.urlencode({
+        "appid": WX_APPID,
+        "secret": WX_SECRET,
+        "js_code": body.code,
+        "grant_type": "authorization_code",
+    })
+    try:
+        with urllib.request.urlopen("https://api.weixin.qq.com/sns/jscode2session?" + qs, timeout=6) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        raise HTTPException(502, "微信服务暂不可用")
+    openid = (data or {}).get("openid")
+    if not openid:
+        raise HTTPException(401, "微信登录失败，请重试")   # 不泄露 errcode，避免被探测
+    with db() as c:
+        row = c.execute("SELECT user_id FROM wx_users WHERE openid=?", (openid,)).fetchone()
+        if row:
+            uid = row["user_id"]
+        else:
+            cur = c.execute("INSERT INTO users(name, pass_hash) VALUES(?,?)", ("wx_" + openid, "!"))
+            uid = cur.lastrowid
+            c.execute("INSERT INTO wx_users(openid, user_id) VALUES(?,?)", (openid, uid))
+    return {"ok": True, "uid": uid, "token": make_token(uid)}
 
 
 @app.get("/api/save")
