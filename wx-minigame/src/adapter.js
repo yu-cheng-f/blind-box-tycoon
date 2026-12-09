@@ -117,12 +117,43 @@ function install() {
 
   /* ---- 音频：游戏用 Web Audio 合成音效（oscillator），微信有兼容层 ----
      基础库 >= 2.19.0 才有 wx.createWebAudioContext，没有就静默降级为假 AudioContext */
-  function FakeAudio() {
-    const noop = function () { return { start: function(){}, stop: function(){}, connect: function(){}, frequency: { value: 0, setValueAtTime: function(){} }, type: 'sine' }; };
+  /* V6.1：假 AudioContext 必须实现逻辑层用到的全部节点工厂，否则「静默降级」名不副实。
+     data.js 音效合成（tone/masterOut/sfx/BGM）用到：createOscillator / createGain /
+     createBiquadFilter / createBufferSource / createDelay / createBuffer，以及 AudioParam 的
+     setValueAtTime / linearRampToValueAtTime / exponentialRampToValueAtTime。旧兜底只实现了
+     oscillator/gain，真机基础库 <2.19.0（无 wx.createWebAudioContext）时一开箱就
+     抛「c.createBiquadFilter is not a function」中断 openBox。这里把节点工厂补全为全套 no-op。 */
+  function FakeParam(v) {
     return {
-      currentTime: 0, destination: {},
-      createOscillator: noop, createGain: function () { return { gain: { value: 0, setValueAtTime: function(){}, exponentialRampToValueAtTime: function(){}, linearRampToValueAtTime: function(){} }, connect: function(){}, disconnect: function(){} }; },
-      resume: function(){}, close: function(){}
+      value: (v == null ? 0 : v),
+      setValueAtTime: function () { return this; },
+      linearRampToValueAtTime: function () { return this; },
+      exponentialRampToValueAtTime: function () { return this; },
+      setTargetAtTime: function () { return this; },
+      cancelScheduledValues: function () { return this; }
+    };
+  }
+  function FakeNode(extra) {
+    var n = { connect: function () { return n; }, disconnect: function () { return n; },
+              start: function () {}, stop: function () {} };
+    if (extra) for (var k in extra) n[k] = extra[k];
+    return n;
+  }
+  function FakeAudio() {
+    return {
+      currentTime: 0, sampleRate: 44100, destination: FakeNode(),
+      createGain: function () { return FakeNode({ gain: FakeParam(1) }); },
+      createOscillator: function () { return FakeNode({ type: 'sine', frequency: FakeParam(440), detune: FakeParam(0) }); },
+      createBiquadFilter: function () { return FakeNode({ type: 'lowpass', frequency: FakeParam(350), Q: FakeParam(1), gain: FakeParam(0) }); },
+      createBufferSource: function () { return FakeNode({ buffer: null, playbackRate: FakeParam(1), loop: false }); },
+      createDelay: function () { return FakeNode({ delayTime: FakeParam(0) }); },
+      createBuffer: function (ch, len, sr) {
+        return { numberOfChannels: ch || 1, length: len || 1, sampleRate: sr || 44100,
+                 getChannelData: function () { return new Float32Array(len || 1); } };
+      },
+      createDynamicsCompressor: function () { return FakeNode({ threshold: FakeParam(0), knee: FakeParam(0), ratio: FakeParam(0), attack: FakeParam(0), release: FakeParam(0) }); },
+      createStereoPanner: function () { return FakeNode({ pan: FakeParam(0) }); },
+      resume: function () {}, suspend: function () {}, close: function () {}
     };
   }
   try {
