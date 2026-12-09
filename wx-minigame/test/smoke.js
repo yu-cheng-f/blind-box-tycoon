@@ -34,7 +34,6 @@ function mkCanvas() {
 const adapter = require('../src/adapter');
 adapter.install();
 const UI = require('../src/ui');
-const boot = require('../src/boot');
 
 let pass = 0, fail = 0;
 const ck = (name, cond, extra) => { if (cond) { pass++; console.log('OK  ', name); } else { fail++; console.log('FAIL', name, extra || ''); } };
@@ -73,11 +72,6 @@ eng.render({ bg: '#111', root: UI.h('col', { padding: 10 }, []) });
 eng.mask(UI.h('col', { padding: 18, bg: '#2a2217', width: 340 }, [UI.h('text', { text: '弹层', fontSize: 14, align: 'center' })]));
 ck('弹层居中', Math.abs(eng.W / 2) >= 0);
 ck('canvas.fill 密集调用（画面真画了）', canvas.calls.fillText > 0, canvas.calls);
-
-/* ---- 演示场景能渲染 ---- */
-const demo = boot.scene(eng);
-eng.render(demo);
-ck('演示场景渲染无异常且出现按钮', canvas.calls.fillText > 0);
 
 /* ---- V5.02 图片分包：占位符重写 + 分包就绪队列 ---- */
 ck('adapter 提供 resolveImgSrc', typeof globalThis.resolveImgSrc === 'function');

@@ -10,7 +10,7 @@
 
 require('./src/adapter').install();
 const UI = require('./src/ui');
-const { createDocument } = require('./src/dom');
+const { createDocument, CLASS_MAP } = require('./src/dom');
 const SHELL = require('./src/game/shell');
 const Rank = require('./src/rank');
 const Cloud = require('./src/cloud');
@@ -263,7 +263,7 @@ const SAFE_TOP = (function () {
 /* 矮屏（<640）把登录区收紧一档：gap 与标题让 40px 出来，
    否则 320×568 这种老机型上「游客开始」会压到园区图上。 */
 if (H < 640) {
-  const M = require('./src/dom').CLASS_MAP;
+  const M = CLASS_MAP;
   M['launch-in'].gap = 6;
   M['launch-logo'].fontSize = 19;
   M['launch-logo'].marginBottom = 2;

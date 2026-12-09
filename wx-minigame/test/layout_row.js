@@ -89,7 +89,7 @@ ck('2.2 三列等宽且不重叠', sb.length === 3 && sb[1]._x > sb[0]._x + sb[0
 });
 
 /* 4) .item 两端对齐：文字在左，价格被推到右边 */
-const it = build('<div class="item"><span class="sub">老陈 · 鉴定</span><b class="money">2,000 文</b></div>');
+const it = build('<div class="item"><span class="sub">老陈 · 鉴定</span><b class="money">¥2,000</b></div>');
 const itRow = find(it, n => n.t === 'row')[0];
 ck('4.1 item 是横向行', !!itRow);
 if (itRow) {

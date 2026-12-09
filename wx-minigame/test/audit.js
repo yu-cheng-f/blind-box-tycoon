@@ -68,7 +68,7 @@ let S = D.S;
 /* ========== 1. 费用口径 ========== */
 (function fees() {
   const money2 = get('money2'), feeOf = get('feeOf'), fundSellRate = get('fundSellRate'), FUND_PLAN = get('FUND_PLAN');
-  ck('money2 对 NaN/Infinity 兜底为 0', money2(NaN) === '0 文' && money2(Infinity) === '0 文', money2(NaN) + '/' + money2(Infinity));
+  ck('money2 对 NaN/Infinity 兜底为 0', money2(NaN) === '¥0' && money2(Infinity) === '¥0', money2(NaN) + '/' + money2(Infinity));
 
   /* 基金赎回阶梯：天数越长费率不该变高 */
   let mono = true, boundary = true;
