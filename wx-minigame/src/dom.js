@@ -27,6 +27,12 @@ const C = {
 
 /* 未知 class 的兜底：无样式，照常渲染内容 */
 const CLASS_MAP = {
+  /* ---- 显隐控制：原版 CSS 里 .hide/.navhide/.hdhide 都是 display:none。
+     Canvas 引擎没有样式表，switchTab 全靠 classList.toggle 这三个类切页面——
+     缺了映射就会「切了 tab 但九个 scene 全堆在页面上」，这是界面跳转失效的根因。 ---- */
+  'hide':    { display: 'none' },
+  'navhide': { display: 'none' },
+  'hdhide':  { display: 'none' },
   card:      { bg: C.cardBg, borderColor: C.line, borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   notice:    { bg: 'rgba(216,180,92,.08)', borderColor: 'rgba(216,180,92,.3)', borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   sec:       { marginTop: 10 },
@@ -57,6 +63,9 @@ const CLASS_MAP = {
   'boot-in':   { gap: 10 },
   'boot-back': { fontSize: 12, color: C.dim, align: 'center', marginTop: 14 },
   'boot-dice': { fontSize: 11, color: C.gold },
+  /* 合规：健康游戏忠告 + 适龄提示（开屏底部，弱化但不隐藏） */
+  'boot-law':  { fontSize: 10, color: '#c9a24a', align: 'center', marginTop: 14 },
+  'boot-law2': { fontSize: 9,  color: C.faint,  align: 'center', marginTop: 4, marginBottom: 4 },
   'field':     { gap: 6, marginBottom: 10 },
   'tip':       { fontSize: 11, color: C.faint, marginTop: 4 },
   'gender':    { gap: 8 },
@@ -267,7 +276,18 @@ Object.defineProperty(EP, '_classList', {
       add: function () { for (const c of arguments) if (self._cls.indexOf(c) < 0) self._cls.push(c); self.doc._dirty = true; },
       remove: function () { for (const c of arguments) { const i = self._cls.indexOf(c); if (i >= 0) self._cls.splice(i, 1); } self.doc._dirty = true; },
       contains: function (c) { return self._cls.indexOf(c) >= 0; },
-      toggle: function (c) { const i = self._cls.indexOf(c); if (i >= 0) { self._cls.splice(i, 1); return false; } self._cls.push(c); return true; }
+      /* 标准 DOM 语义：第二个参数 force 是「强制添加/移除」。
+         业务层大量使用 toggle(cls, 布尔条件) 控制显隐，旧实现忽略 force、
+         一律翻转，导致 switchTab 的显示判断整体反向（当前页被藏、其他页放出来）。
+         这是界面跳转错乱的根因，不能省。 */
+      toggle: function (c, force) {
+        const i = self._cls.indexOf(c);
+        const want = (force === undefined) ? (i < 0) : !!force;
+        if (want) { if (i < 0) self._cls.push(c); self.doc._dirty = true; return true; }
+        if (i >= 0) self._cls.splice(i, 1);
+        self.doc._dirty = true;
+        return false;
+      }
     };
   }
 });

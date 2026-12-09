@@ -86,6 +86,9 @@ const hall = shim.document.getElementById('scene-hall');
 ck('园区场景已产出 HTML', hall.innerHTML.indexOf('园区') >= 0 || hall.children.length > 0, hall.innerHTML.slice(0, 80));
 
 /* ---------- toNode 转换（真实渲染产物 → ui 节点树） ---------- */
+/* 上一段循环停在最后一个 tab（me），hall 处于 hide 状态会折叠成空节点，
+   这里切回 hall 再转换——顺带验证 toggle(cls,true/false) 的显隐语义是对的 */
+try { window.switchTab('hall'); } catch (e) {}
 let nodeErr = null, nodeRoot = null;
 try { nodeRoot = shim.toNode(hall.children.length ? hall : shim.document.getElementById('mask-box')); }
 catch (e) { nodeErr = e.message; }

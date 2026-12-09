@@ -454,7 +454,7 @@ function boxPsOf(price){
   const p = Math.max(40, price || 0);
   const pts = (p >= 2500) ? BOX_PS_PTS_BIG : BOX_PS_PTS;
   /* V4.73 修复：低价箱（含免费箱）必须按起点比例缩放——原来这个分支写在插值循环后面，
-     永远走不到；p<88 时插值向左外插出负系数，直接产出负价值藏品（基准价值 -¥138） */
+     永远走不到；p<88 时插值向左外插出负系数，直接产出负价值藏品（基准价值 -138 文） */
   if(p <= pts[0][0]) return pts[0][1] * (p / pts[0][0]);
   for(let i = 0; i < pts.length - 1; i++){
     const a = pts[i], b = pts[i+1];
@@ -613,7 +613,7 @@ const BOX_TIERS = [
   [88,128,188,268,388,588,888,1288,1888],          /* 起步档：净资产 <3万 */
   [388,688,1088,1688,2588,3888,5888,8888,12888],   /* 进阶档：3–15万 */
   [1888,3388,5388,7888,11888,16888,23888,32888,48888],  /* 豪横档：15–60万 */
-  [8888,15888,23888,35888,52888,72888,98888,138888,188888] /* 赌王档：60万+ */
+  [8888,15888,23888,35888,52888,72888,98888,138888,188888] /* 高倍档：60万+ */
 ];
 function poolTier(){
   const nw = netWorth();
@@ -1196,7 +1196,7 @@ const TITLES = [
   { k:'goldhunter', n:'淘金客',     r:2, d:'开出 3 次爆发/神话',          buff:'出爆发、出神话的机会多三成',        cond:s=>(s.megaCount||0)>=3 },
   { k:'station',    n:'驿站大亨',   r:2, d:'快递站升到 Lv.3',             buff:'快递变现 +15%',                      cond:s=>s.lv>=3 },
   { k:'curator',    n:'博物馆馆长', r:3, d:'博物馆收藏 8 件',             buff:'门票收益 +15%',                      cond:s=>s.museum.length>=8 },
-  { k:'gambler',    n:'赌徒之王',   r:3, d:'一趟开出 50 倍',              buff:'出极品的机会多一半，残次也多 4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
+  { k:'gambler',    n:'捡漏之王',   r:3, d:'一趟开出 50 倍',              buff:'出极品的机会多一半，残次也多 4%',    cond:s=>(s.stats&&s.stats.bestMult||0)>=50 },
   { k:'setmaster',  n:'博物大藏家', r:3, d:'集齐 2 个藏品套装',           buff:'全部套装出售加成再 +5%',             cond:s=>setDoneCount()>=2 },
   { k:'god',        n:'仓库之神',   r:4, d:'开出一次神话级 · 隐藏绝版',  buff:'战术点多 1 点 · 看货更准',           cond:s=>(s.stats&&s.stats.myth||0)>=1 },
   { k:'omnibus',    n:'万物通鉴',   r:4, d:'旧物集收录全部品种 · 全收集',  buff:'全部藏品出售价 +8%',                 cond:s=>dexCount()>=dexGoal() },
@@ -1344,17 +1344,17 @@ const LIFE_EVENTS = [
       flash('有人介绍了个对象',
         '<p class="sub center" style="line-height:1.9">据说不油腻，约在周六。' +
         '可你这天本来就忙——去，还是不去？</p>' +
-        '<button class="btn" onclick="lifeGo(\'blind_yes\')">去见见（花 ¥588）</button>' +
+        '<button class="btn" onclick="lifeGo(\'blind_yes\')">去见见（花 588 文）</button>' +
         '<button class="btn ghost" onclick="lifeGo(\'blind_no\')">改天吧，店里走不开</button>'); } },
   { k:'wed', minA:28, w:3, run:function(){
       flash('婚礼请柬',
         '<p class="sub center">老同学结婚，请你喝喜酒。红包怎么包？</p>' +
-        '<button class="btn" onclick="lifeGo(\'wed_yes\')">去喝喜酒，随 ¥888</button>' +
-        '<button class="btn ghost" onclick="lifeGo(\'wed_no\')">人不到，礼让人带到（¥600）</button>'); } },
+        '<button class="btn" onclick="lifeGo(\'wed_yes\')">去喝喜酒，随 888 文</button>' +
+        '<button class="btn ghost" onclick="lifeGo(\'wed_no\')">人不到，礼让人带到（600 文）</button>'); } },
   { k:'check', minA:30, w:2, run:function(){
       flash('社区体检通知',
         '<p class="sub center">社区医院提醒：这个年纪，该做次全面体检了。</p>' +
-        '<button class="btn" onclick="lifeGo(\'check_yes\')">去查（¥380）</button>' +
+        '<button class="btn" onclick="lifeGo(\'check_yes\')">去查（380 文）</button>' +
         '<button class="btn ghost" onclick="lifeGo(\'check_no\')">最近没空，再等等</button>'); } }
 ];
 function lifeGo(k){
@@ -1398,7 +1398,7 @@ function storyTick(){
       '说这回不止你一个人报名。</p>' +
       '<p class="sub" style="line-height:1.9">独家片区每天有派件费落袋（现在约 ' + money(distPay()) +
       '/天），代价是每年生日那天交 6 万承包费。报不上，这片往后谁爱接谁接。</p>' +
-      '<button class="btn" onclick="distGo(1)">加价拿下（¥60,000）</button>' +
+      '<button class="btn" onclick="distGo(1)">加价拿下（60,000 文）</button>' +
       '<button class="btn ghost" onclick="distGo(0)">不报了，钱留着周转</button>');
     return;
   }
@@ -1410,8 +1410,8 @@ function storyTick(){
       '<p class="sub" style="line-height:1.9">街道办贴了张通知，说是「微更新」。方案有三个，' +
       '愿意牵头的那家能拿主导权——但施工这一个月，街上人得少一半。</p>' +
       '<p class="sub" style="line-height:1.9">牵头要出 8 万。做完之后整条街会不一样，租子也得跟着涨。</p>' +
-      '<button class="btn" onclick="streetGo(\'lead\')">牵头（¥80,000）</button>' +
-      '<button class="btn" onclick="streetGo(\'cash\')">领补偿搬走（+¥150,000）</button>' +
+      '<button class="btn" onclick="streetGo(\'lead\')">牵头（80,000 文）</button>' +
+      '<button class="btn" onclick="streetGo(\'cash\')">领补偿搬走（+150,000 文）</button>' +
       '<button class="btn ghost" onclick="streetGo(\'none\')">不掺和，看他们弄</button>');
     return;
   }
@@ -1425,8 +1425,8 @@ function storyTick(){
       '住院押金还差一些，店里这个月也快撑不下去。</p>' +
       '<p class="sub" style="line-height:1.9">你跟他斗了小半年。</p>' +
       '<button class="btn" onclick="zhouGo(\'help\')">垫三万医药费</button>' +
-      '<button class="btn" onclick="zhouGo(\'buy\')">盘下他的店（¥120,000）</button>' +
-      '<button class="btn ghost" onclick="zhouGo(\'raid\')">只收他的库房（¥40,000）</button>');
+      '<button class="btn" onclick="zhouGo(\'buy\')">盘下他的店（120,000 文）</button>' +
+      '<button class="btn ghost" onclick="zhouGo(\'raid\')">只收他的库房（40,000 文）</button>');
     return;
   }
 
@@ -1574,9 +1574,9 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 function money(n){
   if(!isFinite(n)) n = 0;
   const neg = n < 0; n = Math.abs(Math.round(n));
-  if(n < 1e4) return (neg?'-':'') + '¥' + n.toLocaleString('zh-CN');
+  if(n < 1e4) return (neg?'-':'') + n.toLocaleString('zh-CN') + ' 文';
   const U = [[1e16,'京'],[1e12,'兆'],[1e8,'亿'],[1e4,'万']];
-  for(const [v,u] of U) if(n >= v) return (neg?'-':'') + '¥' + (n/v).toFixed(2) + u;
+  for(const [v,u] of U) if(n >= v) return (neg?'-':'') + (n/v).toFixed(2) + u + ' 文';
 }
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -3509,12 +3509,12 @@ function tryGrandShow(){
     '</div>');
 }
 const ACH_DEFS = [
-  { k:'first10k', n:'第一桶金',   d:'现金满 ¥1 万',          rw:2000 },
+  { k:'first10k', n:'第一桶金',   d:'现金满 1 万文',          rw:2000 },
   { k:'unbox25',  n:'拆箱熟手',   d:'累计拆 25 个包裹',      rw:300 },
   { k:'unbox100', n:'手气测试员', d:'累计拆 100 个包裹',     rw:1500 },
-  { k:'net100k',  n:'十万身家',   d:'净资产满 ¥10 万',       rw:10000 },
-  { k:'net1m',    n:'百万预备军', d:'净资产满 ¥100 万',      rw:20000, gift:6 },
-  { k:'net100m',  n:'亿级身家',   d:'净资产满 ¥1 亿',        rw:500000, gift:7 },
+  { k:'net100k',  n:'十万身家',   d:'净资产满 10 万文',       rw:10000 },
+  { k:'net1m',    n:'百万预备军', d:'净资产满 100 万文',      rw:20000, gift:6 },
+  { k:'net100m',  n:'亿级身家',   d:'净资产满 1 亿文',        rw:500000, gift:7 },
   { k:'dex12',    n:'收集新手',   d:'旧物集收录 12 种',      rw:400 },
   { k:'dex25',    n:'见多识广',   d:'旧物集收录 25 种',      rw:1200 },
   { k:'dexAll',   n:'万物通鉴',   d:'旧物集收录全部品种 · 全收集大奖', rw:0, grand:1 },   /* 奖金按 dexRw() 动态发 */
@@ -3524,11 +3524,11 @@ const ACH_DEFS = [
   { k:'auc10',    n:'拍卖行常客', d:'累计赢 10 场拍卖',      rw:2500, gift:6 },
   { k:'mega1',    n:'见证奇迹',   d:'开出爆发/神话级',       rw:1000 },
   { k:'mega5',    n:'欧皇附体',   d:'开出 5 次爆发/神话',    rw:6000, gift:6 },
-  { k:'tk300',    n:'门庭若市',   d:'日票收益 ≥ ¥300',      rw:800 },
-  { k:'tk1000',   n:'文化输出',   d:'日票收益 ≥ ¥1,000',    rw:5000, gift:6 },
+  { k:'tk300',    n:'门庭若市',   d:'日票收益 ≥ 300 文',      rw:800 },
+  { k:'tk1000',   n:'文化输出',   d:'日票收益 ≥ 1,000 文',    rw:5000, gift:6 },
   { k:'store5',   n:'囤货商人',   d:'库房同时囤 5 件',       rw:200 },
   { k:'milGive',  n:'国之重器',   d:'把一台军品整机上交换款', rw:0 },
-  { k:'milKeep',  n:'镇宅之宝',   d:'把一台军品整机留在院里', rw:0 }
+  { k:'milKeep',  n:'镇库之宝',   d:'把一台军品整机留在院里', rw:0 }
 ];
 function auctionWins(){ return Object.keys(S.winsByMap||{}).reduce(function(a,k){ return a + S.winsByMap[k]; }, 0); }
 function achCheck(){
@@ -3727,8 +3727,8 @@ function milReveal(set, val, sum, fromM){
     '<div class="mil-pick">' +
       '<div class="mil-opt" onclick="milGive()"><b>上交 · 换一笔巨款</b>' +
         '<span>整车造册登记，一次性补偿 <em>' + money(give) + '</em>（估值的 ' + MIL_GIVE_MUL + ' 倍）。它从此与你无关。</span></div>' +
-      '<div class="mil-opt keep" onclick="milKeepIt()"><b>留在院里 · 镇宅</b>' +
-        '<span>解锁成就【镇宅之宝】。院里有这台家伙，<em>再没人敢来撬你的后窗</em>——失窃类事件永久不再发生。</span></div>' +
+      '<div class="mil-opt keep" onclick="milKeepIt()"><b>留在院里 · 镇库</b>' +
+        '<span>解锁成就【镇库之宝】。院里有这台家伙，<em>再没人敢来撬你的后窗</em>——失窃类事件永久不再发生。</span></div>' +
     '</div>' +
     '<p class="sub center" style="margin:10px 0 0">话先说明白：这一步不能反悔。</p>', { noClose:true });
 }
@@ -3758,10 +3758,10 @@ function milKeepIt(){
   S._milPend = null; saveGame(); closeMask(); renderAll();
   try{ sfx('click'); }catch(e){}
   say('【' + p.out + '】留在了院里——这条街上没人再敢打你的主意。');
-  flash('镇宅之宝',
-    '<h3 class="center" style="margin:2px 0 8px">镇宅之宝</h3>' +
+  flash('镇库之宝',
+    '<h3 class="center" style="margin:2px 0 8px">镇库之宝</h3>' +
     '<p>你把院门锁上，回头看了一眼那台家伙。街面上传话很快，第二天起，来门口转悠的人一个都没了。</p>' +
-    '<p class="sub" style="margin:8px 0 0">· 成就【镇宅之宝】已解锁<br>· 失窃类事件永久不再发生</p>' +
+    '<p class="sub" style="margin:8px 0 0">· 成就【镇库之宝】已解锁<br>· 失窃类事件永久不再发生</p>' +
     '<button class="btn" style="margin-top:12px" onclick="closeMask();renderAll()">好</button>');
 }
 /* 院里的陈列：点开看细节 */
@@ -3774,7 +3774,7 @@ function milView(k){
     '<div class="mil-hero"><img src="' + ph + '" alt=""></div>' +
     '<p class="sub center" style="margin:8px 2px 0">估值 ' + money(rec.val) + ' · 第 ' + rec.day + ' 天进的院</p>' +
     '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:8px 4px">「' + (set.story || '') + '」</p>' +
-    '<p class="sub center" style="margin:8px 2px 0">镇宅之物，只展不卖。有它在，失窃类事件不会再来。</p>' +
+    '<p class="sub center" style="margin:8px 2px 0">镇库之物，只展不卖。有它在，失窃类事件不会再来。</p>' +
     '<button class="btn ghost" onclick="closeMask()">关上院门</button>');
 }
 function synthCardHTML(){
@@ -4093,7 +4093,7 @@ function stnTap(k){
   let act;
   if(here) act = '<button class="btn ghost" disabled>就在这里经营</button>';
   else if(un) act = '<button class="btn" onclick="closeMask();tapMap(\'' + k + '\')">前往经营</button>';
-  else if(locked) act = '<button class="btn ghost" disabled>现金回到 ¥1,000 后解除锁定</button>';
+  else if(locked) act = '<button class="btn ghost" disabled>现金回到 1,000 文 后解除锁定</button>';
   else if(can) act = '<button class="btn" onclick="unlockMap(\'' + k + '\')">支付 ' + money(m.fee) + ' 解锁并前往</button>';
   else act = '<button class="btn ghost" disabled>条件未达成</button>';
   flash(m.name, badge +
@@ -4954,14 +4954,14 @@ function chooseTalent(k){
   S.unlockedTalents[k] = true;   /* 只解锁所选 1 人，其余靠成就 */
   say('选择人才：' + TALENTS[k].name + ' · 其余的要靠成就解锁，在「我的」里能翻到');
   closeMask(); renderAll();
-  if(!S.fortuneSeen) setTimeout(showFortune, 340);   /* 选完人才再亮开运签 */
+  if(!S.fortuneSeen) setTimeout(showFortune, 340);   /* 选完人才再亮开局手气 */
 }
 
-/* V4.1 开运签：把「这局手气」摆在明面上，重开可重掷 */
+/* V4.1 开局手气：把「这局手气」摆在明面上，重开可重掷 */
 function showFortune(){
   const f = FORTUNES.find(function(x){ return x.k === (S.fortune && S.fortune.k); }) || FORTUNES[2];
   S.fortuneSeen = true;
-  flash('开运签',
+  flash('开局手气',
     '<div class="center" style="font-size:32px;letter-spacing:4px;margin:8px 0 2px;color:' + f.c + '">「' + f.n + '」</div>' +
     '<p class="sub center" style="line-height:1.8;margin:6px 4px">' + f.d + '</p>' +
     '<p class="sub center" style="margin-top:10px">这签只在前 <b>' + FORT_DAYS + ' 天</b>、<b>净资产不到 ' + money(FORT_NW) + '</b> 的时候管用。' +
@@ -5300,7 +5300,7 @@ function milYardHTML(){
     return S.mil && S.mil[s.k] && S.mil[s.k].state === 'keep';
   });
   if(!keeps.length) return '';
-  return '<div class="card mil-yard" style="margin-top:12px"><h3>院里的家伙 <span class="tag y">镇宅</span></h3>' +
+  return '<div class="card mil-yard" style="margin-top:12px"><h3>院里的家伙 <span class="tag y">镇库</span></h3>' +
     '<p class="sub" style="margin:0 0 8px">有它在，街面上的人都绕着走——失窃类事件不会再发生。</p>' +
     '<div class="mil-row">' + keeps.map(function(s){
       const rec = S.mil[s.k];
@@ -6157,7 +6157,7 @@ function fmtSh(v){ return v >= 100 ? String(Math.round(v)) : v.toFixed(2); }
    现实里下单是要付钱的，游戏里也一样，只是得让人看得见。按市场分别计价：
    A 股：佣金万 2.5（每笔最低 5 元，买卖都收）+ 过户费万 0.1（双向）+ 卖出印花税千 0.5
    港股：佣金同上（最低 5 元）+ 印花税千 0.1（双向）+ 联交所交易费万 0.565 + 交易征费万 0.27 + 结算费万 0.2（2~100 元）
-   美股：零佣金 + 卖出 SEC 费万 0.278 + 每股 0.000166 美元的 TAF（单笔上限 8.3 美元，按 ¥60 折）
+   美股：零佣金 + 卖出 SEC 费万 0.278 + 每股 0.000166 美元的 TAF（单笔上限 8.3 美元，按 60 文 折）
    场外基金：申购费 0.08%~0.15%（债性最低），赎回费按持有期阶梯，持不满 7 天收 1.5% 惩罚性赎回费
    除此之外还有冲击滑点，它只压成交价、不算进手续费。 */
 const FEE_PLAN = {
@@ -6172,12 +6172,12 @@ const FUND_PLAN = {
   gro:{ buy:0.0015, d:[7,365,730], r:[0.015,0.005,0.0025,0] }
 };
 function pctStr(v){ return (v * 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '') + '%'; }
-/* 费用明细要看到分：money() 四舍五入到整元，几毛钱的过户费会显示成 ¥0 */
+/* 费用明细要看到分：money() 四舍五入到整元，几毛钱的过户费会显示成 0 文 */
 function money2(n){
   if(!isFinite(n)) n = 0;
   n = Math.round(n * 100) / 100;
   if(Math.abs(n) < 0.01) n = 0;
-  return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits:0, maximumFractionDigits:2 });
+  return n.toLocaleString('zh-CN', { minimumFractionDigits:0, maximumFractionDigits:2 }) + ' 文';
 }
 function feeBrief(q){
   return (q.parts || []).map(function(p){ return p.n + ' ' + money2(p.v); }).join('、');
@@ -6330,7 +6330,7 @@ function tradeSec(code, act, pct){
   const isBuy = act === 'buy';
   const maxAmt = tradeMaxAmt(x, act);
   if(maxAmt < 100){
-    if(isBuy) say('钱不够，至少 ¥100');
+    if(isBuy) say('钱不够，至少 100 文');
     else say(isFund ? '没有可赎回的份额' : '没有可卖出的持仓');
     return;
   }
@@ -6342,7 +6342,7 @@ function tradeSec(code, act, pct){
     '<div class="price">' + x.price.toFixed(2) + '<small>现价 · ' + sec.n + '</small></div>' +
     '<div class="tr-wrap">' +
       '<div class="tr-kv"><span>' + (isBuy ? '可用现金' : (isFund ? '持仓市值' : '可卖市值')) + '</span><b>' + money(maxAmt) + '</b></div>' +
-      '<div class="tr-inline"><span>¥</span><input id="tr-amt" type="number" inputmode="decimal" step="100" value="' + amt +
+      '<div class="tr-inline"><input id="tr-amt" type="number" inputmode="decimal" step="100" value="' + amt +
         '" oninput="tradePreview(\'' + code + '\',\'' + act + '\')"></div>' +
       '<div class="tr-quick">' +
         [['¼', 0.25], ['半', 0.5], ['全', 1]].map(function(q){
@@ -6410,7 +6410,7 @@ function tradeGo(code, act, pct, absAmt){
   if(act === 'buy'){
     const cash = S.money;
     const amt = Math.min(Math.round(absAmt > 0 ? absAmt : cash * pct), Math.floor(cash));
-    if(amt < 100 || cash < amt){ say('钱不够，至少 ¥100'); closeMask(); return; }
+    if(amt < 100 || cash < amt){ say('钱不够，至少 100 文'); closeMask(); return; }
     const q = tradeQuote(x, act, amt);
     if(!(q.sh > 0)){ say('金额太小，扣完手续费买不到一股'); closeMask(); return; }
     const h = S.hold[code] = S.hold[code] || { shares:0, cost:0, t1:0 };
@@ -7521,7 +7521,7 @@ function showBlack(){
     '<p class="sub center">私下交易来钱快，可四个人里就有一个被便衣盯上，抓住罚六成。' +
       (hasTalent('blacker') ? '黑市商人熟门熟路，出价更高。' : '') + '</p>' +
     '<button class="btn danger" onclick="acceptBlackGo()">铤而走险 +' + money(b.offer) + '</button>' +
-    '<button class="btn ghost" onclick="S._black=null;closeMask()">不蹚浑水</button>');
+    '<button class="btn ghost" onclick="S._black=null;closeMask()">不搅浑水</button>');
 }
 
 function acceptBlackGo(){
@@ -7602,7 +7602,7 @@ function nextDay(){
     closeSummary() +
     (forcedEarly && investUnlocked() ? '<p class="sub center" style="margin:8px 0 0;color:#c8a24a">你在' + leftAt +
       '就离场，剩下的盘口按收盘价一次性走完——当天该走的行情一步没少。</p>' : '') +
-    (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +¥80</p>' : '') +
+    (S.money < 150 ? '<p class="sub center" style="color:#7fbf95">余额偏低 · 明天打烊补贴 +80 文</p>' : '') +
     '<p class="sub center" style="margin:10px 0 0">下一场拍卖会：第 '+nextAucDay+' 天'+
       (waitDays === 1 ? '明天开市' : '还有 '+waitDays+' 天')+'</p>' +
     '<button class="btn" onclick="settleDay()">确认打烊，进入第 '+(S.day+1)+' 天</button>' +
@@ -8599,8 +8599,13 @@ function toggleSound(){
   $('#snd').textContent = S.sound ? '声音 开' : '声音 关';
   if(S.sound) sfx('click');
 }
-/* ================= V4.2 开局流程：立契（命名）→ 选人才 → 开运签 ================= */
+/* ================= V4.2 开局流程：立契（命名）→ 选人才 → 开局手气 ================= */
 function esc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+/* 合规基线：健康游戏忠告（48 字）+ 适龄提示。平台备案与审核要求启动界面可见，
+   两条文案均为规定原文，勿随意改写。拆成两个节点是因为垫片的文本层会把换行压成空格。 */
+const BOOT_LAW = '<div class="boot-law">适龄提示 8+ · 本游戏适合 8 周岁以上用户</div>' +
+  '<div class="boot-law2">抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</div>';
 
 function bootStart(){
   /* V4.1 及更早的单档自动迁入 1 号槽（只做一次） */
@@ -8665,7 +8670,7 @@ function showBoot(mode, wantSlot){
       }
     });
     h += '<div class="boot-back" onclick="bootResume()">返回当前这局</div>';
-    document.getElementById('boot-body').innerHTML = h;
+    document.getElementById('boot-body').innerHTML = h + BOOT_LAW;
   } else {
     document.getElementById('boot-sub').textContent = '签下这间仓库，从今天起你就是它的主理人';
     let pick = '';
@@ -8685,7 +8690,7 @@ function showBoot(mode, wantSlot){
       '</div></div>' +
       '<div class="field"><label>存入哪个存档位</label><div class="gender">' + pick + '</div></div>' +
       '<button class="btn" onclick="bootCommit()">签下契约 · 开张</button>' +
-      (list.some(Boolean) ? '<div class="boot-back" onclick="showBoot(\'pick\')">返回存档列表</div>' : '');
+      (list.some(Boolean) ? '<div class="boot-back" onclick="showBoot(\'pick\')">返回存档列表</div>' : '') + BOOT_LAW;
     const nm = document.getElementById('boot-name');
     if(nm) setTimeout(function(){ try{ nm.focus(); }catch(e){} }, 120);
   }

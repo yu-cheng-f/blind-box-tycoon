@@ -1,7 +1,12 @@
 {
   "appid": "touristappid",
   "projectname": "bbt-fortune-minigame",
+  "description": "《箱中有宝》微信小游戏：旧仓库开箱模拟经营",
   "compileType": "game",
   "libVersion": "latest",
-  "setting": { "es6": true, "minified": true, "urlCheck": true }
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": false
+  }
 }
