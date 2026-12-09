@@ -4,6 +4,13 @@
   "description": "《箱中有宝》微信小游戏：旧仓库开箱模拟经营",
   "compileType": "game",
   "libVersion": "latest",
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "test" },
+      { "type": "folder", "value": "tools" },
+      { "type": "folder", "value": "assets-src" }
+    ]
+  },
   "setting": {
     "es6": true,
     "minified": true,
