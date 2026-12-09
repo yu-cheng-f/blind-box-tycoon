@@ -164,16 +164,16 @@ function parseStyle(str) {
     const c = kv.indexOf(':'); if (c < 0) return;
     const k = kv.slice(0, c).trim().toLowerCase(), v = kv.slice(c + 1).trim();
     const ui = CSS_KEY[k]; if (!ui) return;
-    if (ui === 'fontSize' || ui === 'width' || ui === 'height') {
-      const num = parseFloat(v); if (isFinite(num)) out[ui] = num;
-    } else if (ui === 'fontWeight') out[ui] = v.indexOf('bold') >= 0 || v === '600' ? 'bold' : undefined;
-    else if (ui === 'align') out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined);
-    else if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; }
-    else if (ui === 'margin' || ui === 'padding') {
-      const nums = v.match(/-?[\d.]+px/g);
-      if (nums) out[ui] = parseFloat(nums[0]);
-      /* margin:0 0 6px 这类，取第一个当上边距（够用） */
-    } else out[ui] = v;
+    if (ui === 'fontWeight') { out[ui] = v.indexOf('bold') >= 0 || v === '600' ? 'bold' : undefined; return; }
+    if (ui === 'align') { out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined); return; }
+    if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
+    if (ui === 'display') { out[ui] = v; return; }
+    if (ui === 'color' || ui === 'borderColor') { out[ui] = v; return; }
+    /* 数值类（margin/padding/border-radius/gap…）一律转 number。
+       绝不能把 "40px" 原样塞进布局运算——`y + "40px"` 会变成字符串拼接
+       "52.34"+"40px"+"0"，之后所有元素的 top 全烂掉，表现为整页排版错位。 */
+    const num = parseFloat(v);
+    if (isFinite(num)) out[ui] = num;
   });
   return out;
 }
@@ -322,7 +322,13 @@ EP.querySelectorAll = function (sel) {
   walkTree(this, function (el) { if (matchSel(el, sel)) out.push(el); });
   return out;
 };
-EP.getBoundingClientRect = function () { return { left: 0, top: 0, width: 380, height: 40 }; };
+/* 真实布局坐标：渲染层（ui.js draw）每帧把绝对坐标回填到 _rect。
+   新手引导高亮、拍卖行定位等 5 处逻辑都依赖它——返回固定值会让高亮框指错位置。 */
+EP.getBoundingClientRect = function () {
+  const r = this._rect;
+  if (r) return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.left + r.width, bottom: r.top + r.height };
+  return { left: 0, top: 0, width: 380, height: 40, right: 380, bottom: 40 };
+};
 /* V5.01：closest —— 逻辑层的 document click 监听用 e.target.closest('button') 判按钮 */
 EP.closest = function (sel) {
   let cur = this;
@@ -454,13 +460,15 @@ function createDocument(G) {
 
   /* ---------- MiniElement 树 → ui.js 节点树 ---------- */
   function toNode(el) {
+    /* 挂回 MiniElement，供渲染层回填真实坐标（getBoundingClientRect） */
+    const mk = function (t, s, c) { const n = h(t, s, c); n._el = el; return n; };
     const S = Object.assign({}, styleOfClass(el), el.style || {});
     if (S.marginTop != null) { S.margin = S.marginTop; }
-    if (S.display === 'none') return h('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
+    if (S.display === 'none') return mk('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
     const onTap = el._onclick ? function () { tapEl(el); } : null;
 
     if (el.tag === 'img') {
-      const node = h('img', S);
+      const node = mk('img', S);
       const src = el.attrs.src || '';
       if (src && node.s.width == null) node.s.width = Math.min(340, 340);
       node.s._src = src;   /* 游戏主循环里用 engine.loadInto 拉真图 */
@@ -469,7 +477,7 @@ function createDocument(G) {
     if (el.tag === 'input' && (el.attrs.type || '').toLowerCase() === 'range') {
       /* V5.01：Canvas 滑条 —— 拖动回调写回 el 值并派发 document 'input'，
          逻辑层 setBgmVol 的监听原样工作；值走 read() 实时读，兼容节点树缓存 */
-      return h('slider', Object.assign({
+      return mk('slider', Object.assign({
         min: parseFloat(el.attrs.min || 0), max: parseFloat(el.attrs.max || 100),
         color: '#c8452c', width: S.width || 120, height: S.height || 24,
         read: function () { return parseFloat(el._value) || 0; },
@@ -483,15 +491,15 @@ function createDocument(G) {
     }
     if (el.tag === 'input') {
       /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘 */
-      return h('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: C.ink, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
+      return mk('btn', Object.assign({ label: el._value || el.attrs.placeholder || '点击输入', fontSize: 14, bg: 'rgba(230,225,214,.08)', color: C.ink, onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); } }, S));
     }
     if (el.tag === 'canvas') {
       /* 行情 K 线等：登记为绘制占位，主循环里调 drawKline 真画 */
-      return h('col', Object.assign({ bg: '#241e16', borderRadius: 8, height: parseFloat(el.attrs.style && el.attrs.style.height) || 150, _canvasId: el.attrs.id }, S), []);
+      return mk('col', Object.assign({ bg: '#241e16', borderRadius: 8, height: parseFloat(el.attrs.style && el.attrs.style.height) || 150, _canvasId: el.attrs.id }, S), []);
     }
     if (el.tag === 'button' || el._cls.indexOf('btn') >= 0) {
       const label = textOf(el) || S.label || '';
-      return h('btn', Object.assign({
+      return mk('btn', Object.assign({
         label: label, fontSize: S.fontSize || 15,
         bg: el._cls.indexOf('ghost') >= 0 || el._cls.indexOf('danger') >= 0 ? C.ghostBg : (el._cls.indexOf('on') >= 0 ? C.gold : C.btnBg),
         color: el._cls.indexOf('on') >= 0 ? '#241a0e' : '#f3ede0',
@@ -501,13 +509,13 @@ function createDocument(G) {
       }, S));
     }
     if (el._cls.indexOf('tag') >= 0) {
-      return h('tag', Object.assign({
+      return mk('tag', Object.assign({
         text: textOf(el), fontSize: 11,
         bg: el._cls.indexOf('y') >= 0 ? 'rgba(216,180,92,.15)' : 'rgba(230,225,214,.1)',
         color: el._cls.indexOf('y') >= 0 ? C.gold : C.dim, borderRadius: 4, padding: 3
       }, S));
     }
-    if (el.tag === 'b') return h('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: S.fontSize || 14 }, S));
+    if (el.tag === 'b') return mk('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: S.fontSize || 14 }, S));
     /* div/span/p/h3/b/i/em/li/ul → 容器或文本 */
     const kids = [];
     let txt = '';
@@ -518,12 +526,12 @@ function createDocument(G) {
     if (kids.length === 0 && txt) {
       const st = Object.assign({ text: txt, color: S.color || C.ink, fontSize: S.fontSize || 14 }, S);
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
-      const tn = h('text', st);
+      const tn = mk('text', st);
       /* 带 onclick 的纯文本容器（backbar、me-chip、map-link）也要可点 */
       if (el._onclick) tn.s.onTap = function () { tapEl(el); };
       return tn;
     }
-    const cn = h('col', S, kids);
+    const cn = mk('col', S, kids);
     if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };
     return cn;
   }

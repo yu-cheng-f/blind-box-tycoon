@@ -102,6 +102,12 @@ function createEngine(canvas) {
   function draw(n, ox, oy) {
     const x = n._x + ox, y = n._y + oy;
     n._x = x; n._y = y;
+    /* 回填真实绝对坐标给逻辑层（dom 垫片的 getBoundingClientRect）
+       —— 新手引导挖洞高亮、拍卖行滚动定位都靠它，缺了就只能拿到写死的假坐标 */
+    if (n._el) {
+      const r = n._el._rect || (n._el._rect = {});
+      r.left = x; r.top = y; r.width = n._w; r.height = n._h;
+    }
     if (n.t === 'col') { box(n); for (const c of n.c) draw(c, x, y); return; }
     box(n);
     if (n.t === 'text' || n.t === 'btn') {
