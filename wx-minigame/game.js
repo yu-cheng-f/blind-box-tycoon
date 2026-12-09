@@ -157,7 +157,7 @@ const rank = Rank.createRank(engine, {
 
 /* ---------- 云同步（F12）：本地优先，后端连不上照玩 ---------- */
 Cloud.cfg('http://127.0.0.1:8000');
-/* 逻辑层（wxGo/accGo）拿不到模块，这里挂一份供登录时后台换 openid / 建云端账号。
+/* 逻辑层（wxGo/doLogin/doReg）拿不到模块，这里挂一份供登录时后台换 openid / 建云端账号。
    连不上就静默失败——本地存档永远是主档。 */
 globalThis.__cloudApi = Cloud;
 const cloudUI = CloudUI.createCloudUI(engine, Cloud, {
@@ -214,6 +214,9 @@ function deepSig(e) {
   (function walk(n) {
     if (!n) return;
     if (n.tag === 'input') s += '\u0001' + (n._value || '');
+    /* 类名也要进签名：登录⇄注册是靠 toggle('hide') 切的，只看文字不会重建，
+       结果就是「点了去注册，界面纹丝不动」 */
+    s += '\u0003' + ((n._cls && n._cls.join('.')) || '');
     s += '\u0002' + (n._text || n.text || '');
     (n.children || []).forEach(walk);
   })(e);
@@ -262,55 +265,45 @@ const SAFE_TOP = (function () {
 if (H < 640) {
   const M = require('./src/dom').CLASS_MAP;
   M['launch-in'].gap = 6;
-  M['launch-logo'].fontSize = 25;
+  M['launch-logo'].fontSize = 19;
   M['launch-logo'].marginBottom = 2;
   M['launch-tag'].marginBottom = 8;
   M['launch-msg'].fontSize = 10;
   M['launch-guest'].marginTop = 4;
 }
 
-/* ---------- V6.4 启动屏底图：园区全景（只有图，不放小人/热区） ----------
-   原画 760x1036，按屏宽铺满、底部对齐；图区最多占 44% 屏高，避免把建筑压扁。
-   图顶压一层同色渐隐，和上方暗底自然衔接。 */
+/* ---------- V6.6 登录屏底图：园区全景铺满整屏，虚化压暗当底 ----------
+   图不是"屏幕底部一条"，而是垫在最下层的一张虚化背景，登录区浮在上面。
+   清晰版 park.jpg 缩到 720 宽、高斯模糊后再压暗，另存成 parkbg.jpg
+   （15KB；比运行时逐帧模糊省得多，也不必依赖 ctx.filter）。
+   拿不到图就退回同色暗底，登录流程不受影响。 */
 let parkImg = null, parkAsked = false;
 function ensureParkBg() {
   if (parkImg || parkAsked) return;
-  if (typeof IMG === 'undefined' || !IMG.park) return;
+  const src = (typeof IMG !== 'undefined' && (IMG.parkbg || IMG.park)) || '';
+  if (!src) return;
   parkAsked = true;
-  loadImage(IMG.park, function (err, img) { if (!err) parkImg = img; });
-}
-function launchPicH() {
-  /* 图区比例随屏高让路：矮屏先保证登录区可点，别让按钮骑到建筑上。
-     上限仍是「按屏宽铺满」的自然高度，避免把图拉扁。 */
-  const ratio = H < 640 ? 0.27 : (H < 720 ? 0.36 : 0.44);
-  return Math.min(H * ratio, W * 1036 / 760);
+  loadImage(src, function (err, img) { if (!err) parkImg = img; });
 }
 function drawLaunchBg() {
   const c = engine.ctx;
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#241c12'); g.addColorStop(0.55, '#1b140d'); g.addColorStop(1, '#120d08');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#171009'; c.fillRect(0, 0, W, H);
 
-  const ph = launchPicH(), top = H - ph;
   ensureParkBg();
   if (parkImg) {
-    const iw = parkImg.width || 760, ih = parkImg.height || 1036;
-    const s = Math.max(W / iw, ph / ih);
-    const dw = iw * s, dh = ih * s;
-    c.save();
-    c.beginPath(); c.rect(0, top, W, ph); c.clip();
-    c.drawImage(parkImg, (W - dw) / 2, top + (ph - dh) / 2, dw, dh);
-    const fg = c.createLinearGradient(0, top, 0, top + 92);
-    fg.addColorStop(0, '#1a130c'); fg.addColorStop(1, 'rgba(26,19,12,0)');
-    c.fillStyle = fg; c.fillRect(0, top, W, 92);
-    /* 图顶一条细金线，像装裱的画芯，和上面的登录区分开 */
-    c.fillStyle = 'rgba(216,180,92,.22)';
-    c.fillRect(0, top, W, 1);
-    c.restore();
-  } else {
-    c.fillStyle = '#1a140d'; c.fillRect(0, top, W, ph);
+    const iw = parkImg.width || 720, ih = parkImg.height || 997;
+    const sc = Math.max(W / iw, H / ih);          /* cover：铺满，多出的裁掉 */
+    const dw = iw * sc, dh = ih * sc;
+    c.drawImage(parkImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
   }
-  return top;
+
+  /* 压暗两层：一层全局压住亮度，一层上下更沉——白字落在任何一张底图上都读得清 */
+  c.fillStyle = 'rgba(18,12,7,.58)'; c.fillRect(0, 0, W, H);
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(12,9,6,.62)');
+  g.addColorStop(0.42, 'rgba(12,9,6,.12)');
+  g.addColorStop(1, 'rgba(12,9,6,.74)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
 }
 
 /* ---------- 主循环 ---------- */
@@ -364,15 +357,17 @@ function frame(ts) {
     return;
   }
   if (launchOn) {
-    const picTop = drawLaunchBg();
+    drawLaunchBg();
+    /* 表单浮在虚化底图上：宽度留 24 边距、最多 420，纵向略偏上（不是正中，
+       视觉重心跟着标题走），矮屏内容超高时整体上移，绝不裁字 */
     const card = cachedNode(launchEl.querySelector('.launch-in'));
-    engine.drawInset(card, 26, function (h) {
-      const avail = picTop - 14;
-      const low = SAFE_TOP + 18;
-      let ty = Math.max(low, (avail - h) / 2);
-      if (ty + h > avail) ty = Math.max(low, avail - h);
-      return ty;
-    });
+    const cw = Math.min(engine.W - 48, 420);
+    engine.layout(card, cw);
+    const offX = (engine.W - cw) / 2;
+    const topY = SAFE_TOP + 24, botY = engine.H - 28;
+    let top = Math.max(topY, topY + (botY - topY - card._h) * 0.42);
+    if (top + card._h > botY) top = Math.max(topY, botY - card._h);
+    engine.paint(card, offX, top);
     loadImages(card);
     nextFrame(frame);
     return;

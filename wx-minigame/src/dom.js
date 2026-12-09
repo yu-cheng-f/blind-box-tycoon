@@ -101,10 +101,20 @@ const CLASS_MAP = {
   'law-p':     { fontSize: 13, color: C.dim, align: 'center' },
   'law-age':   { fontSize: 11, color: '#c9a24a', align: 'center', marginTop: 6, marginBottom: 6 },
   'launch-in': { gap: 10 },
-  'launch-logo': { fontSize: 30, color: C.gold, align: 'center', fontWeight: 'bold', marginBottom: 4, font: 'serif' },
-  'launch-tag':  { fontSize: 12, color: C.faint, align: 'center', marginBottom: 12 },
-  'launch-msg':  { fontSize: 11, color: C.dim, align: 'center' },
+  /* 对齐网页版 .boot-logo：米白 19px 600、字距 1，不用金色衬线——
+     登录屏是同一个世界的第二屏，标题不能比建号屏还抢眼 */
+  'launch-logo': { fontSize: 22, color: C.ink, align: 'center', fontWeight: 'bold', marginBottom: 6 },
+  'launch-tag':  { fontSize: 12, color: C.dim, align: 'center', marginBottom: 22 },
+  'launch-msg':  { fontSize: 11, color: '#d8a35c', align: 'center' },
   'launch-guest': { fontSize: 12, color: C.dim, align: 'center', marginTop: 8 },
+  /* 登录/注册两块面板：同一位置上下切换，切的时候整块换，不做动画 */
+  'lg-panel': { gap: 10 },
+  'lg-switch': { fontSize: 12, color: '#c8a05c', align: 'center', marginTop: 12 },
+  /* 开局表单里已登录的名号：长得像输入框，但是只读的一行，免得再填一遍 */
+  'boot-who': { dir: 'row', justify: 'between', alignItems: 'center',
+                padding: 11, paddingX: 12, fontSize: 14, color: C.text,
+                bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10 },
+  'who-n': { fontSize: 14, color: C.text },
   'primary':   { bg: C.red, color: '#f7f2e6' },
   /* 原版 CSS .btn 就是居中文本，Canvas 版之前默认左对齐，按钮文字贴左边 */
   'btn':       { align: 'center' },
@@ -268,6 +278,7 @@ Object.defineProperties(MiniElement.prototype, {
     get() { return this._raw || ''; },
     set(html) {
       this._raw = String(html);
+      unregTree(this, this.doc);
       this.children.length = 0;
       build(parseHTML(this._raw), this, this.doc);
       this.doc._dirty = true;
@@ -275,7 +286,7 @@ Object.defineProperties(MiniElement.prototype, {
   },
   textContent: {
     get() { return this._text; },
-    set(v) { this._text = String(v); this._raw = null; this.children.length = 0; this.doc._dirty = true; }
+    set(v) { this._text = String(v); this._raw = null; unregTree(this, this.doc); this.children.length = 0; this.doc._dirty = true; }
   },
   innerText: {
     get() { return this._text; },
@@ -288,6 +299,17 @@ Object.defineProperties(MiniElement.prototype, {
   offsetWidth: { get() { return 380; } }
 });
 /* 把 parseHTML 的裸节点挂到 MiniElement 树上 */
+/* innerHTML 整块替换前，把旧子树里的 id 从注册表摘掉。
+   不摘的话表里留着上一屏的僵尸节点：登录后开张，boot-name 还能被查出来、
+   读到的却是已经不在页面上的旧输入框（值当然空了）。 */
+function unregTree(el, doc) {
+  (el.children || []).forEach(function (c) {
+    if (!c || c.text != null || !c.attrs) return;
+    const id = c.attrs.id;
+    if (id && doc._reg[id] === c) delete doc._reg[id];
+    unregTree(c, doc);
+  });
+}
 function build(bare, parentEl, doc) {
   bare.kids.forEach(function (k) {
     if (k.tag === '#text') {
@@ -468,12 +490,16 @@ function createDocument(G) {
         if (!el._ctx) el._ctx = doc._ctxFor ? doc._ctxFor(el) : noopCtx();
         return el._ctx;
       };
-      doc._reg[el.attrs.id] = el;
+      /* 桩不写进注册表：否则 getElementById 会把「不存在」伪装成「存在」，
+         上层拿它当真实节点用（bootCommit 读了个空的旧输入框就是这样） */
+      el._stub = true;
       _stubCache[key] = el;
     }
     return _stubCache[key];
   }
   doc.getElementById = function (id) { return doc._reg[id] || _stubEl('#' + id); };
+  /* 需要区分「真存在 / 只是兜底桩」的地方用它（取输入值、判元素在不在） */
+  doc.byId = function (id) { return doc._reg[id] || null; };
   doc.createElement = function (tag) { return new MiniElement(tag, doc); };
   doc.addEventListener = function (type, fn) {
     /* 游戏注册了两个 visibilitychange 监听（行情暂停 + BGM 停播），要都保留 */

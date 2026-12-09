@@ -1,9 +1,10 @@
-/* 启动序列测试（V6.4）：健康忠告弹窗 → 登录屏 → 选档/定名。
+/* 启动序列测试（V6.6）：健康忠告弹窗 → 登录屏（登录 / 注册 两个面板）→ 选档/定名。
    钉死的红线：
      1. 冷启动第一屏必须是忠告弹窗，48 字原文 + 适龄提示齐全
      2. 点掉后才进登录屏；登录屏必须有游客入口（不得强制登录）
-     3. 游客 / 微信登录成功 / 微信登录失败降级 / 本地账号登录 四条路都能走到开局界面
-     4. 登录名号会预填进"主理人名号" */
+     3. 登录只认已注册名号；注册是单独一屏，重名/两次暗号不一致都要拦住
+     4. 登录/注册过的名号直接沿用，开局表单不再问第二遍
+     5. 游客 / 一键登录成功 / 一键登录失败降级 三条路都能走到开局界面 */
 'use strict';
 const path = require('path');
 const root = path.join(__dirname, '..');
@@ -68,6 +69,12 @@ function labels(n, out) {
   (n.c || []).forEach(function (c) { labels(c, out); });
   return out;
 }
+function slotName(i) {
+  try {
+    const o = JSON.parse(localStorage.getItem('ckpm_slot_' + (i + 1)) || 'null');
+    return (o && o.name) || '';
+  } catch (e) { return ''; }
+}
 
 (async () => {
   clearSave();
@@ -81,15 +88,19 @@ function labels(n, out) {
   ck('1.3 适龄提示 8+ 在弹窗内', lawHTML.indexOf('适龄提示 8+') >= 0);
   ck('1.4 弹窗有可点的确认按钮', lawHTML.indexOf('lawOk()') >= 0);
 
-  /* ---- 2. 点掉 → 登录屏 ---- */
+  /* ---- 2. 点掉 → 登录屏（默认登录面板） ---- */
   globalThis.lawOk();
   ck('2.1 忠告已关闭', !vis('law'));
   ck('2.2 登录屏已出现', vis('launch'));
+  ck('2.3 默认停在登录面板，注册面板收起', vis('lg-login') && !vis('lg-reg'),
+    'login=' + vis('lg-login') + ' reg=' + vis('lg-reg'));
 
   const launchBody = D.getElementById('launch');
   const lb = labels(shim.toNode(launchBody), []).join('|');
-  ck('2.3 登录屏三入口齐全（注册/微信/游客）',
-    lb.indexOf('注册 / 登录') >= 0 && lb.indexOf('微信一键登录') >= 0 && lb.indexOf('游客') >= 0, lb.slice(0, 120));
+  ck('2.4 登录面板入口齐全（登录/一键/注册/游客）',
+    lb.indexOf('登录') >= 0 && lb.indexOf('一键登录') >= 0 &&
+    lb.indexOf('去注册') >= 0 && lb.indexOf('游客') >= 0, lb.slice(0, 140));
+  ck('2.5 按钮文案不再写「微信一键登录」', lb.indexOf('微信一键登录') < 0, lb.slice(0, 80));
 
   const btnCount = (function walk(n, c) {
     if (!n) return c;
@@ -97,69 +108,113 @@ function labels(n, out) {
     (n.c || []).forEach(function (k) { c = walk(k, c); });
     return c;
   })(shim.toNode(launchBody), 0);
-  ck('2.4 可点节点 ≥5（2 输入 + 2 按钮 + 游客）', btnCount >= 5, btnCount);
+  ck('2.6 可点节点 ≥6（2 输入 + 2 按钮 + 去注册 + 游客）', btnCount >= 6, btnCount);
 
   const lt = collectText(launchBody);
-  ck('2.5 首屏只有图，没有小人/建筑热区', lt.indexOf('park-me') < 0 && lt.indexOf('hot-') < 0);
+  ck('2.7 登录屏不放小人/建筑热区', lt.indexOf('park-me') < 0 && lt.indexOf('hot-') < 0);
 
-  /* ---- 3. 输入校验 ---- */
+  /* ---- 3. 登录：没注册过的名号不许直接进 ---- */
   D.getElementById('acc-name').value = 'A';
   D.getElementById('acc-pass').value = '123456';
-  globalThis.accGo();
+  globalThis.doLogin();
   ck('3.1 名号太短被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('名号') >= 0);
 
   D.getElementById('acc-name').value = '沈万三';
   D.getElementById('acc-pass').value = '123';
-  globalThis.accGo();
+  globalThis.doLogin();
   ck('3.2 暗号太短被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('暗号') >= 0);
 
-  /* ---- 4. 本地注册 → 开局界面，名号预填 ---- */
   D.getElementById('acc-pass').value = '888888';
-  globalThis.accGo();
-  ck('4.1 注册后进入选档/定名', !vis('launch') && vis('boot'));
-  ck('4.2 登录名号已预填进表单', D.getElementById('boot-name').value === '沈万三',
-    D.getElementById('boot-name').value);
+  globalThis.doLogin();
+  ck('3.3 未注册的名号不能登录（登录≠注册）',
+    vis('launch') && tx(D.getElementById('launch-msg')).indexOf('去注册') >= 0, tx(D.getElementById('launch-msg')));
 
-  /* ---- 5. 再登录：错暗号拒绝，对暗号放行 ---- */
+  /* ---- 4. 注册是单独一屏 ---- */
+  globalThis.toReg();
+  ck('4.1 点「去注册」切到注册面板', vis('lg-reg') && !vis('lg-login'),
+    'login=' + vis('lg-login') + ' reg=' + vis('lg-reg'));
+  ck('4.2 注册面板有确认暗号这一格', !!D.getElementById('reg-pass2'));
+  ck('4.3 注册面板有回登录的入口', labels(shim.toNode(D.getElementById('lg-reg')), []).join('|').indexOf('去登录') >= 0);
+
+  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-pass').value = '888888';
+  D.getElementById('reg-pass2').value = '8888888';
+  globalThis.doReg();
+  ck('4.4 两次暗号不一致被拦', vis('lg-reg') && tx(D.getElementById('reg-msg')).indexOf('不一样') >= 0,
+    tx(D.getElementById('reg-msg')));
+
+  /* ---- 5. 注册成功 → 开局界面，名号不再问第二遍 ---- */
+  D.getElementById('reg-pass2').value = '888888';
+  globalThis.doReg();
+  ck('5.1 注册后进入选档/定名', !vis('launch') && vis('boot'));
+  ck('5.2 开局表单不再有第二个名号输入框', D.getElementById('boot-body').innerHTML.indexOf('boot-name') < 0);
+  ck('5.3 开局表单显示账号名号（只读一行）', collectText(D.getElementById('boot-body')).indexOf('沈万三') >= 0);
+
+  globalThis.bootCommit();
+  ck('5.4 开张用的就是账号名号', slotName(0) === '沈万三', slotName(0));
+  ck('5.5 开张后离开开局界面', !vis('boot'));
+
+  /* ---- 6. 重名注册被劝回登录 ---- */
+  clearSave();
+  globalThis.appStart(); globalThis.lawOk();
+  globalThis.toReg();
+  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-pass').value = '888888';
+  D.getElementById('reg-pass2').value = '888888';
+  globalThis.doReg();
+  ck('6.1 先注册一个号', !vis('launch'));
+
   globalThis.openLaunch();
-  D.getElementById('acc-name').value = '沈万三';
+  globalThis.toReg();
+  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-pass').value = '123456';
+  D.getElementById('reg-pass2').value = '123456';
+  globalThis.doReg();
+  ck('6.2 同名再注册被劝回登录面板', vis('lg-login') && !vis('lg-reg'), 'login=' + vis('lg-login'));
+  ck('6.3 提示文案说明已注册', tx(D.getElementById('launch-msg')).indexOf('已经注册') >= 0,
+    tx(D.getElementById('launch-msg')));
+  ck('6.4 名号已带进登录面板', D.getElementById('acc-name').value === '沈万三');
+
+  /* ---- 7. 登录：错暗号拒绝，对暗号放行 ---- */
   D.getElementById('acc-pass').value = '999999';
-  globalThis.accGo();
-  ck('5.1 错暗号被拒并提示', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('暗号不对') >= 0,
+  globalThis.doLogin();
+  ck('7.1 错暗号被拒并提示', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('暗号不对') >= 0,
     tx(D.getElementById('launch-msg')));
 
   D.getElementById('acc-pass').value = '888888';
-  globalThis.accGo();
-  ck('5.2 对暗号放行', !vis('launch') && vis('boot'));
+  globalThis.doLogin();
+  ck('7.2 对暗号放行', !vis('launch') && vis('boot'));
 
-  /* ---- 6. 微信快捷登录成功 ---- */
+  /* ---- 8. 一键登录成功 ---- */
   clearSave();
   globalThis.openLaunch();
   wxLoginMode = 'ok';
   globalThis.wxGo();
   await sleep(420);
-  ck('6.1 微信登录后进入开局界面', !vis('launch') && vis('boot'));
-  ck('6.2 本机落了微信身份', !!localStorage.getItem('bbt_wxid'), localStorage.getItem('bbt_wxid'));
+  ck('8.1 一键登录后进入开局界面', !vis('launch') && vis('boot'));
+  ck('8.2 本机落了微信身份', !!localStorage.getItem('bbt_wxid'), localStorage.getItem('bbt_wxid'));
+  ck('8.3 一键登录没有名号，表单保留取名框', D.getElementById('boot-body').innerHTML.indexOf('boot-name') > 0);
 
-  /* ---- 7. 微信登录失败 → 游客兜底，不能卡在登录屏 ---- */
+  /* ---- 9. 一键登录失败 → 游客兜底，不能卡在登录屏 ---- */
   clearSave();
   globalThis.openLaunch();
   wxLoginMode = 'fail';
   globalThis.wxGo();
   await sleep(620);
-  ck('7.1 微信失败后自动降级游客进入', !vis('launch') && vis('boot'));
+  ck('9.1 一键登录失败后自动降级游客进入', !vis('launch') && vis('boot'));
 
-  /* ---- 8. 纯游客入口 ---- */
+  /* ---- 10. 纯游客入口 ---- */
   clearSave();
   globalThis.openLaunch();
   globalThis.guestGo();
   await sleep(60);
-  ck('8.1 游客可直接开始', !vis('launch') && vis('boot'));
+  ck('10.1 游客可直接开始', !vis('launch') && vis('boot'));
+  ck('10.2 游客没有账号名号，保留取名框', D.getElementById('boot-body').innerHTML.indexOf('boot-name') > 0);
 
-  /* ---- 9. 调试出口仍然只撤遮罩、不重复弹忠告 ---- */
+  /* ---- 11. 调试出口仍然只撤遮罩、不重复弹忠告 ---- */
   globalThis.appStart();
   globalThis.bootSkip();
-  ck('9.1 #quick/bootSkip 会撤掉所有启动遮罩', !vis('law') && !vis('launch'));
+  ck('11.1 #quick/bootSkip 会撤掉所有启动遮罩', !vis('law') && !vis('launch'));
 
   console.log('---');
   console.log('通过 ' + ok + '，失败 ' + bad);

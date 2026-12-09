@@ -1581,7 +1581,7 @@ function money(n){
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const IMG = {"home": "https://YOUR_CDN_DOMAIN/bbt/home.png","courier": "https://YOUR_CDN_DOMAIN/bbt/courier.png","auction": "https://YOUR_CDN_DOMAIN/bbt/auction.png","museum": "https://YOUR_CDN_DOMAIN/bbt/museum.png",
-  "store": "https://YOUR_CDN_DOMAIN/bbt/store.png","hall": "https://YOUR_CDN_DOMAIN/bbt/hall.png","market": "https://YOUR_CDN_DOMAIN/bbt/market.png","harbor": "https://YOUR_CDN_DOMAIN/bbt/harbor.png","box1": "https://YOUR_CDN_DOMAIN/bbt/box1.png","box2": "https://YOUR_CDN_DOMAIN/bbt/box2.png","box3": "https://YOUR_CDN_DOMAIN/bbt/box3.png","kline": "https://YOUR_CDN_DOMAIN/bbt/kline.png","av1": "https://YOUR_CDN_DOMAIN/bbt/av1.png","av2": "https://YOUR_CDN_DOMAIN/bbt/av2.png","av3": "https://YOUR_CDN_DOMAIN/bbt/av3.png","av4": "https://YOUR_CDN_DOMAIN/bbt/av4.png","av5": "https://YOUR_CDN_DOMAIN/bbt/av5.png","av6": "https://YOUR_CDN_DOMAIN/bbt/av6.png","hs1": "https://YOUR_CDN_DOMAIN/bbt/hs1.png","hs2": "https://YOUR_CDN_DOMAIN/bbt/hs2.png","hs3": "https://YOUR_CDN_DOMAIN/bbt/hs3.png","stage": "https://YOUR_CDN_DOMAIN/bbt/stage.png","park": "https://YOUR_CDN_DOMAIN/bbt/park.png"};
+  "store": "https://YOUR_CDN_DOMAIN/bbt/store.png","hall": "https://YOUR_CDN_DOMAIN/bbt/hall.png","market": "https://YOUR_CDN_DOMAIN/bbt/market.png","harbor": "https://YOUR_CDN_DOMAIN/bbt/harbor.png","box1": "https://YOUR_CDN_DOMAIN/bbt/box1.png","box2": "https://YOUR_CDN_DOMAIN/bbt/box2.png","box3": "https://YOUR_CDN_DOMAIN/bbt/box3.png","kline": "https://YOUR_CDN_DOMAIN/bbt/kline.png","av1": "https://YOUR_CDN_DOMAIN/bbt/av1.png","av2": "https://YOUR_CDN_DOMAIN/bbt/av2.png","av3": "https://YOUR_CDN_DOMAIN/bbt/av3.png","av4": "https://YOUR_CDN_DOMAIN/bbt/av4.png","av5": "https://YOUR_CDN_DOMAIN/bbt/av5.png","av6": "https://YOUR_CDN_DOMAIN/bbt/av6.png","hs1": "https://YOUR_CDN_DOMAIN/bbt/hs1.png","hs2": "https://YOUR_CDN_DOMAIN/bbt/hs2.png","hs3": "https://YOUR_CDN_DOMAIN/bbt/hs3.png","stage": "https://YOUR_CDN_DOMAIN/bbt/stage.png","park": "https://YOUR_CDN_DOMAIN/bbt/park.png","parkbg": "https://YOUR_CDN_DOMAIN/bbt/parkbg.png"};
 
 /* ---- 内联 SVG 插画 ---- */
 function iconMuseum(){
@@ -8611,18 +8611,36 @@ const BOOT_LAW = '<div class="boot-law">适龄提示 8+ · 本游戏适合 8 周
    平台审核要求启动可见健康忠告，所以先弹一次（每次冷启动一次，进程内不重复打扰）。
    账号只做身份与云备份绑定：连不上后端（体验包没有备案域名）时全部回落到本机身份，
    绝不把玩家挡在门外——单机存档永远是主档。 */
-const ACC_KEY = 'bbt_acc';        /* 本机记住的名号 / 暗号摘要 / 云 token */
+const ACC_KEY = 'bbt_acc';        /* 本机账号表：名号 → 暗号摘要（可存多个号） */
 const WXID_KEY = 'bbt_wxid';      /* 微信快捷登录在本机的稳定身份 */
+const ACC_MAX = 8;                /* 名号上限，和顶栏宽度对齐 */
 let APP_LAW_OK = false;           /* 本次启动是否已点掉忠告 */
-let BOOT_ACC_NAME = '';           /* 登录用的名号 → 预填开局表单 */
+let BOOT_ACC_NAME = '';           /* 登录/注册用的名号 → 开局表单直接沿用，不再问第二遍 */
 
 function accHash(s){
   let h = 2166136261;
   for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return ('0000000' + h.toString(16)).slice(-8);
 }
-function accGet(){ try{ return JSON.parse(localStorage.getItem(ACC_KEY) || 'null') || {}; }catch(e){ return {}; } }
-function accSet(o){ try{ localStorage.setItem(ACC_KEY, JSON.stringify(o)); }catch(e){} }
+/* 账号表结构：{ n: 上次登录的名号, list: { 名号: {h, at} }, wxid }
+   旧版只存单个 {n,h}，读到就顺手迁进 list —— 老玩家的号不会凭空消失。 */
+function accGet(){
+  let o = null;
+  try{ o = JSON.parse(localStorage.getItem(ACC_KEY) || 'null'); }catch(e){}
+  if(!o || typeof o !== 'object') o = {};
+  if(!o.list || typeof o.list !== 'object') o.list = {};
+  if(o.n && o.h && !o.list[o.n]) o.list[o.n] = { h: o.h, at: o.at || Date.now() };
+  return o;
+}
+function accPut(o){ try{ localStorage.setItem(ACC_KEY, JSON.stringify(o)); }catch(e){} }
+function accFind(nm){ const o = accGet(); return (o.list && o.list[nm]) || null; }
+function accUse(nm, rec){
+  const o = accGet();
+  if(rec) o.list[nm] = rec;
+  o.n = nm; o.h = (o.list[nm] && o.list[nm].h) || '';
+  o.at = Date.now();
+  accPut(o);
+}
 
 function lawHTML(){
   /* 一句一行：13px 字在 298px 宽里每行约 22 字，两句挤一段会被断成
@@ -8652,14 +8670,46 @@ function lawOk(){
   openLaunch();
 }
 
-function launchMsg(t){ const m = document.getElementById('launch-msg'); if(m) m.textContent = t || ''; }
+function byId(id){ return (document.byId ? document.byId(id) : document.getElementById(id)); }
+function launchMsg(t){
+  /* 两个面板各有一条提示位，写的时候一起写：切面板不会把刚说的错话丢掉 */
+  ['launch-msg', 'reg-msg'].forEach(function(id){
+    const m = byId(id);
+    if(m) m.textContent = t || '';
+  });
+}
+
+function panelTo(which){
+  const lg = document.getElementById('lg-login'), rg = document.getElementById('lg-reg');
+  if(lg) lg.classList.toggle('hide', which !== 'login');
+  if(rg) rg.classList.toggle('hide', which !== 'reg');
+  launchMsg('');
+}
+
+/* 注册是单独一屏：登录屏只负责「已有名号」，注册屏负责「开新号」 */
+function toReg(){
+  const a = accGet(), r = document.getElementById('reg-name');
+  if(r && !r.value && a.n) r.value = a.n;
+  ['reg-pass', 'reg-pass2'].forEach(function(id){
+    const e = document.getElementById(id); if(e) e.value = '';
+  });
+  panelTo('reg');
+}
+function toLogin(){
+  const r = document.getElementById('reg-name'), n = document.getElementById('acc-name');
+  if(n && r && r.value.trim()) n.value = r.value.trim();
+  const e = document.getElementById('acc-pass'); if(e) e.value = '';
+  panelTo('login');
+}
 
 function openLaunch(){
   const a = accGet();
   const nm = document.getElementById('acc-name');
-  if(nm && a.n) nm.value = a.n;
+  if(nm && a.n && !nm.value) nm.value = a.n;
   const p = document.getElementById('launch');
   if(p) p.classList.remove('hide');
+  const pw = document.getElementById('acc-pass'); if(pw) pw.value = '';
+  panelTo('login');
   document.body.style.overflow = 'hidden';
 }
 
@@ -8675,24 +8725,43 @@ function launchDone(name){
   bootStart();
 }
 
-/* 名号 + 暗号：本机注册/登录。同名同暗号=登录，换名号=注册新账号（本机只记最近一个） */
-function accGo(){
-  const nmEl = document.getElementById('acc-name'), pwEl = document.getElementById('acc-pass');
-  const nm = ((nmEl && nmEl.value) || '').trim();
-  const pw = ((pwEl && pwEl.value) || '').trim();
-  if(nm.length < 2){ launchMsg('名号至少 2 个字'); return; }
+function fieldVal(id){
+  const e = byId(id);
+  return ((e && e.value) || '').trim();
+}
+
+/* 登录：只认已经注册过的名号，绝不静默给人新建（否则「登录」等于「注册」，
+   名号打错一个字母就多出一个空号，存档也跟着飘） */
+function doLogin(){
+  const nm = fieldVal('acc-name'), pw = fieldVal('acc-pass');
+  if(nm.length < 2){ launchMsg('先填名号'); return; }
+  if(nm.length > ACC_MAX){ launchMsg('名号最多 ' + ACC_MAX + ' 个字'); return; }
   if(pw.length < 6){ launchMsg('暗号至少 6 位'); return; }
-  const a = accGet(), h = accHash(pw);
-  if(a.n && a.n === nm){
-    if(a.h && a.h !== h){ launchMsg('暗号不对，再试一次'); return; }
-    launchMsg('欢迎回来，' + nm);
-    cloudAuth('login', nm, pw);
-    launchDone(nm);
+  const rec = accFind(nm);
+  if(!rec){ launchMsg('这台手机没有「' + nm + '」，点下面去注册'); return; }
+  if(rec.h && rec.h !== accHash(pw)){ launchMsg('暗号不对，再试一次'); return; }
+  accUse(nm, null);
+  cloudAuth('login', nm, pw);
+  launchMsg('');
+  launchDone(nm);
+}
+
+/* 注册：名号 + 暗号 + 再输一遍；重名直接劝回登录屏 */
+function doReg(){
+  const nm = fieldVal('reg-name'), pw = fieldVal('reg-pass'), pw2 = fieldVal('reg-pass2');
+  if(nm.length < 2){ launchMsg('名号至少 2 个字'); return; }
+  if(nm.length > ACC_MAX){ launchMsg('名号最多 ' + ACC_MAX + ' 个字'); return; }
+  if(pw.length < 6){ launchMsg('暗号至少 6 位'); return; }
+  if(pw !== pw2){ launchMsg('两次暗号不一样'); return; }
+  if(accFind(nm)){
+    const n = document.getElementById('acc-name'); if(n) n.value = nm;
+    panelTo('login');           /* panelTo 会清提示，先切再说话 */
+    launchMsg('「' + nm + '」已经注册过，直接登录');
     return;
   }
-  accSet({ n: nm, h: h, wxid: a.wxid || '', at: Date.now() });
-  launchMsg('已注册「' + nm + '」');
+  accUse(nm, { h: accHash(pw), at: Date.now() });
   cloudAuth('register', nm, pw);
+  launchMsg('');
   launchDone(nm);
 }
 
@@ -8719,8 +8788,8 @@ function wxGo(){
         id = 'wx' + accHash(r.code + '|' + Date.now());
         try{ localStorage.setItem(WXID_KEY, id); }catch(e){}
       }
-      const a = accGet();
-      accSet({ n: a.n || '', h: a.h || '', wxid: id, at: Date.now() });
+      const o = accGet();
+      o.wxid = id; accPut(o);
       launchMsg('微信登录成功');
       try{
         const api = globalThis.__cloudApi;
@@ -8810,8 +8879,12 @@ function showBoot(mode, wantSlot){
               (o ? '槽 ' + (i+1) + ' · 覆盖' : '槽 ' + (i+1) + ' · 空') + '</button>';
     });
     document.getElementById('boot-body').innerHTML =
-      '<div class="field"><label>主理人名号 <span class="boot-dice" onclick="bootDice()">懒得想？摇一个</span></label>' +
-        '<input id="boot-name" maxlength="8" value="' + esc(BOOT_ACC_NAME || '陈三宝') + '" autocomplete="off"></div>' +
+      (BOOT_ACC_NAME
+        ? '<div class="field"><label>掌柜名号</label>' +
+            '<div class="boot-who"><span class="who-n">' + esc(BOOT_ACC_NAME) + '</span>' +
+              '<span class="boot-dice" onclick="bootRename()">换名号</span></div></div>'
+        : '<div class="field"><label>主理人名号 <span class="boot-dice" onclick="bootDice()">懒得想？摇一个</span></label>' +
+            '<input id="boot-name" maxlength="8" value="陈三宝" autocomplete="off"></div>') +
       '<div class="field"><label>仓库招牌</label>' +
         '<input id="boot-repo" maxlength="10" value="老城西仓" autocomplete="off">' +
         '<div class="tip">招牌会挂在园区门口，往后赚的钱都算在这块牌子下。名字招牌都预填好了，直接开张也行。</div></div>' +
@@ -8858,15 +8931,19 @@ function bootGender(g){
 const BOOT_NAMES = ['陈三宝','马大器','苏小满','何进宝','秦拾遗','顾掌柜','老猫','阿满'];
 const BOOT_REPOS = ['老城西仓','城南旧货栈','巷口拾光仓','运河边仓库','老门东仓','破晓仓库'];
 function bootDice(){
-  const nm = document.getElementById('boot-name'), rp = document.getElementById('boot-repo');
+  const nm = byId('boot-name'), rp = byId('boot-repo');
   if(nm) nm.value = BOOT_NAMES[Math.floor(Math.random() * BOOT_NAMES.length)];
   if(rp) rp.value = BOOT_REPOS[Math.floor(Math.random() * BOOT_REPOS.length)];
   try{ sfx('rare'); }catch(e){}
 }
 
+/* 换号：回登录屏换一个名号，回来时开局表单会跟着换（不会两处各写一个） */
+function bootRename(){ openLaunch(); }
+
 function bootCommit(){
-  const nmEl = document.getElementById('boot-name'), rpEl = document.getElementById('boot-repo');
-  const nm = (nmEl && nmEl.value || '').trim();
+  const nmEl = byId('boot-name'), rpEl = byId('boot-repo');
+  /* 登录过就用账号名号（表单里那一行是只读的），游客/一键登录才读输入框 */
+  const nm = (nmEl ? (nmEl.value || '') : (BOOT_ACC_NAME || '')).trim();
   const rp = (rpEl && rpEl.value || '').trim();
   if(nm.length < 1){ alert('先给自己起个名号'); try{ nmEl.focus(); }catch(e){} return; }
   if(rp.length < 1){ alert('仓库总得挂块招牌'); try{ rpEl.focus(); }catch(e){} return; }
@@ -8977,7 +9054,11 @@ try{ d.bootGender=bootGender; }catch(e){}
 try{ d.bootPickSlot=bootPickSlot; }catch(e){}
 try{ d.bootResume=bootResume; }catch(e){}
 try{ d.bootSkip=bootSkip; }catch(e){}
-try{ d.accGo=accGo; }catch(e){}
+try{ d.doLogin=doLogin; }catch(e){}
+try{ d.doReg=doReg; }catch(e){}
+try{ d.toReg=toReg; }catch(e){}
+try{ d.toLogin=toLogin; }catch(e){}
+try{ d.bootRename=bootRename; }catch(e){}
 try{ d.appStart=appStart; }catch(e){}
 try{ d.bootStart=bootStart; }catch(e){}
 try{ d.guestGo=guestGo; }catch(e){}
