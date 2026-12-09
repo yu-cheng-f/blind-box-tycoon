@@ -1653,8 +1653,12 @@ function freshState(){
 }
 
 /* ================= V4.2 存档槽位（3 槽）+ 开局立契 ================= */
-const SLOT_KEYS = ['ckpm_slot_1','ckpm_slot_2','ckpm_slot_3'];
-const CUR_KEY  = 'ckpm_cur_slot';
+/* V6.8：存档 key 按身份隔离。SLOT_KEYS 是数组引用，切号时只改元素，
+   rank.js / game.js 等持有同一引用的地方自动跟随；CUR_KEY 必须可写。 */
+const BASE_SLOT_KEYS = ['ckpm_slot_1','ckpm_slot_2','ckpm_slot_3'];
+const SLOT_KEYS = BASE_SLOT_KEYS.slice();
+const BASE_CUR_KEY = 'ckpm_cur_slot';
+let CUR_KEY = BASE_CUR_KEY;
 let BOOT_SLOT = 0, BOOT_GENDER = 'm';
 
 function curSlot(){
@@ -8622,6 +8626,38 @@ function accHash(s){
   for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return ('0000000' + h.toString(16)).slice(-8);
 }
+/* V6.8 存档隔离：切换身份时把 SLOT_KEYS / CUR_KEY 指到该身份专属命名空间。
+   原来所有账号共用 ckpm_slot_1..3，换号开张 newGame() 会直接覆盖上一个人的进度。
+   数组引用不变，所以 rank.js 与 game.js 里读 SLOT_KEYS[curSlot()] 的地方自动跟随。
+   老号首次登录做一次性迁移；新注册号 fresh=true 不迁，避免把别人的档搬给自己。 */
+const NS_MIG_KEY = 'bbt_ns_mig';
+function accSwitch(ns, fresh){
+  ns = String(ns || '');
+  const pfx = ns ? 'ckpm_a_' + accHash(ns) + '_' : '';
+  for(let i = 0; i < SLOT_KEYS.length; i++) SLOT_KEYS[i] = pfx + 'slot_' + (i + 1);
+  CUR_KEY = ns ? pfx + 'cur_slot' : BASE_CUR_KEY;
+  if(!ns) return;
+  let mig = {};
+  try{ mig = JSON.parse(localStorage.getItem(NS_MIG_KEY) || '{}') || {}; }catch(e){ mig = {}; }
+  if(mig[ns]) return;
+  if(!fresh){
+    /* 专属槽全空才搬默认槽，避免覆盖该身份已有的档 */
+    let any = false;
+    try{ any = SLOT_KEYS.some(function(k){ return !!localStorage.getItem(k); }); }catch(e){}
+    if(!any){
+      try{
+        for(let i = 0; i < BASE_SLOT_KEYS.length; i++){
+          const v = localStorage.getItem(BASE_SLOT_KEYS[i]);
+          if(v) localStorage.setItem(SLOT_KEYS[i], v);
+        }
+        const cv = localStorage.getItem(BASE_CUR_KEY);
+        if(cv) localStorage.setItem(CUR_KEY, cv);
+      }catch(e){}
+    }
+  }
+  mig[ns] = 1;
+  try{ localStorage.setItem(NS_MIG_KEY, JSON.stringify(mig)); }catch(e){}
+}
 /* 账号表结构：{ n: 上次登录的名号, list: { 名号: {h, at} }, wxid }
    旧版只存单个 {n,h}，读到就顺手迁进 list —— 老玩家的号不会凭空消失。 */
 function accGet(){
@@ -8640,6 +8676,7 @@ function accUse(nm, rec){
   o.n = nm; o.h = (o.list[nm] && o.list[nm].h) || '';
   o.at = Date.now();
   accPut(o);
+  accSwitch(nm, !!(rec && rec.fresh));
 }
 
 function lawHTML(){
@@ -8759,7 +8796,7 @@ function doReg(){
     launchMsg('「' + nm + '」已经注册过，直接登录');
     return;
   }
-  accUse(nm, { h: accHash(pw), at: Date.now() });
+  accUse(nm, { h: accHash(pw), at: Date.now(), fresh: 1 });
   cloudAuth('register', nm, pw);
   launchMsg('');
   launchDone(nm);
@@ -8790,6 +8827,7 @@ function wxGo(){
       }
       const o = accGet();
       o.wxid = id; accPut(o);
+      accSwitch(id, false);       /* 微信身份也独占一套槽，不与名号账号串档 */
       launchMsg('微信登录成功');
       try{
         const api = globalThis.__cloudApi;
@@ -8803,7 +8841,12 @@ function wxGo(){
 
 function guestGo(msg){
   if(msg) launchMsg(msg);
-  try{ if(!localStorage.getItem(WXID_KEY)) localStorage.setItem(WXID_KEY, 'guest' + accHash(String(Date.now()))); }catch(e){}
+  let gid = '';
+  try{
+    gid = localStorage.getItem(WXID_KEY) || '';
+    if(!gid){ gid = 'guest' + accHash(String(Date.now())); localStorage.setItem(WXID_KEY, gid); }
+  }catch(e){}
+  accSwitch(gid, false);          /* 游客身份也独占一套槽，老游客档一次性迁入 */
   launchDone('');
 }
 

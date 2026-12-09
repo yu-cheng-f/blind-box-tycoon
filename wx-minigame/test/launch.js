@@ -53,8 +53,12 @@ const vis = id => { const e = D.getElementById(id); return !!(e && !e._cls.inclu
 const tx = e => (e && (e._text || e._raw)) || '';
 const clearSave = () => {
   try {
-    ['ckpm_slot_1', 'ckpm_slot_2', 'ckpm_slot_3', 'ckpm_cur_slot', 'bbt_acc', 'bbt_wxid']
+    ['ckpm_slot_1', 'ckpm_slot_2', 'ckpm_slot_3', 'ckpm_cur_slot', 'bbt_acc', 'bbt_wxid', 'bbt_ns_mig']
       .forEach(k => localStorage.removeItem(k));
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf('ckpm_a_') === 0) localStorage.removeItem(k);
+    }
   } catch (e) {}
 };
 function collectText(e) {
@@ -71,7 +75,7 @@ function labels(n, out) {
 }
 function slotName(i) {
   try {
-    const o = JSON.parse(localStorage.getItem('ckpm_slot_' + (i + 1)) || 'null');
+    const o = JSON.parse(localStorage.getItem(SLOT_KEYS[i]) || 'null');
     return (o && o.name) || '';
   } catch (e) { return ''; }
 }
