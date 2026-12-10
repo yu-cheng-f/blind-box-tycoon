@@ -90,7 +90,7 @@ const CLASS_MAP = {
   'boot-sub':  { fontSize: 12, color: C.dim, align: 'center', marginTop: 9, marginBottom: 20 },
   'boot-in':   { gap: 0 },
   'boot-back': { fontSize: 12, color: C.dim, align: 'center', marginTop: 14 },
-  'boot-dice': { fontSize: 11, color: '#c8a05c', align: 'right' },
+  'boot-dice': { fontSize: 11, color: '#c8a05c', align: 'right', hitH: 34 },
   /* 合规：健康游戏忠告 + 适龄提示（开屏底部，弱化但不隐藏） */
   'boot-law':  { fontSize: 10, color: '#c9a24a', align: 'center', marginTop: 14 },
   'boot-law2': { fontSize: 9,  color: C.faint,  align: 'center', marginTop: 4, marginBottom: 4 },
@@ -661,7 +661,7 @@ function createDocument(G) {
       el.children.forEach(function (c) {
         if (c.text != null) { head += c.text; return; }
         if (c._cls && c._cls.indexOf('boot-dice') >= 0) {
-          kids.push(mk('text', { text: textOf(c), fontSize: 11, color: '#c8a05c', align: 'right',
+          kids.push(mk('text', { text: textOf(c), fontSize: 11, color: '#c8a05c', align: 'right', hitH: 34,
             onTap: c._onclick ? function () { tapEl(c); } : null }));
         } else { const n = toNode(c); if (n) kids.push(n); }
       });

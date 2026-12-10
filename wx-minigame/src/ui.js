@@ -347,7 +347,11 @@ function createEngine(canvas) {
     onTouch(x, y) {
       for (let i = hits.length - 1; i >= 0; i--) {
         const n = hits[i];
-        if (x >= n._x && x <= n._x + n._w && y >= n._y && y <= n._y + n._h) {
+        /* V7.0 hitH：纯文本小链接（如「懒得想？摇一个」字号 11）视觉只有十几 px 高，
+           真机手指点不准。命中判定时用 hitH 上下各扩一半，不改布局/绘制。 */
+        const hh = n.s.hitH || n._h;
+        const hy = n._y - (hh - n._h) / 2;
+        if (x >= n._x && x <= n._x + n._w && y >= hy && y <= hy + hh) {
           if (n.s.onTap) { n.s.onTap(); return true; }
         }
       }
