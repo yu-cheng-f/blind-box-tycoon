@@ -122,6 +122,8 @@ const CLASS_MAP = {
   'field':     { gap: 7, marginBottom: 13 },
   'field-lbl': { fontSize: 12, color: C.dim },
   slim:        { marginBottom: 8 },
+  /* 算术验证码题目：比说明文字醒目，矮屏下把上边距压到 2px */
+  'captcha-q': { fontSize: 14, color: C.cash, fontWeight: 'bold', marginTop: 2 },
   /* .field .tip{font-size:11px;color:#7d7361;margin-top:6px} */
   'tip':       { fontSize: 11, color: '#7d7361', marginTop: 6 },
   /* .gender{display:flex;gap:8px} —— 必须横排，否则男/女、三个存档位会竖着堆 */

@@ -34,13 +34,15 @@ function clearAll() {
   for (let i = 0; i < SLOT_KEYS.length; i++) SLOT_KEYS[i] = 'ckpm_slot_' + (i + 1);
 }
 function set(id, v) { const e = shim.document.getElementById(id); if (e) e.value = v; }
-function reg(nm, pw) {
-  toReg(); set('reg-name', nm); set('reg-pass', pw); set('reg-pass2', pw); doReg();
+function reg(ph, pw) {
+  toReg(); set('reg-phone', ph); set('reg-pass', pw); set('reg-pass2', pw);
+  set('reg-code', String(captchaMake())); doReg();
 }
-function login(nm, pw) {
-  toLogin(); set('acc-name', nm); set('acc-pass', pw); doLogin();
+function login(ph, pw) {
+  toLogin(); set('acc-phone', ph); set('acc-pass', pw); doLogin();
 }
 function open(nm) {
+  const nameEl = shim.document.getElementById('boot-name'); if (nameEl) nameEl.value = nm;
   const repo = shim.document.getElementById('boot-repo');
   if (repo) repo.value = nm + '的仓库';
   bootCommit();
@@ -61,7 +63,7 @@ shim.document.body.innerHTML = require(path.join(root, 'src/game/shell.js'));
 (async function () {
   /* --- 1. 新注册两个号，槽 key 必须不同 --- */
   clearAll();
-  reg('张三', '123456');
+  reg('13800138001', '123456');
   const aKeys = SLOT_KEYS.slice();
   ck('1.1 注册后切到账号专属槽', aKeys[0].indexOf('ckpm_a_') === 0, aKeys[0]);
   open('张三');
@@ -69,7 +71,7 @@ shim.document.body.innerHTML = require(path.join(root, 'src/game/shell.js'));
   ck('1.2 A 开张写入专属槽', !!aSave && aSave.name === '张三', aSave && aSave.name);
   const aRaw = localStorage.getItem(aKeys[0]);
 
-  reg('李四', '654321');
+  reg('13900139002', '654321');
   const bKeys = SLOT_KEYS.slice();
   ck('1.3 换号后槽 key 改变', bKeys[0] !== aKeys[0], aKeys[0] + ' / ' + bKeys[0]);
   ck('1.4 B 看不到 A 的档', slot(0) === null, slot(0));
@@ -78,18 +80,18 @@ shim.document.body.innerHTML = require(path.join(root, 'src/game/shell.js'));
   ck('1.6 B 的档落在自己槽', !!slot(0) && slot(0).name === '李四', slot(0) && slot(0).name);
 
   /* --- 2. 重新登录 A，必须读回自己的档 --- */
-  login('张三', '123456');
+  login('13800138001', '123456');
   ck('2.1 登录 A 切回 A 的槽', SLOT_KEYS[0] === aKeys[0], SLOT_KEYS[0]);
   ck('2.2 登录 A 读回 A 的进度', !!slot(0) && slot(0).name === '张三', slot(0) && slot(0).name);
-  login('李四', '654321');
+  login('13900139002', '654321');
   ck('2.3 登录 B 读回 B 的进度', !!slot(0) && slot(0).name === '李四', slot(0) && slot(0).name);
 
   /* --- 3. 老号一次性迁移：默认槽有档，首次登录应搬进专属槽 --- */
   clearAll();
   localStorage.setItem('ckpm_slot_1', JSON.stringify({ name: '老仓主', day: 42, cash: 99999 }));
-  const o = { n: '老仓主', list: { '老仓主': { h: hash('123456'), at: Date.now() } } };
+  const o = { n: '13700137000', list: { '13700137000': { h: hash('123456'), at: Date.now() } } };
   localStorage.setItem('bbt_acc', JSON.stringify(o));
-  login('老仓主', '123456');
+  login('13700137000', '123456');
   ck('3.1 老号登录切到专属槽', SLOT_KEYS[0].indexOf('ckpm_a_') === 0);
   ck('3.2 老档迁入专属槽', !!slot(0) && slot(0).day === 42, slot(0) && slot(0).day);
   ck('3.3 迁移只做一次（原始档仍在）', !!localStorage.getItem('ckpm_slot_1'));
@@ -99,7 +101,7 @@ shim.document.body.innerHTML = require(path.join(root, 'src/game/shell.js'));
   guestGo();
   const guestKeys = SLOT_KEYS.slice();
   ck('4.1 游客切到独立槽', guestKeys[0].indexOf('ckpm_a_') === 0, guestKeys[0]);
-  reg('王五', '123456');
+  reg('13600136003', '123456');
   ck('4.2 注册后不再用游客槽', SLOT_KEYS[0] !== guestKeys[0]);
 
   console.log('\n通过 ' + ok + '，失败 ' + bad);

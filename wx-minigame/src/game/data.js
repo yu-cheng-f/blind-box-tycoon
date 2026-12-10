@@ -8626,6 +8626,24 @@ function accHash(s){
   for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
   return ('0000000' + h.toString(16)).slice(-8);
 }
+/* V6.9 算术验证码：Canvas 小游戏没有图片验证码服务，出一道两位加减法。
+   答案只存在内存，切面板/刷新即换题；防脚本强度有限，但真机可用、不依赖后端。 */
+let CAPTCHA_A = 7, CAPTCHA_B = 5, CAPTCHA_ANS = 12;
+function captchaMake(){
+  const add = Math.random() < 0.6;
+  let a = 2 + Math.floor(Math.random() * 18), b = 1 + Math.floor(Math.random() * 9);
+  if(!add && a < b){ const t = a; a = b; b = t; }
+  CAPTCHA_A = a; CAPTCHA_B = b;
+  CAPTCHA_ANS = add ? a + b : a - b;
+  const e = document.getElementById('reg-captcha');
+  if(e) e.textContent = a + (add ? ' + ' : ' - ') + b + ' = ?';
+  return CAPTCHA_ANS;
+}
+function captchaRefresh(){
+  captchaMake();
+  const e = document.getElementById('reg-code'); if(e) e.value = '';
+}
+function isPhone(v){ return /^1\d{10}$/.test(String(v || '')); }
 /* V6.8 存档隔离：切换身份时把 SLOT_KEYS / CUR_KEY 指到该身份专属命名空间。
    原来所有账号共用 ckpm_slot_1..3，换号开张 newGame() 会直接覆盖上一个人的进度。
    数组引用不变，所以 rank.js 与 game.js 里读 SLOT_KEYS[curSlot()] 的地方自动跟随。
@@ -8723,31 +8741,34 @@ function panelTo(which){
   launchMsg('');
 }
 
-/* 注册是单独一屏：登录屏只负责「已有名号」，注册屏负责「开新号」 */
+/* 注册是单独一屏：登录屏只认手机号+密码，注册屏手机号+密码+算术验证码。
+   掌柜名号不再参与账号身份，开局时单独取，避免"注册问一遍、开局又问一遍"。 */
 function toReg(){
-  const a = accGet(), r = document.getElementById('reg-name');
-  if(r && !r.value && a.n) r.value = a.n;
-  ['reg-pass', 'reg-pass2'].forEach(function(id){
+  const a = accGet();
+  const p = document.getElementById('reg-phone');
+  const pre = /^1\d{10}$/.test(a.n || '') ? a.n : '';
+  if(p && !p.value && pre) p.value = pre;
+  ['reg-pass', 'reg-pass2', 'reg-code'].forEach(function(id){
     const e = document.getElementById(id); if(e) e.value = '';
   });
+  captchaMake();
   panelTo('reg');
 }
 function toLogin(){
-  const r = document.getElementById('reg-name'), n = document.getElementById('acc-name');
-  if(n && r && r.value.trim()) n.value = r.value.trim();
+  const rp = document.getElementById('reg-phone'), n = document.getElementById('acc-phone');
+  if(n && rp && rp.value.trim()) n.value = rp.value.trim();
   const e = document.getElementById('acc-pass'); if(e) e.value = '';
   panelTo('login');
 }
 
 function openLaunch(){
   const a = accGet();
-  const nm = document.getElementById('acc-name');
-  if(nm && a.n && !nm.value) nm.value = a.n;
+  const ph = document.getElementById('acc-phone');
+  if(ph && isPhone(a.n) && !ph.value) ph.value = a.n;
   const p = document.getElementById('launch');
   if(p) p.classList.remove('hide');
   const pw = document.getElementById('acc-pass'); if(pw) pw.value = '';
   panelTo('login');
-  document.body.style.overflow = 'hidden';
 }
 
 function hideLaunch(){
@@ -8756,9 +8777,10 @@ function hideLaunch(){
   document.body.style.overflow = '';
 }
 
-function launchDone(name){
+/* 账号身份（手机号）不写入开局表单：名号是游戏内角色名，注册与角色彻底分开 */
+function launchDone(){
   hideLaunch();
-  BOOT_ACC_NAME = String(name || '').slice(0, 8);
+  BOOT_ACC_NAME = '';
   bootStart();
 }
 
@@ -8767,39 +8789,40 @@ function fieldVal(id){
   return ((e && e.value) || '').trim();
 }
 
-/* 登录：只认已经注册过的名号，绝不静默给人新建（否则「登录」等于「注册」，
-   名号打错一个字母就多出一个空号，存档也跟着飘） */
+/* 登录：只认本机已注册的手机号，绝不静默新建 */
 function doLogin(){
-  const nm = fieldVal('acc-name'), pw = fieldVal('acc-pass');
-  if(nm.length < 2){ launchMsg('先填名号'); return; }
-  if(nm.length > ACC_MAX){ launchMsg('名号最多 ' + ACC_MAX + ' 个字'); return; }
-  if(pw.length < 6){ launchMsg('暗号至少 6 位'); return; }
-  const rec = accFind(nm);
-  if(!rec){ launchMsg('这台手机没有「' + nm + '」，点下面去注册'); return; }
-  if(rec.h && rec.h !== accHash(pw)){ launchMsg('暗号不对，再试一次'); return; }
-  accUse(nm, null);
-  cloudAuth('login', nm, pw);
+  const ph = fieldVal('acc-phone'), pw = fieldVal('acc-pass');
+  if(!isPhone(ph)){ launchMsg('手机号填 11 位数字'); return; }
+  if(pw.length < 6){ launchMsg('密码至少 6 位'); return; }
+  const rec = accFind(ph);
+  if(!rec){ launchMsg('这个手机号还没注册，先去注册'); return; }
+  if(rec.h && rec.h !== accHash(pw)){ launchMsg('密码不对，再试一次'); return; }
+  accUse(ph, null);
+  cloudAuth('login', ph, pw);
   launchMsg('');
-  launchDone(nm);
+  launchDone();
 }
 
-/* 注册：名号 + 暗号 + 再输一遍；重名直接劝回登录屏 */
+/* 注册：手机号 + 密码 + 算术验证码。重号劝回登录屏。 */
 function doReg(){
-  const nm = fieldVal('reg-name'), pw = fieldVal('reg-pass'), pw2 = fieldVal('reg-pass2');
-  if(nm.length < 2){ launchMsg('名号至少 2 个字'); return; }
-  if(nm.length > ACC_MAX){ launchMsg('名号最多 ' + ACC_MAX + ' 个字'); return; }
-  if(pw.length < 6){ launchMsg('暗号至少 6 位'); return; }
-  if(pw !== pw2){ launchMsg('两次暗号不一样'); return; }
-  if(accFind(nm)){
-    const n = document.getElementById('acc-name'); if(n) n.value = nm;
-    panelTo('login');           /* panelTo 会清提示，先切再说话 */
-    launchMsg('「' + nm + '」已经注册过，直接登录');
+  const ph = fieldVal('reg-phone'), pw = fieldVal('reg-pass');
+  const pw2 = fieldVal('reg-pass2'), code = fieldVal('reg-code');
+  if(!isPhone(ph)){ launchMsg('手机号填 11 位数字'); return; }
+  if(pw.length < 6){ launchMsg('密码至少 6 位'); return; }
+  if(pw !== pw2){ launchMsg('两次密码不一样'); return; }
+  if(code !== String(CAPTCHA_ANS)){
+    launchMsg('验证码算错了，点题目换一题'); captchaMake(); return;
+  }
+  if(accFind(ph)){
+    const n = document.getElementById('acc-phone'); if(n) n.value = ph;
+    panelTo('login');
+    launchMsg('这个手机号已经注册过，直接登录');
     return;
   }
-  accUse(nm, { h: accHash(pw), at: Date.now(), fresh: 1 });
-  cloudAuth('register', nm, pw);
+  accUse(ph, { h: accHash(pw), at: Date.now(), fresh: 1 });
+  cloudAuth('register', ph, pw);
   launchMsg('');
-  launchDone(nm);
+  launchDone();
 }
 
 /* 后台把本地账号同步到云端（成功才有 token，供云存档用）。
@@ -8922,12 +8945,9 @@ function showBoot(mode, wantSlot){
               (o ? '槽 ' + (i+1) + ' · 覆盖' : '槽 ' + (i+1) + ' · 空') + '</button>';
     });
     document.getElementById('boot-body').innerHTML =
-      (BOOT_ACC_NAME
-        ? '<div class="field"><label>掌柜名号</label>' +
-            '<div class="boot-who"><span class="who-n">' + esc(BOOT_ACC_NAME) + '</span>' +
-              '<span class="boot-dice" onclick="bootRename()">换名号</span></div></div>'
-        : '<div class="field"><label>主理人名号 <span class="boot-dice" onclick="bootDice()">懒得想？摇一个</span></label>' +
-            '<input id="boot-name" maxlength="8" value="陈三宝" autocomplete="off"></div>') +
+      '<div class="field"><label>掌柜名号 <span class="boot-dice" onclick="bootDice()">懒得想？摇一个</span></label>' +
+        '<input id="boot-name" maxlength="8" value="陈三宝" autocomplete="off">' +
+        '<div class="tip">这是仓库里的称呼，与登录手机号无关，往后随时能改。</div></div>' +
       '<div class="field"><label>仓库招牌</label>' +
         '<input id="boot-repo" maxlength="10" value="老城西仓" autocomplete="off">' +
         '<div class="tip">招牌会挂在园区门口，往后赚的钱都算在这块牌子下。名字招牌都预填好了，直接开张也行。</div></div>' +
@@ -8986,7 +9006,7 @@ function bootRename(){ openLaunch(); }
 function bootCommit(){
   const nmEl = byId('boot-name'), rpEl = byId('boot-repo');
   /* 登录过就用账号名号（表单里那一行是只读的），游客/一键登录才读输入框 */
-  const nm = (nmEl ? (nmEl.value || '') : (BOOT_ACC_NAME || '')).trim();
+  const nm = (nmEl ? (nmEl.value || '') : '').trim();
   const rp = (rpEl && rpEl.value || '').trim();
   if(nm.length < 1){ alert('先给自己起个名号'); try{ nmEl.focus(); }catch(e){} return; }
   if(rp.length < 1){ alert('仓库总得挂块招牌'); try{ rpEl.focus(); }catch(e){} return; }
@@ -9098,6 +9118,8 @@ try{ d.bootPickSlot=bootPickSlot; }catch(e){}
 try{ d.bootResume=bootResume; }catch(e){}
 try{ d.bootSkip=bootSkip; }catch(e){}
 try{ d.doLogin=doLogin; }catch(e){}
+try{ d.captchaRefresh=captchaRefresh; }catch(e){}
+try{ d.captchaMake=captchaMake; }catch(e){}
 try{ d.doReg=doReg; }catch(e){}
 try{ d.toReg=toReg; }catch(e){}
 try{ d.toLogin=toLogin; }catch(e){}

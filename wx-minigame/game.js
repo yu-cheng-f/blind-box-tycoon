@@ -270,6 +270,9 @@ if (H < 640) {
   M['launch-tag'].marginBottom = 8;
   M['launch-msg'].fontSize = 10;
   M['launch-guest'].marginTop = 4;
+  /* V6.9 注册多了一格算术验证码，320×568 上再把字段间距压 20px */
+  M['field'].gap = 5;
+  M['slim'].marginBottom = 5;
 }
 
 /* ---------- V6.6 登录屏底图：园区全景铺满整屏，虚化压暗当底 ----------

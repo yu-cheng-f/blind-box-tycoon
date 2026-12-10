@@ -117,77 +117,89 @@ function slotName(i) {
   const lt = collectText(launchBody);
   ck('2.7 登录屏不放小人/建筑热区', lt.indexOf('park-me') < 0 && lt.indexOf('hot-') < 0);
 
-  /* ---- 3. 登录：没注册过的名号不许直接进 ---- */
-  D.getElementById('acc-name').value = 'A';
+  /* ---- 3. 登录：没注册过的手机号不许直接进 ---- */
+  D.getElementById('acc-phone').value = 'A';
   D.getElementById('acc-pass').value = '123456';
   globalThis.doLogin();
-  ck('3.1 名号太短被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('名号') >= 0);
+  ck('3.1 手机号格式错误被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('手机号') >= 0);
 
-  D.getElementById('acc-name').value = '沈万三';
+  D.getElementById('acc-phone').value = '13800138000';
   D.getElementById('acc-pass').value = '123';
   globalThis.doLogin();
-  ck('3.2 暗号太短被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('暗号') >= 0);
+  ck('3.2 密码太短被拦', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('密码') >= 0);
 
   D.getElementById('acc-pass').value = '888888';
   globalThis.doLogin();
-  ck('3.3 未注册的名号不能登录（登录≠注册）',
+  ck('3.3 未注册的手机号不能登录（登录≠注册）',
     vis('launch') && tx(D.getElementById('launch-msg')).indexOf('去注册') >= 0, tx(D.getElementById('launch-msg')));
 
   /* ---- 4. 注册是单独一屏 ---- */
   globalThis.toReg();
   ck('4.1 点「去注册」切到注册面板', vis('lg-reg') && !vis('lg-login'),
     'login=' + vis('lg-login') + ' reg=' + vis('lg-reg'));
-  ck('4.2 注册面板有确认暗号这一格', !!D.getElementById('reg-pass2'));
+  ck('4.2 注册面板有确认密码与验证码', !!D.getElementById('reg-pass2') && !!D.getElementById('reg-code') && !!D.getElementById('reg-captcha'));
   ck('4.3 注册面板有回登录的入口', labels(shim.toNode(D.getElementById('lg-reg')), []).join('|').indexOf('去登录') >= 0);
 
-  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-phone').value = '13800138000';
   D.getElementById('reg-pass').value = '888888';
   D.getElementById('reg-pass2').value = '8888888';
   globalThis.doReg();
-  ck('4.4 两次暗号不一致被拦', vis('lg-reg') && tx(D.getElementById('reg-msg')).indexOf('不一样') >= 0,
+  ck('4.4 两次密码不一致被拦', vis('lg-reg') && tx(D.getElementById('reg-msg')).indexOf('不一样') >= 0,
     tx(D.getElementById('reg-msg')));
 
-  /* ---- 5. 注册成功 → 开局界面，名号不再问第二遍 ---- */
+  /* ---- 4.5 验证码算错被拦 ---- */
   D.getElementById('reg-pass2').value = '888888';
+  D.getElementById('reg-code').value = '999';
+  globalThis.doReg();
+  ck('4.5 验证码算错被拦', vis('lg-reg') && tx(D.getElementById('reg-msg')).indexOf('验证码') >= 0,
+    tx(D.getElementById('reg-msg')));
+
+  /* ---- 5. 注册成功 → 开局单独取名号 ---- */
+  const ans = globalThis.captchaMake();
+  D.getElementById('reg-code').value = String(ans);
   globalThis.doReg();
   ck('5.1 注册后进入选档/定名', !vis('launch') && vis('boot'));
-  ck('5.2 开局表单不再有第二个名号输入框', D.getElementById('boot-body').innerHTML.indexOf('boot-name') < 0);
-  ck('5.3 开局表单显示账号名号（只读一行）', collectText(D.getElementById('boot-body')).indexOf('沈万三') >= 0);
+  ck('5.2 开局表单有独立名号输入框', D.getElementById('boot-body').innerHTML.indexOf('boot-name') >= 0);
+  ck('5.3 开局表单不带手机号', collectText(D.getElementById('boot-body')).indexOf('13800138000') < 0);
 
+  const nameEl = D.getElementById('boot-name');
+  if(nameEl) nameEl.value = '沈万三';
   globalThis.bootCommit();
-  ck('5.4 开张用的就是账号名号', slotName(0) === '沈万三', slotName(0));
+  ck('5.4 开张用的是开局自己取的名号', slotName(0) === '沈万三', slotName(0));
   ck('5.5 开张后离开开局界面', !vis('boot'));
 
-  /* ---- 6. 重名注册被劝回登录 ---- */
+  /* ---- 6. 重号注册被劝回登录 ---- */
   clearSave();
   globalThis.appStart(); globalThis.lawOk();
   globalThis.toReg();
-  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-phone').value = '13800138000';
   D.getElementById('reg-pass').value = '888888';
   D.getElementById('reg-pass2').value = '888888';
+  D.getElementById('reg-code').value = String(globalThis.captchaMake());
   globalThis.doReg();
   ck('6.1 先注册一个号', !vis('launch'));
 
   globalThis.openLaunch();
   globalThis.toReg();
-  D.getElementById('reg-name').value = '沈万三';
+  D.getElementById('reg-phone').value = '13800138000';
   D.getElementById('reg-pass').value = '123456';
   D.getElementById('reg-pass2').value = '123456';
+  D.getElementById('reg-code').value = String(globalThis.captchaMake());
   globalThis.doReg();
-  ck('6.2 同名再注册被劝回登录面板', vis('lg-login') && !vis('lg-reg'), 'login=' + vis('lg-login'));
+  ck('6.2 同手机号再注册被劝回登录面板', vis('lg-login') && !vis('lg-reg'), 'login=' + vis('lg-login'));
   ck('6.3 提示文案说明已注册', tx(D.getElementById('launch-msg')).indexOf('已经注册') >= 0,
     tx(D.getElementById('launch-msg')));
-  ck('6.4 名号已带进登录面板', D.getElementById('acc-name').value === '沈万三');
+  ck('6.4 手机号已带进登录面板', D.getElementById('acc-phone').value === '13800138000');
 
-  /* ---- 7. 登录：错暗号拒绝，对暗号放行 ---- */
+  /* ---- 7. 登录：错密码拒绝，对密码放行 ---- */
   D.getElementById('acc-pass').value = '999999';
   globalThis.doLogin();
-  ck('7.1 错暗号被拒并提示', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('暗号不对') >= 0,
+  ck('7.1 错密码被拒并提示', vis('launch') && tx(D.getElementById('launch-msg')).indexOf('密码不对') >= 0,
     tx(D.getElementById('launch-msg')));
 
   D.getElementById('acc-pass').value = '888888';
   globalThis.doLogin();
-  ck('7.2 对暗号放行', !vis('launch') && vis('boot'));
+  ck('7.2 对密码放行', !vis('launch') && vis('boot'));
 
   /* ---- 8. 一键登录成功 ---- */
   clearSave();

@@ -77,13 +77,16 @@ CASES.forEach(function (cs) {
   const compact = cs.h < 640;
   const backup = compact
     ? { gap: CLASS_MAP['launch-in'].gap, fsz: CLASS_MAP['launch-logo'].fontSize,
-        mb: CLASS_MAP['launch-logo'].marginBottom, tmb: CLASS_MAP['launch-tag'].marginBottom }
+        mb: CLASS_MAP['launch-logo'].marginBottom, tmb: CLASS_MAP['launch-tag'].marginBottom,
+        fgap: CLASS_MAP['field'].gap, smb: CLASS_MAP['slim'].marginBottom }
     : null;
   if (compact) {
     CLASS_MAP['launch-in'].gap = 6;
     CLASS_MAP['launch-logo'].fontSize = 19;
     CLASS_MAP['launch-logo'].marginBottom = 2;
     CLASS_MAP['launch-tag'].marginBottom = 8;
+    CLASS_MAP['field'].gap = 5;
+    CLASS_MAP['slim'].marginBottom = 5;
   }
 
   ['login', 'reg'].forEach(function (panel) {
@@ -110,6 +113,8 @@ CASES.forEach(function (cs) {
     CLASS_MAP['launch-logo'].fontSize = backup.fsz;
     CLASS_MAP['launch-logo'].marginBottom = backup.mb;
     CLASS_MAP['launch-tag'].marginBottom = backup.tmb;
+    CLASS_MAP['field'].gap = backup.fgap;
+    CLASS_MAP['slim'].marginBottom = backup.smb;
   }
 });
 
