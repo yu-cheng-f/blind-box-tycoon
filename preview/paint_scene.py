@@ -57,7 +57,8 @@ def draw_banner(img, d, n):
         fp = os.path.join(IMG_DIR, src + '.png')
     if os.path.exists(fp):
         im = Image.open(fp).convert('RGB')
-        sc = max(Wp / im.width, Hp / im.height)
+        # 网页版 .banner img{transform:scale(1.22)}：先放大 22% 再 cover
+        sc = max(Wp / im.width, Hp / im.height) * 1.22
         im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))))
         left = (im.width - Wp) // 2
         top = (im.height - Hp) // 2
@@ -138,69 +139,99 @@ def draw_home(img, d, n):
 
 
 def draw_park(img, d, n):
-    """园区页：大图 cover + 左上标题 + 建筑热区胶囊 + 广场小人。"""
+    """园区页：满宽出血大图 cover + 左上标题 + 建筑热区 + 广场小人（名字牌与人同块）。"""
     x, y, w, h = n['x'], n['y'], n['w'], n['h']
     src = (n.get('src') or '').split('/')[-1].rsplit('.', 1)[0]
     fp = os.path.join(IMG_DIR, src + '.jpg')
     if not os.path.exists(fp):
         fp = os.path.join(IMG_DIR, src + '.png')
-    _cover_paste(img, fp, x, y, w, h)
-    # 左上标题
+    # ---- cover：自己算 ox/oy/dw/dh，热区必须钉在图上而不是容器上 ----
+    Wp, Hp = max(1, int(round(w * S))), max(1, int(round(h * S)))
+    ox, oy, dw, dh = x, y, w, h
+    if os.path.exists(fp) and Wp > 2 and Hp > 2:
+        im = Image.open(fp).convert('RGB')
+        sc = max(Wp / im.width, Hp / im.height)
+        im2 = im.resize((max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))), Image.LANCZOS)
+        dw = im2.width / S; dh = im2.height / S
+        ox = x + (w - dw) / 2.0; oy = y + (h - dh) / 2.0
+        left = int(round((im2.width - Wp) / 2)); top = int(round((im2.height - Hp) / 2))
+        img.paste(im2.crop((left, top, left + Wp, top + Hp)), (int(round(x * S)), int(round(y * S))))
+    # 左上标题渐变
+    grad_h = int(62 * S)
+    for i in range(grad_h):
+        a = int(255 * 0.78 * (1 - i / max(1, grad_h - 1)))
+        d.line([(int(x * S), int(y * S) + i), (int((x + w) * S), int(y * S) + i)], fill=(8, 6, 4, a))
     if n.get('title'):
-        f = font(15, True)
-        d.text((int((x + 12) * S), int((y + 9) * S)), n['title'], font=f, fill=(230, 225, 214, 255))
+        d.text((int((x + 12) * S), int((y + 8) * S)), n['title'], font=font(15, True), fill=(230, 225, 214, 255))
     if n.get('sub'):
-        f = font(10, False)
-        d.text((int((x + 12) * S), int((y + 30) * S)), n['sub'], font=f, fill=(191, 180, 156, 255))
-    # 热区胶囊（坐标来自 dump 的 hots）
+        d.text((int((x + 12) * S), int((y + 28) * S)), n.get('sub') or '', font=font(10, False), fill=(191, 180, 156, 255))
+    # 建筑热区胶囊（钉在 cover 后的图上）
     for hx in (n.get('hots') or []):
-        cx = x + w * hx['x'] / 100.0
-        cy = y + h * hx['y'] / 100.0
+        cx = ox + dw * hx['x'] / 100.0
+        cy = oy + dh * hx['y'] / 100.0
         f1 = font(11, True); f2 = font(8, False)
         tw = max(d.textlength(hx['name'], font=f1), d.textlength(hx.get('desc', ''), font=f2)) / S
-        bw = max(74, tw + 18); bh = 34
+        bw = max(78, tw + 18); bh = 34
         bx = max(x + 2, min(x + w - bw - 2, cx - bw / 2))
         by = max(y + 2, min(y + h - bh - 2, cy - bh / 2))
         bgc = (226, 216, 190, 158) if hx.get('lock') else (238, 228, 201, 224)
         d.rounded_rectangle([int(bx * S), int(by * S), int((bx + bw) * S), int((by + bh) * S)],
-                            radius=4 * S, fill=bgc, outline=(150, 125, 80, 107), width=S)
+                            radius=4 * S, fill=bgc, outline=(150, 125, 80, 107), width=max(1, S))
         d.text((int((bx + bw / 2) * S - d.textlength(hx['name'], font=f1) / 2), int((by + 5) * S)),
                hx['name'], font=f1, fill=(74, 61, 40, 255))
         d.text((int((bx + bw / 2) * S - d.textlength(hx.get('desc', ''), font=f2) / 2), int((by + 20) * S)),
                hx.get('desc', ''), font=f2, fill=(138, 122, 92, 255))
-    # 小人：全身立绘（透明底，等比缩放），脚下投影，名字牌压头顶
+    # ---- 广场小人：名字牌 + 112px 立绘 + 椭圆影子，整块定位，名字绝不可能和人分家 ----
     me = n.get('me')
     if me:
-        mx = x + w * me['x'] / 100.0; my = y + h * me['y'] / 100.0
         av = (me.get('avatar') or '').split('/')[-1].rsplit('.', 1)[0]
         avfp = os.path.join(IMG_DIR, av + '.png')
-        ih = 76
-        iw = 40
+        ih = 112.0
+        iw = 51.0
         if os.path.exists(avfp):
             _im = Image.open(avfp)
-            iw = max(24, min(96, ih * _im.width / _im.height))
-        bx = max(x + 2, min(x + w - iw - 2, mx - iw / 2))
-        by = max(y + 2, min(y + h - ih - 2, my - ih))
-        cx0 = bx + iw / 2
-        # 脚下投影
-        d.ellipse([int((cx0 - 16) * S), int((by + ih - 5) * S), int((cx0 + 16) * S), int((by + ih + 3) * S)],
-                  fill=(0, 0, 0, 90))
-        if os.path.exists(avfp) and av:
-            _paste_rgba(img, avfp, bx, by, iw, ih)
-        else:
-            d.ellipse([int((cx0 - 15) * S), int((by + ih - 35) * S), int((cx0 + 15) * S), int((by + ih - 5) * S)],
-                      fill=(216, 180, 92, 230))
+            iw = max(28.0, min(110.0, ih * _im.width / _im.height))
+        name = me.get('name') or ''
         f = font(9, False)
-        tw = d.textlength(me.get('name', ''), font=f)
-        d.text((int((cx0) * S - tw / 2), int(by * S)), me.get('name', ''), font=f, fill=(240, 230, 207, 255))
+        nameW = max(iw * 0.5, d.textlength(name, font=f) / S + 14)
+        nameH, gapN = 15.0, 4.0
+        meH = nameH + gapN + ih
+        cx = max(60, min(w - 60, (ox + dw * me['x'] / 100.0) - x)) + x
+        anchor = oy + dh * me['y'] / 100.0
+        top = max(y + 2, min(y + h - meH - 8, anchor - meH))
+        imgTop = top + nameH + gapN
+        # 椭圆影子
+        d.ellipse([int((cx - 20) * S), int((imgTop + ih - 8.5) * S),
+                   int((cx + 20) * S), int((imgTop + ih + 0.5) * S)], fill=(0, 0, 0, 92))
+        # 立绘
+        if os.path.exists(avfp):
+            sc2 = min(iw * S / _im.width, ih * S / _im.height)
+            im3 = _im.convert('RGBA').resize(
+                (max(1, int(round(_im.width * sc2))), max(1, int(round(_im.height * sc2)))), Image.LANCZOS)
+            img.paste(im3, (int(round((cx - im3.width / S / 2) * S)), int(round(imgTop * S))), im3)
+        else:
+            d.ellipse([int((cx - 18) * S), int((imgTop + ih - 70) * S),
+                       int((cx + 18) * S), int((imgTop + ih - 34) * S)], fill=(216, 180, 92, 230))
+        # 名字牌
+        d.rounded_rectangle([int((cx - nameW / 2) * S), int(top * S),
+                             int((cx + nameW / 2) * S), int((top + nameH) * S)],
+                            radius=7 * S, fill=(12, 9, 6, 217), outline=(106, 90, 72, 255), width=max(1, S))
+        d.text((int(cx * S - d.textlength(name, font=f) / 2), int((top + nameH / 2 - 5.5) * S)),
+               name, font=f, fill=(230, 225, 214, 255))
 
 
 def main():
     img = Image.new('RGB', (W * S, H * S), (26, 21, 16))
     d = ImageDraw.Draw(img, 'RGBA')
     over = []
+    nav_done = False
     for n in D['boot']:
         x, y, w, h = n['x'], n['y'], n['w'], n['h']
+        # 底部导航前先把它上方的场景内容裁掉：真机 game.js 是用 clipTop/clipH 裁的，
+        # 预览里不裁就会出现"滚动内容从导航底下透出来"的假象。
+        if (not nav_done) and n['t'] == 'row' and w > 300 and h < 80 and (H - 60) <= y <= (H - 2):
+            d.rectangle([0, int(y * S), W * S, H * S], fill=(28, 21, 12, 255))
+            nav_done = True
         if n['t'] == 'banner':
             draw_banner(img, d, n)
             continue

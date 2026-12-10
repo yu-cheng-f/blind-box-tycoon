@@ -776,6 +776,8 @@ function openBox(bi){
     if(L0.pity) ST.dud = 0;                                   /* 这一箱已经吃过转运，清零重计 */
   }
   b.opened = true; S.boxUsed = (S.boxUsed||0) + 1;
+  /* 包裹语种子：同一箱每次重绘取同一句（价格+天数+累计箱数），不会闪变 */
+  const ps = (b.price || 0) + ':' + S.day + ':' + (S.unboxCount || 0);
   /* 新手引导：拆完第一箱就收尾，战利品弹窗关掉后再亮「第一笔生意成了」 */
   if(TUT.on && TUT.i === 3){ TUT.i = 4; try{ saveGame(); }catch(e){} }
   S.unboxCount = (S.unboxCount||0) + 1;   /* V3.9 修复：累计拆箱从未累加，导致成就/人才/地图解锁全部卡死 */
@@ -787,6 +789,7 @@ function openBox(bi){
     sfx('bad');
     flash('开箱 · ' + costTxt, itemArt({a:'emptybox'}) +
       '<div class="big" style="color:#d98a76">空包裹</div><p class="sub center">除了填充泡沫什么都没有，快递单也泡过水。</p>' +
+      packLine(ps) +
       '<button class="btn" onclick="closeMask()">认了</button>');
     renderAll(); return;
   }
@@ -798,6 +801,7 @@ function openBox(bi){
     flash('开箱 · ' + costTxt, itemArt(L) +
       '<div class="big">普通杂物</div><div class="center" style="font-size:15px">' + L.name + '</div>' +
       '<p class="sub center" style="font-style:italic">「' + (DEX_STORY[L.name] || '没什么价值，但好歹能换口水钱。') + '」</p>' +
+      packLine(ps) +
       '<div class="center sub">直接出售 +' + money(gain) + '</div>' +
       '<button class="btn" onclick="closeMask()">收下</button>');
     dexDiscover(L.name, '驿站包裹'); commCheck(); achCheck(); renderAll(); return;
@@ -814,6 +818,7 @@ function openBox(bi){
     flash('开箱 · ' + costTxt, itemArt({a:cat.a, photo:cat.photo}) +
       '<div class="big" style="color:#d98a76">残次品</div><div class="center" style="font-size:15px">' + cat.items[0] + ' · 损坏</div>' +
       '<p class="sub center">运输途中磕了碰了。原样出手只值个零头，找师傅修一修，兴许还能摆上柜台。</p>' +
+      packLine(ps) +
       '<div class="center sub">残件出手 +' + money(resale) + ' · 修补 ' + money(fee) + '，约 ' + Math.round(repairRate()*100) + '% 修得回来</div>' +
       '<button class="btn" onclick="brokenSellNow()">原样贱卖 +' + money(resale) + '</button>' +
       '<button class="btn ghost" onclick="brokenRepair()" ' + (S.money < fee ? 'disabled' : '') + '>' +
@@ -835,6 +840,7 @@ function openBox(bi){
       '<div class="center" style="font-size:15px">' + nm + '</div>' +
       (isPrint ? '<p class="sub center">落款印着「' + p.painter + '」，但油墨是新的。</p>'
                : '<p class="sub center">做工不差，可惜是新货做旧。</p>') +
+      packLine(ps) +
       '<div class="center sub">直接出售 +' + money(gain) + '</div>' +
       '<button class="btn" onclick="closeMask()">收下</button>');
     dexDiscover(nm, '驿站包裹'); commCheck(); achCheck(); renderAll(); return;
@@ -862,7 +868,7 @@ function openBox(bi){
   if(gradeIdx >= 4){ sfx('rare'); if(navigator.vibrate) navigator.vibrate([0,30,60,30]); }
   else if(gradeIdx >= 2){ sfx('win'); if(navigator.vibrate) navigator.vibrate(18); }
   else { sfx('coin'); if(navigator.vibrate) navigator.vibrate(10); }
-  collectModal({ name, base, art, from:'包裹开箱', src:'courier',
+  collectModal({ name, base, art, from:'包裹开箱', src:'courier', scene: packLine(ps),
     gradeTag:'<span style="color:' + gd.c + ';border-color:' + gd.c + '" class="tag">' + gd.n + '</span>', meta });
   commCheck(); achCheck(); renderAll();
 }
@@ -1605,6 +1611,12 @@ function banner(key,title,sub){
   const t = MAPS[S.map] && MAPS[S.map].theme;
   const f = t && t.bannerFilter ? ' style="filter:' + t.bannerFilter + '"' : '';
   return '<div class="banner"><img src="'+IMG[key]+'" alt=""'+f+'><div class="cap"><b>'+title+'</b><span>'+sub+'</span></div></div>';
+}
+/* 拍卖行的场景语：进门先给一句现场感（AUCTION_SCENES 之前是死数据，从没上过屏）。
+   按"天数+地图"取值，同一天反复进出都是同一句，换天/换图才换。 */
+function aucSceneLine(){
+  const t = sceneOf(AUCTION_SCENES, S.day + '|' + S.map);
+  return t ? '<p class="sub" style="font-style:italic;color:#8e8474;margin:-4px 2px 10px;line-height:1.65">' + t + '</p>' : '';
 }
 
 /* ================= 状态 ================= */
@@ -3381,6 +3393,19 @@ const AUCTION_SCENES = [
   '地上有拖拽的痕迹，上一位买家翻得很急。',
   '角落里漏着风，纸箱上的标签被吹得翘起来。'
 ];
+/* PACK_SCENES / AUCTION_SCENES 在旧版里定义了却从没被任何界面用过（纯死数据）。
+   这里补上取值函数：按种子取句，同一箱包裹每次重绘都是同一句，不会闪变。 */
+function sceneOf(arr, seed){
+  if(!arr || !arr.length) return '';
+  let h = 0; const s = String(seed == null ? '' : seed);
+  for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return arr[h % arr.length];
+}
+/* 开箱弹窗里的"包裹语"：一行斜体小字，交代这箱东西是怎么到你手上的 */
+function packLine(seed){
+  const t = sceneOf(PACK_SCENES, seed);
+  return t ? '<p class="sub center" style="color:#8e8474;font-style:italic;margin:7px 6px 0;line-height:1.6">' + t + '</p>' : '';
+}
 /* 场景横幅的日常描写：按天轮换，让每天画面不一样 */
 const SCENE_SUBS = {
   courier:['黄昏 · 无人认领的包裹堆到了门口','天刚亮 · 第一批件还没卸完','午后 · 风扇转着，纸箱上有只苍蝇','落雨 · 门口的箱子得往里挪挪'],
@@ -3642,6 +3667,7 @@ function collectModal(o){
     '<div class="center">' + (o.gradeTag || '<span class="tag y">' + o.name + '</span>') + '</div>' +
     '<div class="center" style="font-size:15px;margin-top:4px"><b>' + o.name + '</b></div>' +
     (o.meta || '') +
+    (o.scene || '') +
     '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' +
       ((uq && uq.story) || loreOf(o.name) || '来历不明，但摸着有年头。') + '」</p>' +
     (uq
@@ -7361,11 +7387,16 @@ function rollDailyEvent(){
 }
 
 /* ---- 天降包裹雨：事件弹窗 → 天降免费包裹 → 点按接住计数 → 一口气当场拆开 ---- */
+/* 包裹雨状态。game.js 的 RainFX 要在每帧判断"雨是否还在下"（isActive/done），
+   但它是闭包变量，外面 typeof 拿不到 —— 早期 d.RAIN 只导出了一次 null 快照，
+   于是 isActive() 永远是 false，spawn() 进去就 return：遮罩起来了、倒计时在走，
+   天上一颗包裹都不掉。这里统一走 setRain 写一份到 globalThis，双端看同一个对象。 */
 let RAIN = null;
+function setRain(v){ RAIN = v; try { globalThis.RAIN = v; } catch(e) {} }
 function startBoxRain(){
   if(RAIN) return;
   if(S.money >= RAIN_CASH_MAX) return;   /* 双保险：绕过事件池也不会触发 */
-  RAIN = { caught:0, phase:'wait' };
+  setRain({ caught:0, phase:'wait' });
   $('#rainStage').innerHTML =
     '<div class="rain-announce">' +
       '<div style="font-size:26px;letter-spacing:6px;color:#e6e1d6">拆</div>' +
@@ -7444,7 +7475,7 @@ function rainEnd(){
     '<button class="btn" onclick="rainOpen()">一口气拆开 ×' + n + '</button>';
 }
 function rainQuit(){ rainClose(); }        /* 中途关闭 = 放弃本次，接到的作废重开局可再触发 */
-function rainClose(){ $('#rainMask').classList.add('hide'); RAIN = null; }
+function rainClose(){ $('#rainMask').classList.add('hide'); setRain(null); }
 function rainOpen(){
   if(!RAIN || !RAIN.caught){ rainClose(); return; }
   const n = RAIN.caught;
@@ -8478,6 +8509,7 @@ function renderAuction(){
     const _to = aucTutPrepare();   /* V4.76：入口卡直接写明拍什么，不再含糊说「一场小的」 */
     $('#scene-auction').innerHTML =
       banner('auction','仓库拍卖行', '临时开了一场 · 人不多') +
+      aucSceneLine() +
       mapToggleBar() +
       aucResultCard() +
       '<div class="card"><h3>老陈今天出手一件货 <span class="tag y">教学场</span></h3>' +
@@ -8493,6 +8525,7 @@ function renderAuction(){
     const pre = (S.day || 1) < AUCTION_START_DAY;
     $('#scene-auction').innerHTML =
       banner('auction','仓库拍卖行', sceneSub('auction')) +
+      aucSceneLine() +
       mapToggleBar() +
       aucResultCard() +
       (pre
@@ -8511,6 +8544,7 @@ function renderAuction(){
   const left = S.offers.filter(o => !o.used).length;
   $('#scene-auction').innerHTML =
     banner('auction', m.name + ' · 拍卖会', m.desc) +
+    aucSceneLine() +
     mapToggleBar() +
     aucResultCard() +
     '<div class="card notice"><h3>鉴定风险 <span class="tag">公示</span></h3>' +
@@ -9667,12 +9701,16 @@ try{ d.PPRE=PPRE; }catch(e){}
 try{ d.PRIO=PRIO; }catch(e){}
 try{ d.PROBES=PROBES; }catch(e){}
 try{ d.R=R; }catch(e){}
-try{ d.RAIN=RAIN; }catch(e){}
+try{ d.setRain=setRain; d.RAIN=RAIN; }catch(e){}
 try{ d.RAIN_CASH_MAX=RAIN_CASH_MAX; }catch(e){}
 try{ d.RELIC=RELIC; }catch(e){}
 try{ d.ROLE_META=ROLE_META; }catch(e){}
 try{ d.RULES=RULES; }catch(e){}
 try{ d.S=S; }catch(e){}
+/* S 在 newGame 里是整体替换（S = freshState()），导出的 d.S 只是个旧快照。
+   跨模块/自动化要读实时状态，统一走 getS()，别再去读 globalThis.S。 */
+function getS(){ return S; }
+try{ d.getS=getS; }catch(e){}
 try{ d.SAVE_KEY=SAVE_KEY; }catch(e){}
 try{ d.SCENE_NAMES=SCENE_NAMES; }catch(e){}
 try{ d.SCENE_SUBS=SCENE_SUBS; }catch(e){}

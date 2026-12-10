@@ -435,12 +435,32 @@ function frame(ts) {
   });
   const navOn = !hasCls(navEl, 'navhide');
   const navNode = navOn ? cachedNode(navEl) : null;
-  const sceneTop = y;
-  const sceneH = H - sceneTop - (navNode ? navNode._h || 58 : 10);
+  /* 导航先排一次：sceneH 要用它的真实高度。以前这里是 navNode._h || 58，
+     首帧 nav 还没排过就是 0，场景区被算成整屏高，内容直接画到导航底下
+     （「我的」页经营档案和四个标签叠在一起就是这个）。 */
+  if (navNode) engine.layout(navNode, W);
+  const navH = navNode ? (navNode._h || 58) : 10;
+  /* 返回条（子场景顶部的「‹ 返回园区」）是文档流里的第一个块，不是浮层。
+     之前它被当成 overlay 画在 sceneTop 上，进子场景第一屏内容被它盖掉 40 多像素。
+     网页版 .backbar{position:sticky;margin:-14px -14px 10px}，占位在自己的流里，
+     所以这里先排它、拿到真实高度，再把场景起点往下推。 */
+  let backH = 0;
+  if (!hasCls(backEl, 'hide')) {
+    const bb0 = cachedNode(backEl);
+    engine.layout(bb0, W);
+    backH = bb0._h + 10;                       /* margin-bottom:10 */
+  }
+  const sceneTop = y + backH;
+  const sceneH = H - sceneTop - navH;
   if (sceneEl) {
     if (sceneEl.attrs.id !== lastSceneId) { lastSceneId = sceneEl.attrs.id; scrollY[lastSceneId] = 0; }
     const sr = cachedNode(sceneEl);
     loadImages(sr);
+    /* 把可见高度交给场景树：园区大图靠它算"吃掉剩余空间"的真实高度
+       （网页版 height:calc(100dvh - 300px) 的等价物），而不是写死 300。 */
+    sr.s._availH = sceneH;
+    /* 先排一次拿到真实高度，再决定滚动上限（不然 maxScroll 用的是上一帧的高度） */
+    engine.layout(sr, W);
     maxScroll = Math.max(0, sr._h - sceneH);
     scrollY[lastSceneId] = Math.min(curScroll(), maxScroll);
     engine.drawRoot(sr, -curScroll(), sceneTop, sceneH);
@@ -455,17 +475,19 @@ function frame(ts) {
   }
   if (!hasCls(backEl, 'hide')) {
     const bb = cachedNode(backEl);
-    engine.drawRoot(bb, sceneTop);
+    engine.drawRoot(bb, y);
   }
   if (navNode) {
-    engine.drawRoot(navNode, H - (navNode._h || 58));
+    engine.drawRoot(navNode, H - navH);
   }
 
-  /* 全屏覆盖层：教程提示 / 包裹雨 / 弹层（弹层清掉下层命中防穿透） */
+  /* 全屏覆盖层：教程提示 / 包裹雨 / 弹层。
+     三者都是全屏遮罩，必须在画自己之前清掉下层命中——否则遮罩看着盖住了，
+     手指点下去还是会点到下面的建筑/导航（"点哪都没反应或者莫名跳页"多半是这里）。 */
+  if (tutOn || rainOn || maskOn) engine.getHits().length = 0;
   if (tutOn) { const tn = cachedNode(tutEl); engine.mask(tn); loadImages(tn); }
   if (rainOn) { const rn = cachedNode(rainEl); engine.mask(rn); loadImages(rn); }
   if (maskOn) {
-    engine.getHits().length = 0;               /* 遮罩盖住全场，下层按钮不再可点 */
     const box = cachedNode(el('mask-box'));
     engine.mask(box);
     loadImages(box);

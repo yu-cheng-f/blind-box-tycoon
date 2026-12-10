@@ -213,7 +213,10 @@ const CLASS_MAP = {
   'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
   'me-chip':   { dir: 'row', gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
   'close':     { width: 380, marginTop: 8, padding: 11, align: 'center' },
-  'backbar':   { dir: 'row', gap: 8, padding: 11, marginBottom: 10 },
+  /* .backbar{display:flex;padding:11px 14px;margin:-14px -14px 10px;border-bottom:1px solid}
+     左右 14 与 #app 对齐，底 10；margin 负值靠 game.js 把它顶到屏幕最上沿 */
+  'backbar':   { dir: 'row', gap: 8, alignItems: 'center', paddingY: 11, paddingX: 14, marginBottom: 10,
+                 bg: 'rgba(19,19,18,.96)', borderColor: C.line, borderBottom: true },
   'pbar':      { height: 7, borderRadius: 4, bg: '#26241f', marginTop: 4, marginBottom: 10 },
   'pbtn':      { dir: 'row', gap: 8, marginTop: 10, padding: 14, borderColor: C.line, borderWidth: 1 },
   'skbtn':     { padding: 8, marginTop: 6, borderRadius: 8, borderColor: C.line, borderWidth: 1, fontSize: 11 },
@@ -725,8 +728,11 @@ function createDocument(G) {
         });
       })(el);
       return mk('park', {
-        borderRadius: 0, _src: src, title: title, sub: sub, hots: hots, me: me
-        /* height 不设：ui.js 按屏幕高度算（网页版 calc(100dvh - 300px)） */
+        borderRadius: 0, _src: src, title: title, sub: sub, hots: hots, me: me,
+        /* .park-wrap{margin:0 -14px 10px}：满宽出血 + 底 10。
+           bleed 让 layoutCol 按屏幕宽排、左移一个 section 内边距，左右顶到屏边。 */
+        bleed: true, marginBottom: 10, fillH: true
+        /* height 不设：ui.js 先按 calc(100dvh - 300px) 估，再由 fillH 吃满剩余高度 */
       }, []);
     }
 
@@ -967,11 +973,12 @@ function createDocument(G) {
     const isRow = S.dir === 'row' || String(S.display || '').indexOf('flex') >= 0;
     const isHeader = el.tag === 'header';
     const isNav = el.tag === 'nav';
-    /* 场景页左右留白（网页版 main 有 12px 边距），否则卡片直接贴屏幕边 */
-    if (el.tag === 'section' && !S.paddingX) Object.assign(S, { paddingX: 12 });
+    /* 场景页左右留白：网页版 #app{padding:14px}，header/section 都在这个 14px 里，
+       不是 12。差这 2px 会让横幅、卡片、底栏都窄一圈，整页比网页版"缩"。 */
+    if (el.tag === 'section' && !S.paddingX) Object.assign(S, { paddingX: 14 });
     if (isHeader) {
       Object.assign(S, { dir: 'row', justify: 'between', alignItems: 'bottom',
-        paddingX: 12, paddingBottom: 10, marginBottom: 10, borderColor: C.line, borderBottom: true });
+        paddingX: 14, paddingBottom: 10, marginBottom: 10, borderColor: C.line, borderBottom: true });
       /* 顶栏 .snd 胶囊禁止文字折行：否则 26px 高的按钮被折成两行、撑到 74px */
       (function markNowrap(ns) { ns.forEach(function (k) {
         if (k.t === 'btn' && k.s && k.s.borderRadius === 20) k.s.nowrap = true;
@@ -1005,7 +1012,11 @@ function createDocument(G) {
         }
       }
     }
-    if (isNav) Object.assign(S, { dir: 'row', justify: 'between', gap: 0, padding: 8 });
+    /* nav{background:rgba(33,28,21,.62);border-top:1px solid rgba(58,50,38,.55);
+           backdrop-filter:blur(6px)} —— 没有底板的话，滚动内容从标签底下透出来，
+           底栏像是"浮在字上面"。 */
+    if (isNav) Object.assign(S, { dir: 'row', justify: 'between', gap: 0, padding: 8,
+      bg: 'rgba(33,28,21,.86)', borderColor: 'rgba(58,50,38,.55)', borderTop: true });
     const kind = S.grid ? 'grid' : (isRow || isHeader || isNav ? 'row' : 'col');
     const cn = mk(kind, S, kids);
     if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };

@@ -41,10 +41,23 @@ function createEngine(canvas) {
     for (const seg of String(str).split('\n')) {
       let line = '';
       for (const tk of tokensOf(seg)) {
-        if (ctx.measureText(line + tk).width > maxW && line) { out.push(line); line = tk; }
+        /* 避头标点：，。、；：？！）】》这类不能出现在行首。
+           放不下时宁可让它挤在上一行末尾（轻微超宽），
+           也好过"……为大箱" / "，残货更狠" 这种逗号打头的行。 */
+        const noHead = /^[，。、；：？！）】》」』…·]$/.test(tk);
+        if (ctx.measureText(line + tk).width > maxW && line && !noHead) { out.push(line); line = tk; }
         else line += tk;
       }
       out.push(line);
+    }
+    /* 防孤字：末行只剩一个字（"…剩 25" + "天"）时，从上一行借一个字下来。
+       中文折行最容易出这种"天"字独占一行的难看尾巴，顶栏小字尤其明显。 */
+    if (out.length > 1) {
+      const last = out[out.length - 1], prev = out[out.length - 2];
+      if (last.length === 1 && prev.length >= 3) {
+        out[out.length - 2] = prev.slice(0, -1);
+        out[out.length - 1] = prev.slice(-1) + last;
+      }
     }
     return out;
   }
@@ -94,6 +107,32 @@ function createEngine(canvas) {
         buf += tk; cur += w;
       }
       push(buf, s);
+    }
+    return fixWidow(lines);
+  }
+  /* 防孤字：末行只剩一个字（"…剩 25" + "天"）就让上一行分一个字下来。
+     中文折行最容易出这种"天"字独占一行的难看尾巴，168px 的顶栏小字尤其明显。
+     放在 wrap 之后单独做，是因为 rlines 可能来自不同构造路径，统一在出口修一遍。 */
+  function fixWidow(lines) {
+    if (!lines || lines.length < 2) return lines;
+    const lastLine = lines[lines.length - 1];
+    const lastTxt = lastLine.map(function (x) { return x.t; }).join('').trim();
+    if (lastTxt.length > 1 || lastLine.length !== 1 || lastLine[0].chip) return lines;
+    const prev = lines[lines.length - 2];
+    for (let i = prev.length - 1; i >= 0; i--) {
+      const sg = prev[i];
+      if (sg.chip || sg.t.length < 2) continue;
+      /* 按"最后一个空格之后"整块搬：把「25 天」一起挪走，
+         别把数字拆成「剩 2」+「5 天」这种更难看的东西。 */
+      const sp = sg.t.lastIndexOf(' ');
+      if (sp > 0 && sp < sg.t.length - 1) {
+        lastLine[0].t = sg.t.slice(sp + 1) + lastLine[0].t;
+        sg.t = sg.t.slice(0, sp + 1);
+      } else {
+        lastLine[0].t = sg.t.slice(-1) + lastLine[0].t;
+        sg.t = sg.t.slice(0, -1);
+      }
+      break;
     }
     return lines;
   }
@@ -258,14 +297,35 @@ function createEngine(canvas) {
     let y = py;
     const g = n.s.gap != null ? n.s.gap : 8;   /* 兄弟间距取父的 gap，不能取子自己的 */
     for (const c of n.c) {
-      layoutNode(c, innerW);
-      c._x = px + alignX(c, innerW);
+      /* bleed：网页版 .park-wrap/.backbar 是 margin:0 -14px 的满宽出血块，
+         流式布局里按屏幕宽排、左移一个内边距，左右顶到屏边（不再缩在 12px 里）。 */
+      const bl = !!(c.s && c.s.bleed);
+      layoutNode(c, bl ? W : innerW);
+      c._x = bl ? -px : px + alignX(c, innerW);
       c._y = y + (c.s.margin || 0);
-      /* marginBottom 之前被整段忽略，网页版的 .field/.boot-sub 间距全靠它 */
-      y = c._y + c._h + (c.s.marginBottom || 0) + g;
+      /* 间距 = marginBottom 与 gap 取大，不叠加。
+         网页版是纯块流，兄弟间距只由 margin-bottom 决定；旧代码 mb+gap 双重相加，
+         .banner(12) 后面变成 20、.park-strip(10) 后面变成 18，整页比网页版松一圈。 */
+      const mb = c.s.marginBottom != null ? c.s.marginBottom : g;
+      y = c._y + c._h + Math.max(mb, g);
     }
     n._w = maxW; n._h = y + py - (n.c.length ? g : 0) + py;
     if (n.s.height != null) n._h = n.s.height;
+    /* fillH：网页版园区图是 height:calc(100dvh - 300px)，本质是"吃掉剩下的高度"。
+       头栏高度和屏幕比例一变，固定 300 就会多留一截黑边（或压到导航）。
+       这里在排完之后让标记了 fillH 的子节点二次分配剩余高度，重排一次让兄弟跟上。 */
+    if (n.s._availH) {
+      const fi = n.c.findIndex(function (c) { return c.s && c.s.fillH; });
+      if (fi >= 0) {
+        const c = n.c[fi];
+        const rest = n._h - py * 2 - c._h;                       /* 其它兄弟 + 间距 */
+        const target = n.s._availH - py * 2 - rest;
+        if (target > 240 && Math.abs(target - c._h) > 0.5) {
+          c._h = target; c.s.height = target;
+          layoutCol(n, maxW);
+        }
+      }
+    }
   }
   function layoutNode(n, maxW) {
     n._w = maxW;
@@ -298,6 +358,7 @@ function createEngine(canvas) {
       const wantW = maxW - px * 2;
       if (n._lw !== wantW) { n.s._rlines = null; n._lw = wantW; }
       if (!n.s._rlines) n.s._rlines = wrapRich(n.s.segs, wantW);
+      else n.s._rlines = fixWidow(n.s._rlines);
       let fsMax = n.s.fontSize || 14;
       (n.s.segs || []).forEach(function (s) { if (s.fs > fsMax) fsMax = s.fs; });
       n.s._lh = Math.round(fsMax * 1.5);
@@ -376,6 +437,11 @@ function createEngine(canvas) {
       ctx.fillStyle = n.s.borderColor || '#4a3f2e';
       ctx.fillRect(n._x, n._y + n._h - 1, n._w, 1);
     }
+    /* 顶边线：网页版 nav{border-top:1px solid rgba(58,50,38,.55)} */
+    if (n.s.borderTop) {
+      ctx.fillStyle = n.s.borderColor || '#4a3f2e';
+      ctx.fillRect(n._x, n._y, n._w, 1);
+    }
   }
   function rr(x, y, w, hh, r) {
     if (!r) { ctx.rect(x, y, w, hh); return; }
@@ -402,6 +468,10 @@ function createEngine(canvas) {
       if (op < 1) ctx.globalAlpha = _pa;
       return;
     }
+    /* .btn:disabled{opacity:.38;filter:grayscale(.5)}：光降透明度还是亮红一片，
+       看着像能点。再把饱和度压下去，才真的是"这个按钮现在不能按"。 */
+    const _gray = n.t === 'btn' && n.s.disabled;
+    if (_gray) { try { if (ctx.filter !== undefined) ctx.filter = 'grayscale(.55)'; } catch (e) {} }
     box(n);
     if (n.t === 'text' || n.t === 'btn') {
       ctx.font = fontOf(n);
@@ -421,9 +491,13 @@ function createEngine(canvas) {
          旧实现只收 btn，这类文字节点 onTap 永远收不到点击——"点了没反应"。 */
       if (n.s.onTap) hits.push(n);
       else if (n.t === 'btn' && !n.s.disabled) hits.push(n);
+      if (_gray) { try { ctx.filter = 'none'; } catch (e) {} }
     } else if (n.t === 'rich') {
       const px = padX(n), py = padY(n);
       const lh = n.s._lh || 21;
+      /* 画之前再修一次孤字：rlines 可能在别处被重建（不同构造路径），
+         出口统一处理，保证上屏的最后一版一定是修过的。 */
+      if (n.s._rlines) n.s._rlines = fixWidow(n.s._rlines);
       const lines = n.s._rlines || [];
       ctx.textBaseline = 'top';
       lines.forEach(function (parts, i) {
@@ -513,7 +587,9 @@ function createEngine(canvas) {
       const img = n.s._img;
       if (img && (img.width || img.naturalWidth)) {
         const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
-        const sc = Math.max(w / iw, hh / ih);
+        /* 网页版 .banner img{transform:scale(1.22)}：图先在框里放大 22% 再 cover，
+           边缘裁得更狠，画面更"近"；不放大看起来像缩在框里的一块小图。 */
+        const sc = Math.max(w / iw, hh / ih) * 1.22;
         const dw = iw * sc, dh = ih * sc;
         try { ctx.drawImage(img, x + (w - dw) / 2, y + (hh - dh) / 2, dw, dh); } catch (e) {}
       }
@@ -555,30 +631,34 @@ function createEngine(canvas) {
     rr(x, y, w, hh, 0); ctx.clip();
     ctx.fillStyle = '#1c150c'; ctx.fillRect(x, y, w, hh);
     const img = n.s._img;
+    /* V7.5：热区/小人的百分比坐标必须钉在"cover 之后的图"上，不是容器上。
+       网页版 layoutPark 就是这么算的（ox/oy/dw/dh），图比容器宽时按容器宽算会整体偏。 */
+    let ox = x, oy = y, dw = w, dh = hh;
     if (img && (img.width || img.naturalWidth)) {
       const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
       const sc = Math.max(w / iw, hh / ih);
-      const dw = iw * sc, dh = ih * sc;
-      try { ctx.drawImage(img, x + (w - dw) / 2, y + (hh - dh) / 2, dw, dh); } catch (e) {}
+      dw = iw * sc; dh = ih * sc;
+      ox = x + (w - dw) / 2; oy = y + (hh - dh) / 2;
+      try { ctx.drawImage(img, ox, oy, dw, dh); } catch (e) {}
     }
     /* 左上标题带一层向下的暗渐变，保证白字压在图上也读得清 */
     const tg = ctx.createLinearGradient ? ctx.createLinearGradient(x, y, x, y + 62) : null;
     if (tg && tg.addColorStop) { tg.addColorStop(0, 'rgba(8,6,4,.78)'); tg.addColorStop(1, 'rgba(8,6,4,0)'); }
     ctx.fillStyle = tg || 'rgba(8,6,4,.4)'; ctx.fillRect(x, y, w, 62);
     ctx.textBaseline = 'top';
-    if (n.s.title) { ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#e6e1d6'; ctx.fillText(n.s.title, x + 12, y + 9); }
-    if (n.s.sub) { ctx.font = '10px sans-serif'; ctx.fillStyle = '#bfb49c'; ctx.fillText(n.s.sub, x + 12, y + 30); }
+    if (n.s.title) { ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#e6e1d6'; ctx.fillText(n.s.title, x + 12, y + 8); }
+    if (n.s.sub) { ctx.font = '10px sans-serif'; ctx.fillStyle = '#bfb49c'; ctx.fillText(n.s.sub, x + 12, y + 28); }
 
     /* 建筑热区：网页版 .hot 是米色半透明小胶囊，translate(-50%,-50%) 钉在百分比坐标。
        先算每块宽高，再画，同时登记命中（onTap 来自逻辑层 parkTap）。 */
     const hots = n.s.hots || [];
     hots.forEach(function (h) {
-      const cx = x + w * h.x / 100, cy = y + hh * h.y / 100;
+      const cx = ox + dw * h.x / 100, cy = oy + dh * h.y / 100;
       ctx.font = 'bold 11px sans-serif';
       let tw = ctx.measureText(h.name).width;
       ctx.font = '8px sans-serif';
-      const dw = ctx.measureText(h.desc).width;
-      const bw = Math.max(74, Math.max(tw, dw) + 18), bh = 34;
+      const dw2 = ctx.measureText(h.desc).width;
+      const bw = Math.max(78, Math.max(tw, dw2) + 18), bh = 34;
       const bx = Math.max(x + 2, Math.min(x + w - bw - 2, cx - bw / 2));
       const by = Math.max(y + 2, Math.min(y + hh - bh - 2, cy - bh / 2));
       ctx.save();
@@ -591,48 +671,62 @@ function createEngine(canvas) {
       ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = h.lock ? '#7a6a4c' : '#4a3d28';
       ctx.fillText(h.name, bx + (bw - tw) / 2, by + 5);
       ctx.font = '8px sans-serif'; ctx.fillStyle = '#8a7a5c';
-      ctx.fillText(h.desc, bx + (bw - dw) / 2, by + 20);
+      ctx.fillText(h.desc, bx + (bw - dw2) / 2, by + 20);
       if (h.onTap) hits.push({ _x: bx, _y: by, _w: bw, _h: bh, s: { onTap: h.onTap, hitH: bh + 8 } });
     });
 
-    /* 广场小人：脚底锚在 (x%,y%)，头顶显示名号 */
+    /* 广场小人：网页版是 .park-me（列：名字牌 / 112px 立绘 / 椭圆影子）整体
+       translateX(-50%) 定位，脚底锚在 (45%,54%)。名字和人是同一个盒子，
+       所以这里也必须先算"整块"的顶边，再在块内排名字和立绘，绝不各算各的。 */
     if (n.s.me) {
       const me = n.s.me;
-      const mx = x + w * me.x / 100, my = y + hh * me.y / 100;
       const img = n.s._meImg;
-      /* V7.3：全身立绘（透明底）按真实宽高比直接叠在园景上，脚下椭圆投影。
-         高度取园图的一小部分（约 76），宽按图片比例算；加载失败才退回头像圆棋子。 */
-      let ih = 76, iw = 40;
-      if (img && img.width && img.height) { iw = ih * img.width / img.height; }
-      iw = Math.max(24, Math.min(96, iw));
-      const bx = Math.max(x + 2, Math.min(x + w - iw - 2, mx - iw / 2));
-      const by = Math.max(y + 2, Math.min(y + hh - ih - 2, my - ih));
-      const cx0 = bx + iw / 2;
-      /* 脚下投影 */
-      ctx.fillStyle = 'rgba(0,0,0,.36)';
-      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(cx0, by + ih - 2, Math.min(18, iw * 0.42), 5, 0, 0, Math.PI * 2)
-        : ctx.arc(cx0, by + ih - 2, 8, 0, Math.PI * 2);
-      ctx.fill();
-      if (me.avatar && img) {
-        /* 全身立绘：等比绘制，不裁圆形 */
-        try { ctx.drawImage(img, bx, by, iw, ih); } catch (e) {}
-      } else if (me.avatar && n.s._meImg) {
-        ctx.fillStyle = 'rgba(216,180,92,.9)';
-        ctx.beginPath(); ctx.arc(cx0, by + ih - 20, 15, 0, Math.PI * 2); ctx.fill();
-      } else {
-        ctx.fillStyle = 'rgba(216,180,92,.9)';
-        ctx.beginPath(); ctx.arc(cx0, by + ih - 20, 15, 0, Math.PI * 2); ctx.fill();
+      const ih = 112;                              /* .park-me img{height:112px} */
+      let iw = 51;
+      if (img && (img.width || img.naturalWidth) && (img.height || img.naturalHeight)) {
+        iw = ih * (img.width || img.naturalWidth) / (img.height || img.naturalHeight);
       }
-      /* 名字牌：深底小胶囊，压在头顶 */
+      iw = Math.max(28, Math.min(110, iw));
       ctx.font = '9px sans-serif';
-      const nw = Math.min(iw + 22, ctx.measureText(me.name).width + 14);
-      ctx.fillStyle = 'rgba(12,9,6,.85)';
-      rr(cx0 - nw / 2, by - 2, nw, 16, 7); ctx.fill();
+      const nameTxt = String(me.name || '');
+      const nameW = Math.max(iw * 0.5, ctx.measureText(nameTxt).width + 14);   /* padding:1px 7px */
+      const nameH = 15, gapN = 4;                                             /* 名字牌/名字与图间隔 */
+      const meH = nameH + gapN + ih;                                          /* 整块高度 */
+      /* 水平中心：网页版 clamp 在 [60, w-60] 之间，用的是容器宽（.park-wrap） */
+      const cx0 = Math.max(60, Math.min(w - 60, (ox + dw * me.x / 100) - x)) + x;
+      const anchorY = oy + dh * me.y / 100;
+      const top = Math.max(y + 2, Math.min(y + hh - meH - 8, anchorY - meH));
+      const imgTop = top + nameH + gapN;
+
+      /* 脚下椭圆影子（.me-shadow 40×9，压住图脚 -4px） */
+      ctx.fillStyle = 'rgba(0,0,0,.36)';
+      ctx.beginPath();
+      if (ctx.ellipse) ctx.ellipse(cx0, imgTop + ih - 4, 20, 4.5, 0, 0, Math.PI * 2);
+      else ctx.arc(cx0, imgTop + ih - 4, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (img && (img.width || img.naturalWidth)) {
+        try { ctx.drawImage(img, cx0 - iw / 2, imgTop, iw, ih); } catch (e) {}
+      } else {
+        /* 立绘还没加载完：先给个同尺寸的暖色圆，别让位置空着（加载完下一帧就换上） */
+        ctx.fillStyle = 'rgba(216,180,92,.9)';
+        ctx.beginPath(); ctx.arc(cx0, imgTop + ih - 34, 18, 0, Math.PI * 2); ctx.fill();
+      }
+      /* 名字牌（.park-me i：9px、padding 1px 7px、radius 7、边框 #6a5a48） */
+      ctx.save();
+      rr(cx0 - nameW / 2, top, nameW, nameH, 7);
+      ctx.fillStyle = 'rgba(12,9,6,.85)'; ctx.fill();
       ctx.strokeStyle = '#6a5a48'; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = '#e6e1d6'; ctx.textAlign = 'center';
-      ctx.fillText(me.name, cx0, by + 2);
-      ctx.textAlign = 'left';
-      if (me.onTap) hits.push({ _x: bx - 4, _y: by, _w: iw + 8, _h: ih, s: { onTap: me.onTap, hitH: ih + 10 } });
+      ctx.restore();
+      ctx.textBaseline = 'middle';
+      ctx.font = '9px sans-serif'; ctx.fillStyle = '#e6e1d6'; ctx.textAlign = 'center';
+      ctx.fillText(nameTxt, cx0, top + nameH / 2 + 0.5);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      /* 命中区覆盖整块（名字也能点），不用再分两处 */
+      if (me.onTap) hits.push({
+        _x: cx0 - nameW / 2, _y: top, _w: nameW, _h: meH,
+        s: { onTap: me.onTap, hitH: meH + 10 }
+      });
     }
     ctx.restore();
   }

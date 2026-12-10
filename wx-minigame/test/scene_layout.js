@@ -88,6 +88,17 @@ globalThis.switchTab('hall'); pump(6);
   ck('2.1 园区大图容器已布局', !!r && r.width > 0, r && JSON.stringify(r));
   ck('2.2 园区大图满宽（>=340），不是方形小图', !!r && r.width >= 340, r && r.width);
   ck('2.3 园区大图高度按屏幕算（>=460，网页版 min-height），不是 340 方', !!r && r.height >= 460, r && r.height);
+  /* V7.5：.park-wrap{margin:0 -14px 10px} 是满宽出血，不是缩在 14px 里 */
+  ck('2.4 园区大图左右出血到屏边（left<=0 且宽>=屏宽-2）',
+     !!r && r.left <= 0.5 && r.width >= 388, r && (r.left + ' / ' + r.width));
+  /* 用 fillH 吃满剩余高度：底部提示条要落在导航上方，页面不留大片黑 */
+  /* 导航按钮的真实矩形（命中表可能被教程层清过，直接读布局矩形更稳） */
+  const navBtnEl = D.getElementById('bnav') && D.getElementById('bnav').querySelector('button');
+  const nb = navBtnEl && navBtnEl._rect;
+  ck('2.5 底部导航停在屏幕底（top >= 780）', !!nb && nb.top >= 780, nb && nb.top);
+  ck('2.6 园区图底边不压到导航（底 <= 导航顶）',
+     !!r && !!nb && (r.top + r.height) <= nb.top + 1,
+     r && nb && ((r.top + r.height) + ' vs ' + nb.top));
 })();
 
 /* ---- 3. 私人库房 banner：150 高、满宽，不是 340 方形 ---- */

@@ -26,6 +26,7 @@ Object.keys(dump.dump || {}).forEach(k => { try { globalThis[k] = dump.dump[k]; 
 shim.document.body.innerHTML = require(root + '/src/game/shell');
 globalThis.$ = shim.$;   /* 逻辑层用 $('#scene-xxx') 写内容 */
 
+function pump2() { for (let i = 0; i < 6 && globalThis.__rafQ && globalThis.__rafQ.length; i++) { const f = globalThis.__rafQ.shift(); try { f(Date.now()); } catch (e) {} } }
 function ctx2d() {
   const base = {
     canvas: null, font: '14px sans-serif',
@@ -107,6 +108,7 @@ const W = engine.W, H = engine.H;
 const which = process.env.TAB || 'store';
 /* switchTab 会触发对应 renderXxx 并切好 hide 类；场景全部走它，保证内容最新 */
 try {
+  /* 子场景（courier/auction/...）走 switchTab 就会带出返回条，验证 backbar 不压内容 */
   if (globalThis.switchTab) globalThis.switchTab(which);
   else {
     const fn = { store:'renderStore', hall:'renderHall', auction:'renderAuction',
@@ -140,14 +142,32 @@ function fillImgs(n) {
 }
 fillImgs(hdr); fillImgs(node); fillImgs(nav);
 engine.beginFrame('#1c150c');
-engine.drawRoot(hdr, 0);
-/* 与 game.js 保持一致：正文起点要把 header 的 marginBottom 算进去，
-   否则头栏与横幅贴在一起（网页版 header{margin-bottom:10px} 是分开的）。 */
-const y0 = hdr._h + (hdr.s.marginBottom || 0);
-engine.drawRoot(node, y0);
+/* 与 game.js 保持一致：header 隐藏（子场景）时不画，正文从 0 起 */
+const hdrHide = hdrEl._cls.indexOf('hdhide') >= 0;
+let y0 = 0;
+if (!hdrHide) {
+  engine.drawRoot(hdr, 0);
+  /* header 的 marginBottom 要算进正文起点，否则横幅贴住头栏 */
+  y0 = hdr._h + (hdr.s.marginBottom || 0);
+}
+let navH0 = 0;
+try { engine.layout(nav, W); navH0 = nav._h || 58; } catch (e) { navH0 = 58; }
+/* 返回条是文档流里的第一个块（网页版 sticky + margin:-14px），要占位不压内容 */
+const backEl = shim.document.getElementById('backbar');
+try { console.log('BACK cls=', JSON.stringify(backEl && backEl._cls)); } catch(e){}
+let backH = 0, backNode = null;
+if (backEl && backEl._cls.indexOf('hide') < 0) {
+  backNode = shim.toNode(backEl);
+  engine.layout(backNode, W);
+  backH = backNode._h + 10;
+  engine.drawRoot(backNode, y0);
+}
+/* 与 game.js 一致：园区大图按"可见高度"吃满剩余空间 */
+node.s._availH = H - y0 - backH - navH0;
+engine.drawRoot(node, y0 + backH);
 let navH = 0;
 try { engine.layout(nav, W); navH = nav._h || 58; engine.paint(nav, 0, H - navH); } catch (e) { navH = 58; }
-const lay = flatten(hdr, []).concat(flatten(node, [])).concat(flatten(nav, []));
+const lay = flatten(hdr, []).concat(backNode ? flatten(backNode, []) : []).concat(flatten(node, [])).concat(flatten(nav, []));
 const clsAll = {};
 (function walk(el) {
   if (!el) return;
