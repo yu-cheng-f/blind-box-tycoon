@@ -238,9 +238,19 @@ globalThis.__cachedNode = cachedNode;   /* 调试/测试入口：验证缓存键
 function loadImages(root) {
   (function walk(n) {
     if (!n) return;
-    if (n.t === 'img' && n.s._src && !n.s._loaded && !n.s._loading) {
+    if ((n.t === 'img' || n.t === 'banner' || n.t === 'park') && n.s._src && !n.s._loaded && !n.s._loading) {
       n.s._loading = true;
       engine.loadInto(n, n.s._src);
+    }
+    /* 园区小人贴图单独加载（挂在 n.s._meImg，画在热区之上） */
+    if (n.t === 'park' && n.s.me && n.s.me.avatar && !n.s._meImg && !n.s._meLoading) {
+      n.s._meLoading = true;
+      loadImage(resolveImgSrc(n.s.me.avatar), function (err, im) { if (!err) n.s._meImg = im; });
+    }
+    /* 背景图卡片（me-card 等）：地址在 _bgimgSrc，载好后挂 _bgimg 供 box() 画 */
+    if (n.s._bgimgSrc && !n.s._bgimg && !n.s._bgimgLoading) {
+      n.s._bgimgLoading = true;
+      loadImage(resolveImgSrc(n.s._bgimgSrc), function (err, im) { if (!err) n.s._bgimg = im; });
     }
     (n.c || []).forEach(walk);
   })(root);

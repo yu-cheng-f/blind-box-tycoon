@@ -5286,10 +5286,12 @@ function renderHall(){
       '<div class="park-title">古玩仓储园区<i>' + MAPS[S.map].name + ' · 第 ' + S.day + ' 天</i></div>' +
       PARK_HOTS.map(function(h){
         const lock = h.lock && h.lock();
-        return '<div id="hot-' + h.k + '" class="hot' + (lock?' lock':'') + '" onclick="parkTap(\'' + h.k + '\')">' +
+        /* data-x/data-y：百分比坐标。网页版靠 JS 把热区绝对定位钉到建筑上，
+           Canvas 没有布局回流，渲染层读这两个值直接换算成像素叠图 */
+        return '<div id="hot-' + h.k + '" class="hot' + (lock?' lock':'') + '" data-x="' + h.x + '" data-y="' + h.y + '" onclick="parkTap(\'' + h.k + '\')">' +
           '<b>' + h.n + '</b><span>' + h.s() + '</span></div>';
       }).join('') +
-      '<div id="park-me" class="park-me" onclick="openWardrobe()" title="点击换装">' +
+      '<div id="park-me" class="park-me" data-x="45" data-y="54" onclick="openWardrobe()" title="点击换装">' +
         '<i>' + (S.name || '无名仓主') + '</i>' +
         '<img src="' + chars[(S.outfit||0) % chars.length] + '" alt="">' +
         '<div class="me-shadow"></div>' +

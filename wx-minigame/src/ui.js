@@ -200,7 +200,23 @@ function createEngine(canvas) {
       /* V5.01：input[type=range] 的 Canvas 化，值实时从 read() 取（节点树会缓存复用） */
       n._w = Math.min(n.s.width || 120, maxW); n._h = n.s.height || 24;
     } else if (n.t === 'img') {
-      n._w = Math.min(n.s.width || maxW, maxW); n._h = n.s.height || n._w;
+      /* V7.1：img 默认按"宽度满、高度随图片真实比例"（网页版 img 不设死高就是这样）。
+         之前一律按方形算，竖图被压成 340×340 的大方块，占满一屏还变形。
+         图片还没加载时先退化成方形占位，加载完成后下一帧按真实比例重排。 */
+      n._w = Math.min(n.s.width || maxW, maxW);
+      if (n.s.height != null) n._h = n.s.height;
+      else if (n.s._img && (n.s._img.width || n.s._img.naturalWidth)) {
+        const iw = n.s._img.width || n.s._img.naturalWidth, ih = n.s._img.height || n.s._img.naturalHeight;
+        n._h = iw > 0 ? n._w * ih / iw : n._w;
+      } else { n._h = n._w; }
+    } else if (n.t === 'banner') {
+      /* V7.1 横幅：满宽、固定 150 高（网页版 .banner{height:150px}） */
+      n._w = maxW; n._h = n.s.height || 150;
+    } else if (n.t === 'park') {
+      /* V7.1 园区大图：网页版 height:calc(100dvh - 300px);min-height:460px。
+         Canvas 里 H 即可视高，取 H-300 并夹在 [460, 0.66H]，留出顶栏/热区条/底部导航 */
+      n._w = maxW;
+      n._h = n.s.height || Math.min(Math.round(H * 0.66), Math.max(460, H - 300));
     } else if (n.t === 'spacer') {
       n._h = n.s.height || 8;
     }
@@ -215,6 +231,28 @@ function createEngine(canvas) {
 
   /* ---------- 绘制 ---------- */
   function box(n) {
+    /* V7.1 背景图卡片（.me-card 这类"底图铺满 + 内容叠上"的容器）：
+       底图按 cover 铺满并裁圆角，渐变遮罩让上层白字读得清，再画正常背景/边框。
+       只对显式带 _bgimg 的节点生效，不影响其它节点。 */
+    if (n.s._bgimg) {
+      const r = n.s.borderRadius || 0;
+      ctx.save(); rr(n._x, n._y, n._w, n._h, r); ctx.clip();
+      const im = n.s._bgimg;
+      if (im && (im.width || im.naturalWidth)) {
+        const iw = im.width || im.naturalWidth, ih = im.height || im.naturalHeight;
+        const sc = Math.max(n._w / iw, n._h / ih), dw = iw * sc, dh = ih * sc;
+        try {
+          ctx.globalAlpha = n.s._bgopacity != null ? n.s._bgopacity : 0.5;
+          ctx.drawImage(im, n._x + (n._w - dw) / 2, n._y + (n._h - dh) / 2, dw, dh);
+          ctx.globalAlpha = 1;
+        } catch (e) {}
+      }
+      const g = ctx.createLinearGradient ? ctx.createLinearGradient(n._x, 0, n._x + n._w, 0) : null;
+      if (g && g.addColorStop) { g.addColorStop(0, 'rgba(10,8,5,.88)'); g.addColorStop(0.6, 'rgba(10,8,5,.6)'); g.addColorStop(1, 'rgba(10,8,5,.55)'); ctx.fillStyle = g; }
+      else ctx.fillStyle = 'rgba(10,8,5,.72)';
+      ctx.fillRect(n._x, n._y, n._w, n._h);
+      ctx.restore();
+    }
     if (n.s.bg && n.s.bg !== 'transparent') { ctx.fillStyle = n.s.bg; rr(n._x, n._y, n._w, n._h, n.s.borderRadius || 0); ctx.fill(); }
     if (n.s.borderColor && n.s.borderWidth) { ctx.strokeStyle = n.s.borderColor; ctx.lineWidth = n.s.borderWidth || 1; rr(n._x, n._y, n._w, n._h, n.s.borderRadius || 0); ctx.stroke(); }
     /* 网页版 .card 只有一条下边线（border-bottom:1px solid var(--line)），不是整圈描边 */
@@ -268,7 +306,115 @@ function createEngine(canvas) {
       sliders.push(n);
     } else if (n.t === 'img' && n.s._img) {
       try { ctx.drawImage(n.s._img, x, y, n._w, n._h); } catch (e) {}
+    } else if (n.t === 'banner') {
+      /* V7.1 横幅：圆角裁剪 → 图 cover 铺满（照网页版 object-fit:cover）→
+         渐变压暗（左深右浅，保证左下标题可读）→ 标题+副标题 */
+      const w = n._w, hh = n._h, r = n.s.borderRadius || 0;
+      ctx.save();
+      rr(x, y, w, hh, r); ctx.clip();
+      ctx.fillStyle = '#241e16'; ctx.fillRect(x, y, w, hh);
+      const img = n.s._img;
+      if (img && (img.width || img.naturalWidth)) {
+        const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+        const sc = Math.max(w / iw, hh / ih);
+        const dw = iw * sc, dh = ih * sc;
+        try { ctx.drawImage(img, x + (w - dw) / 2, y + (hh - dh) / 2, dw, dh); } catch (e) {}
+      }
+      /* 渐变缺失（老基础库 / 测试 mock）降级为半透明纯色，绝不让整屏渲染中断 */
+      const g = ctx.createLinearGradient ? ctx.createLinearGradient(x, 0, x + w, 0) : null;
+      if (g && g.addColorStop) {
+        g.addColorStop(0, 'rgba(8,6,4,.88)'); g.addColorStop(0.55, 'rgba(8,6,4,.25)'); g.addColorStop(1, 'rgba(8,6,4,.5)');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = 'rgba(8,6,4,.55)';
+      }
+      ctx.fillRect(x, y, w, hh);
+      ctx.textBaseline = 'top';
+      if (n.s.title) {
+        ctx.font = '19px sans-serif'; ctx.fillStyle = '#e6e1d6';
+        ctx.fillText(n.s.title, x + 14, y + hh / 2 - 20);
+      }
+      if (n.s.sub) {
+        ctx.font = '11px sans-serif'; ctx.fillStyle = '#d8cdb8';
+        ctx.fillText(n.s.sub, x + 14, y + hh / 2 + 6);
+      }
+      ctx.restore();
+      if (n.s.borderColor && n.s.borderWidth) {
+        ctx.strokeStyle = n.s.borderColor; ctx.lineWidth = n.s.borderWidth;
+        rr(x + 0.5, y + 0.5, w - 1, hh - 1, r); ctx.stroke();
+      }
+    } else if (n.t === 'park') {
+      /* V7.1 园区大图：整幅图 cover 铺满，热区/小人按百分比钉在图上（网页版绝对定位的等效实现） */
+      drawPark(n, x, y);
     }
+  }
+
+  /* 园区页：大图 + 左上标题 + 建筑热区 + 广场小人。热区/小人都要进命中表才能点 */
+  function drawPark(n, x, y) {
+    const w = n._w, hh = n._h;
+    ctx.save();
+    rr(x, y, w, hh, 0); ctx.clip();
+    ctx.fillStyle = '#1c150c'; ctx.fillRect(x, y, w, hh);
+    const img = n.s._img;
+    if (img && (img.width || img.naturalWidth)) {
+      const iw = img.width || img.naturalWidth, ih = img.height || img.naturalHeight;
+      const sc = Math.max(w / iw, hh / ih);
+      const dw = iw * sc, dh = ih * sc;
+      try { ctx.drawImage(img, x + (w - dw) / 2, y + (hh - dh) / 2, dw, dh); } catch (e) {}
+    }
+    /* 左上标题带一层向下的暗渐变，保证白字压在图上也读得清 */
+    const tg = ctx.createLinearGradient ? ctx.createLinearGradient(x, y, x, y + 62) : null;
+    if (tg && tg.addColorStop) { tg.addColorStop(0, 'rgba(8,6,4,.78)'); tg.addColorStop(1, 'rgba(8,6,4,0)'); }
+    ctx.fillStyle = tg || 'rgba(8,6,4,.4)'; ctx.fillRect(x, y, w, 62);
+    ctx.textBaseline = 'top';
+    if (n.s.title) { ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#e6e1d6'; ctx.fillText(n.s.title, x + 12, y + 9); }
+    if (n.s.sub) { ctx.font = '10px sans-serif'; ctx.fillStyle = '#bfb49c'; ctx.fillText(n.s.sub, x + 12, y + 30); }
+
+    /* 建筑热区：网页版 .hot 是米色半透明小胶囊，translate(-50%,-50%) 钉在百分比坐标。
+       先算每块宽高，再画，同时登记命中（onTap 来自逻辑层 parkTap）。 */
+    const hots = n.s.hots || [];
+    hots.forEach(function (h) {
+      const cx = x + w * h.x / 100, cy = y + hh * h.y / 100;
+      ctx.font = 'bold 11px sans-serif';
+      let tw = ctx.measureText(h.name).width;
+      ctx.font = '8px sans-serif';
+      const dw = ctx.measureText(h.desc).width;
+      const bw = Math.max(74, Math.max(tw, dw) + 18), bh = 34;
+      const bx = Math.max(x + 2, Math.min(x + w - bw - 2, cx - bw / 2));
+      const by = Math.max(y + 2, Math.min(y + hh - bh - 2, cy - bh / 2));
+      ctx.save();
+      rr(bx, by, bw, bh, 4);
+      ctx.fillStyle = h.lock ? 'rgba(226,216,190,.62)' : 'rgba(238,228,201,.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(150,125,80,.42)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+      ctx.textBaseline = 'top';
+      ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = h.lock ? '#7a6a4c' : '#4a3d28';
+      ctx.fillText(h.name, bx + (bw - tw) / 2, by + 5);
+      ctx.font = '8px sans-serif'; ctx.fillStyle = '#8a7a5c';
+      ctx.fillText(h.desc, bx + (bw - dw) / 2, by + 20);
+      if (h.onTap) hits.push({ _x: bx, _y: by, _w: bw, _h: bh, s: { onTap: h.onTap, hitH: bh + 8 } });
+    });
+
+    /* 广场小人：脚底锚在 (x%,y%)，头顶显示名号 */
+    if (n.s.me) {
+      const me = n.s.me;
+      const mx = x + w * me.x / 100, my = y + hh * me.y / 100;
+      const mw = 40, mh = 66;
+      const bx = Math.max(x + 2, Math.min(x + w - mw - 2, mx - mw / 2));
+      const by = Math.max(y + 2, Math.min(y + hh - mh - 2, my - mh));
+      if (me.avatar && n.s._meImg) {
+        try { ctx.drawImage(n.s._meImg, bx + 4, by + 16, mw - 8, mh - 18); } catch (e) {}
+      } else {
+        ctx.fillStyle = 'rgba(216,180,92,.9)';
+        ctx.beginPath(); ctx.arc(bx + mw / 2, by + 34, 15, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.font = '9px sans-serif'; ctx.fillStyle = '#f0e6cf'; ctx.textAlign = 'center';
+      ctx.fillText(me.name, bx + mw / 2, by);
+      ctx.textAlign = 'left';
+      if (me.onTap) hits.push({ _x: bx - 4, _y: by, _w: mw + 8, _h: mh, s: { onTap: me.onTap, hitH: mh + 10 } });
+    }
+    ctx.restore();
   }
 
   /* ---------- 对外接口 ---------- */

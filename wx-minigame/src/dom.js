@@ -51,6 +51,12 @@ const CLASS_MAP = {
   row:       { dir: 'row', gap: 8 },
   sub:       { color: C.dim, fontSize: 12 },
   center:    { align: 'center' },
+  /* V7.1 我的页名片行：.mc-body{display:flex;align-items:center;gap:13px;padding:14px}，
+     头像 86px 高、资料区 flex:1、改名按钮 flex:none。之前 mc-body 被当竖排、
+     mc-av 被撑成通栏大图，整页塌成一坨。 */
+  'mc-body': { dir: 'row', alignItems: 'center', gap: 13, padding: 0 },
+  'mc-info': { flex: 1 },
+  'mc-av':   { height: 86, width: 64 },
   big:       { fontSize: 17, color: C.ink },
   mini:      { fontSize: 11, color: C.faint },
   money:     { color: C.cash, fontSize: 15, fontWeight: 'bold' },
@@ -106,10 +112,10 @@ const CLASS_MAP = {
   'launch-logo': { fontSize: 22, color: C.ink, align: 'center', fontWeight: 'bold', marginBottom: 6 },
   'launch-tag':  { fontSize: 12, color: C.dim, align: 'center', marginBottom: 22 },
   'launch-msg':  { fontSize: 11, color: '#d8a35c', align: 'center' },
-  'launch-guest': { fontSize: 12, color: C.dim, align: 'center', marginTop: 8 },
+  'launch-guest': { fontSize: 12, color: C.dim, align: 'center', marginTop: 8, hitH: 30 },
   /* 登录/注册两块面板：同一位置上下切换，切的时候整块换，不做动画 */
   'lg-panel': { gap: 10 },
-  'lg-switch': { fontSize: 12, color: '#c8a05c', align: 'center', marginTop: 12 },
+  'lg-switch': { fontSize: 12, color: '#c8a05c', align: 'center', marginTop: 12, hitH: 30 },
   /* 开局表单里已登录的名号：长得像输入框，但是只读的一行，免得再填一遍 */
   'boot-who': { dir: 'row', justify: 'between', alignItems: 'center',
                 padding: 11, paddingX: 12, fontSize: 14, color: C.text,
@@ -241,7 +247,12 @@ function parseStyle(str) {
     if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
     if (ui === 'display') { out[ui] = v; return; }
     if (ui === 'dir') { out[ui] = v === 'row' ? 'row' : 'col'; return; }
-    if (ui === 'flex') { const n0 = parseFloat(v); out[ui] = isFinite(n0) ? n0 : (v === '1' ? 1 : 1); return; }
+    if (ui === 'flex') {
+      /* flex:none → 0（不伸缩，按内容宽）；flex:1 / flex:2 → 权重；其它非法值当 0。
+         旧实现把 none 当 1，导致「改名」按钮去抢 flex:1，把资料区挤成一条 */
+      if (v === 'none' || v === '0' || v === 'initial') { out[ui] = 0; return; }
+      const n0 = parseFloat(v); out[ui] = isFinite(n0) ? n0 : 0; return;
+    }
     if (ui === 'color' || ui === 'borderColor') { out[ui] = v; return; }
     /* 数值类（margin/padding/border-radius/gap…）一律转 number。
        绝不能把 "40px" 原样塞进布局运算——`y + "40px"` 会变成字符串拼接
@@ -556,6 +567,98 @@ function createDocument(G) {
     if (S.marginTop != null) { S.margin = S.marginTop; }
     if (S.display === 'none') return mk('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
     const onTap = el._onclick ? function () { tapEl(el); } : null;
+
+    /* V7.1 .banner：网页版是 150px 高横幅（图 cover 铺满 + 渐变蒙层 + 左下标题），
+       流式布局做不了"文字叠在图上"，旧版把 img 撑成 340×340 方块、cap 挤到图下，
+       二级场景顶部就是一大片空白。这里收成一个专用节点，交给 ui.js 画。 */
+    if (el._cls && el._cls.indexOf('banner') >= 0) {
+      let src = '', title = '', sub = '';
+      (function f(x) {
+        ((x && x.children) || []).forEach(function (c) {
+          if (c.tag === 'img' && c.attrs && c.attrs.src && !src) src = c.attrs.src;
+          if (c.tag === 'b') title += (c.text != null ? c.text : textOf(c));
+          if (c.tag === 'span') sub += (c.text != null ? c.text : textOf(c));
+          f(c);
+        });
+      })(el);
+      return mk('banner', {
+        height: 150, borderRadius: 13, borderColor: '#34302a', borderWidth: 1,
+        marginBottom: 12, _src: src, title: title, sub: sub
+      }, []);
+    }
+
+    /* V7.1 park-wrap：园区页的"大图 + 热区钉在建筑上 + 小人站广场"。
+       网页版靠 position:absolute 把 .hot/.park-me 叠到图上（layoutPark 写 left/top），
+       Canvas 流式布局认不了绝对定位，热区全被排到图下面变成一行行文字。
+       这里收成专用节点：图 + 标题 + 热区数组（含百分比坐标/可点回调）+ 小人。 */
+    if (el._cls && el._cls.indexOf('park-wrap') >= 0) {
+      let src = '', title = '', sub = '', me = null;
+      const hots = [];
+      (function f(x) {
+        ((x && x.children) || []).forEach(function (c) {
+          if (!c || c.text != null) return;
+          if (c.tag === 'img' && c.attrs && c.attrs.src && !src && c._cls.indexOf('park-img') >= 0) src = c.attrs.src;
+          if (c._cls.indexOf('park-title') >= 0) {
+            /* <div class="park-title">古玩仓储园区<i>地图 · 第N天</i></div>
+               文本节点是主标题，<i> 里是副标题 */
+            let t = '';
+            ((c.children) || []).forEach(function (k) {
+              if (k.text != null) t += k.text;
+              else if (k.tag === 'i') sub = (k.text != null ? k.text : textOf(k));
+            });
+            title = t.trim();
+          }
+          if (c._cls.indexOf('hot') >= 0) {
+            let name = '', desc = '';
+            ((c.children) || []).forEach(function (k) {
+              if (k.tag === 'b') name = (k.text != null ? k.text : textOf(k));
+              if (k.tag === 'span') desc = (k.text != null ? k.text : textOf(k));
+            });
+            hots.push({
+              x: parseFloat(c.attrs['data-x']) || 0, y: parseFloat(c.attrs['data-y']) || 0,
+              name: name, desc: desc, lock: c._cls.indexOf('lock') >= 0,
+              onTap: c._onclick ? (function (cc) { return function () { tapEl(cc); }; })(c) : null
+            });
+          }
+          if (c._cls.indexOf('park-me') >= 0) {
+            let nm = '', av = '';
+            ((c.children) || []).forEach(function (k) {
+              if (k.tag === 'i') nm = (k.text != null ? k.text : textOf(k));
+              if (k.tag === 'img' && k.attrs && k.attrs.src) av = k.attrs.src;
+            });
+            me = { x: parseFloat(c.attrs['data-x']) || 45, y: parseFloat(c.attrs['data-y']) || 54,
+                   name: nm, avatar: av, onTap: c._onclick ? (function (cc) { return function () { tapEl(cc); }; })(c) : null };
+          }
+          f(c);
+        });
+      })(el);
+      return mk('park', {
+        borderRadius: 0, _src: src, title: title, sub: sub, hots: hots, me: me
+        /* height 不设：ui.js 按屏幕高度算（网页版 calc(100dvh - 300px)） */
+      }, []);
+    }
+
+    /* V7.1 .me-card：网页版是"博物馆底图铺满 + 半透明遮罩 + 头像/资料/改名"叠在上面。
+       mc-bg / mc-shade 都是 position:absolute，流式布局会把它撑成一张大图 + 内容塌到下面。
+       这里提取底图交给 ui.js 当背景画，只把 .mc-body 的内容照常转节点。 */
+    if (el._cls && el._cls.indexOf('me-card') >= 0) {
+      let bg = '', bodyEl = null;
+      (function f(x) {
+        ((x && x.children) || []).forEach(function (c) {
+          if (!c || c.text != null) return;
+          if (c._cls.indexOf('mc-bg') >= 0 && c.attrs && c.attrs.src) bg = c.attrs.src;
+          if (c._cls.indexOf('mc-body') >= 0) bodyEl = c;
+          if (!bodyEl) f(c);
+        });
+      })(el);
+      const kids = [];
+      if (bodyEl) { const bn = toNode(bodyEl); if (bn) kids.push(bn); }
+      const bgN = mk('col', {
+        borderRadius: 14, borderColor: '#3a2a22', borderWidth: 1, marginBottom: 12,
+        padding: 14, _bgimgSrc: bg, _bgopacity: 0.5
+      }, kids);
+      return bgN;
+    }
 
     if (el.tag === 'img') {
       /* 顶栏头像在 .me-chip 里，网页版是 30px 小圆图；不给尺寸会被当成通栏大图 */
