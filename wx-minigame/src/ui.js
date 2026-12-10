@@ -23,14 +23,26 @@ function createEngine(canvas) {
   /* ---------- 文本测量与换行（中文按字断行） ---------- */
   /* 字体族可指定：国风标题用 serif（iOS 落到宋体，安卓多为思源宋体/黑体），正文仍 sans */
   function fontOf(n) { return (n.s.fontWeight === 'bold' ? 'bold ' : '') + n.s.fontSize + 'px ' + (n.s.font || 'sans-serif'); }
+  /* 断行单位：中文按字，数字/英文/金额按整串。
+     逐字断会把 "¥1,050" 拆成 "¥1," + "050"、"Lv.2" 拆成 "Lv." + "2"，非常难看。 */
+  function tokensOf(s) {
+    const out = [];
+    let buf = '';
+    for (const ch of String(s)) {
+      if (/[A-Za-z0-9¥$€.,:%+\-×\/]/.test(ch)) buf += ch;
+      else { if (buf) { out.push(buf); buf = ''; } out.push(ch); }
+    }
+    if (buf) out.push(buf);
+    return out;
+  }
   function wrapText(str, maxW, f) {
     ctx.font = f;
     const out = [];
     for (const seg of String(str).split('\n')) {
       let line = '';
-      for (const ch of seg) {
-        if (ctx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; }
-        else line += ch;
+      for (const tk of tokensOf(seg)) {
+        if (ctx.measureText(line + tk).width > maxW && line) { out.push(line); line = tk; }
+        else line += tk;
       }
       out.push(line);
     }
@@ -43,6 +55,32 @@ function createEngine(canvas) {
     n.s.lines = wrapText(n.t === 'btn' ? n.s.label : n.s.text, maxW, f);
     return n.s.lines;
   }
+
+  /* V7.2 行内富文本的换行：段内逐字量宽，超宽就折行；一行里可以有多个不同色/字号的段。
+     返回 [[段,段…], …]，每段的 t 是本行里该段剩下的文字。 */
+  function wrapRich(segs, maxW) {
+    const lines = [[]];
+    let cur = 0;
+    const push = function (buf, s) {
+      if (!buf) return;
+      lines[lines.length - 1].push({ t: buf, fs: s.fs, color: s.color, bold: s.bold, font: s.font });
+    };
+    for (const s of segs) {
+      const f = (s.bold ? 'bold ' : '') + s.fs + 'px ' + (s.font || 'sans-serif');
+      ctx.font = f;
+      let buf = '';
+      for (const tk of tokensOf(s.t)) {
+        const w = ctx.measureText(tk).width;
+        if (cur + w > maxW && (buf || lines[lines.length - 1].length)) {
+          push(buf, s); buf = ''; cur = 0; lines.push([]);
+        }
+        buf += tk; cur += w;
+      }
+      push(buf, s);
+    }
+    return lines;
+  }
+  function richFont(p) { return (p.bold ? 'bold ' : '') + p.fs + 'px ' + (p.font || 'sans-serif'); }
 
   /* 内边距：网页版常用 padding:纵向 横向 两个值（input 就是 11px 12px），
      单一 padding 表达不了，补 paddingX / paddingY */
@@ -64,6 +102,15 @@ function createEngine(canvas) {
       return Math.min(max, ctx.measureText(t).width + padX(c) * 2 + (c.t === 'btn' ? (c.s.innerPad != null ? c.s.innerPad : 24) : 0) + 2);
     }
     if (c.t === 'tag') { ctx.font = fontOf(c); return Math.min(max, ctx.measureText(c.s.text || '').width + 16); }
+    if (c.t === 'rich') {
+      /* 行内混排段：自然宽 = 各段文字宽之和（不分段换行时的一行宽） */
+      let w = 0;
+      (c.s.segs || []).forEach(function (s) {
+        ctx.font = (s.bold ? 'bold ' : '') + s.fs + 'px ' + (s.font || 'sans-serif');
+        w += ctx.measureText(s.t).width;
+      });
+      return Math.min(max, w + padX(c) * 2);
+    }
     if (c.t === 'img') return Math.min(c.s.width || 60, max);
     if (c.t === 'spacer') return c.s.width || 0;
     if (c.t === 'row') {
@@ -91,46 +138,65 @@ function createEngine(canvas) {
     const px = padX(n), py = padY(n);
     const innerW = Math.max(0, (n.s.width != null ? Math.min(n.s.width, maxW) : maxW) - px * 2);
     const gap = n.s.gap != null ? n.s.gap : 8;
-    const kids = n.c;
-    const flexKids = [];
-    let used = 0;
-    kids.forEach(function (c) {
-      if ((c.s.flex || 0) > 0) flexKids.push(c);
-      else { c._iw = rowItemWidth(c, innerW); used += c._iw; }
-    });
-    /* 自然宽超出可用宽（顶栏左右两栏就是这样）时按比例压缩，别把右边推出屏幕 */
-    if (flexKids.length === 0 && kids.length && used > innerW - gap * (kids.length - 1)) {
-      const k = Math.max(0.05, (innerW - gap * (kids.length - 1)) / (used || 1));
-      kids.forEach(function (c) { c._iw = Math.max(1, (c._iw || 0) * k); });
-      used = innerW - gap * (kids.length - 1);
+    /* flex-wrap:wrap（网页版 .row{flex-wrap:wrap} 的图例/标签组）：
+       先按自然宽分行，再逐行排版；不分行的话四个图例会被等比压缩到 80px 宽，
+       每条两行字，比竖排还糟。 */
+    let lines = [n.c];
+    if (n.s.wrap) {
+      lines = [[]];
+      let cur = 0;
+      n.c.forEach(function (c) {
+        const cw = (c.s.flex || 0) > 0 ? 0 : rowItemWidth(c, innerW);
+        if (lines[lines.length - 1].length && cur + cw > innerW + 0.5) { lines.push([]); cur = 0; }
+        lines[lines.length - 1].push(c);
+        cur += cw + gap;
+      });
     }
-    let gapEff = gap;
-    if (n.s.justify === 'between' && flexKids.length === 0 && kids.length > 1) {
-      /* justify-content:space-between —— 左内容 + 右价格/箭头，剩余空间全给间隙 */
-      gapEff = Math.max(gap, (innerW - used) / (kids.length - 1));
-    }
-    const gapAll = gapEff * Math.max(0, kids.length - 1);
-    let rest = Math.max(0, innerW - used - gapAll);
-    const wSum = flexKids.reduce(function (a, c) { return a + (c.s.flex || 1); }, 0) || 1;
-    flexKids.forEach(function (c) {
-      c._iw = Math.max(0, rest * (c.s.flex || 1) / wSum);
+    let top = py, totalH = 0;
+    lines.forEach(function (kids, li) {
+      const flexKids = [];
+      let used = 0;
+      kids.forEach(function (c) {
+        if ((c.s.flex || 0) > 0) flexKids.push(c);
+        else { c._iw = rowItemWidth(c, innerW); used += c._iw; }
+      });
+      /* 自然宽超出可用宽（顶栏左右两栏就是这样）时按比例压缩，别把右边推出屏幕 */
+      if (!n.s.wrap && flexKids.length === 0 && kids.length && used > innerW - gap * (kids.length - 1)) {
+        const k = Math.max(0.05, (innerW - gap * (kids.length - 1)) / (used || 1));
+        kids.forEach(function (c) { c._iw = Math.max(1, (c._iw || 0) * k); });
+        used = innerW - gap * (kids.length - 1);
+      }
+      let gapEff = gap;
+      if (!n.s.wrap && n.s.justify === 'between' && flexKids.length === 0 && kids.length > 1) {
+        /* justify-content:space-between —— 左内容 + 右价格/箭头，剩余空间全给间隙 */
+        gapEff = Math.max(gap, (innerW - used) / (kids.length - 1));
+      }
+      const gapAll = gapEff * Math.max(0, kids.length - 1);
+      const rest = Math.max(0, innerW - used - gapAll);
+      const wSum = flexKids.reduce(function (a, c) { return a + (c.s.flex || 1); }, 0) || 1;
+      flexKids.forEach(function (c) {
+        c._iw = Math.max(0, rest * (c.s.flex || 1) / wSum);
+      });
+      let x = px, maxH = 0;
+      kids.forEach(function (c, i) {
+        const w = c._iw != null ? c._iw : Math.max(0, (innerW - gapAll) / (kids.length || 1));
+        layoutNode(c, w);
+        c._x = x;
+        x += w + (i < kids.length - 1 ? gapEff : 0);
+        if (c._h > maxH) maxH = c._h;
+      });
+      /* 交叉轴居中（网页版 .slot / .gender 都是 align-items:center） */
+      const vAlign = n.s.alignItems || 'center';
+      kids.forEach(function (c) {
+        if (vAlign === 'top') c._y = top;
+        else if (vAlign === 'bottom') c._y = top + maxH - c._h;
+        else c._y = top + Math.max(0, (maxH - c._h) / 2);
+      });
+      top += maxH + (li < lines.length - 1 ? gap : 0);
+      totalH += maxH;
     });
-    let x = px, maxH = 0;
-    kids.forEach(function (c, i) {
-      const w = c._iw != null ? c._iw : Math.max(0, (innerW - gapAll) / (kids.length || 1));
-      layoutNode(c, w);
-      c._x = x;
-      x += w + (i < kids.length - 1 ? gapEff : 0);
-      if (c._h > maxH) maxH = c._h;
-    });
-    /* 交叉轴居中（网页版 .slot / .gender 都是 align-items:center） */
-    const vAlign = n.s.alignItems || 'center';
-    kids.forEach(function (c) {
-      if (vAlign === 'top') c._y = py;
-      else if (vAlign === 'bottom') c._y = py + maxH - c._h;
-      else c._y = py + Math.max(0, (maxH - c._h) / 2);
-    });
-    n._w = maxW; n._h = maxH + py * 2;
+    n._w = maxW;
+    n._h = lines.length > 1 ? top : totalH + py * 2;
     if (n.s.height != null) n._h = n.s.height;
   }
   /* 网格：网页版 .boxgrid 三列、.lotgrid 两列、.dex-grid 四列……
@@ -196,6 +262,17 @@ function createEngine(canvas) {
       ctx.font = fontOf(n);
       n._w = Math.min(maxW, ctx.measureText(n.s.text).width + 16);
       n._h = (n.s.fontSize || 11) + 12;
+    } else if (n.t === 'rich') {
+      /* 行内混排文本：满宽排、按最宽一段的字号定行高 */
+      const px = padX(n), py = padY(n);
+      const wantW = maxW - px * 2;
+      if (n._lw !== wantW) { n.s._rlines = null; n._lw = wantW; }
+      if (!n.s._rlines) n.s._rlines = wrapRich(n.s.segs, wantW);
+      let fsMax = n.s.fontSize || 14;
+      (n.s.segs || []).forEach(function (s) { if (s.fs > fsMax) fsMax = s.fs; });
+      n.s._lh = Math.round(fsMax * 1.5);
+      n._w = maxW;
+      n._h = py * 2 + n.s._rlines.length * n.s._lh;
     } else if (n.t === 'slider') {
       /* V5.01：input[type=range] 的 Canvas 化，值实时从 read() 取（节点树会缓存复用） */
       n._w = Math.min(n.s.width || 120, maxW); n._h = n.s.height || 24;
@@ -217,6 +294,15 @@ function createEngine(canvas) {
          Canvas 里 H 即可视高，取 H-300 并夹在 [460, 0.66H]，留出顶栏/热区条/底部导航 */
       n._w = maxW;
       n._h = n.s.height || Math.min(Math.round(H * 0.66), Math.max(460, H - 300));
+    } else if (n.t === 'home') {
+      /* 小院画：满宽，高度按图片真实比例（网页版 img width:100% 撑开 .home-scene） */
+      n._w = maxW;
+      const im0 = n.s._img;
+      if (n.s.height) n._h = n.s.height;
+      else if (im0 && (im0.width || im0.naturalWidth)) {
+        const iw0 = im0.width || im0.naturalWidth, ih0 = im0.height || im0.naturalHeight;
+        n._h = iw0 > 0 ? n._w * ih0 / iw0 : n._w * 0.68;
+      } else n._h = n._w * 0.68;
     } else if (n.t === 'spacer') {
       n._h = n.s.height || 8;
     }
@@ -270,13 +356,22 @@ function createEngine(canvas) {
   function draw(n, ox, oy) {
     const x = n._x + ox, y = n._y + oy;
     n._x = x; n._y = y;
+    /* 网页版 .btn:disabled{opacity:.38}、.slot-empty{opacity:.75} 这类整体透明度：
+       Canvas 没有继承的 opacity，只能把父级 alpha 乘下来再逐节点还原。 */
+    const op = n.s.opacity != null ? n.s.opacity : 1;
+    let _pa = 1;
+    if (op < 1) { _pa = ctx.globalAlpha == null ? 1 : ctx.globalAlpha; ctx.globalAlpha = _pa * op; }
     /* 回填真实绝对坐标给逻辑层（dom 垫片的 getBoundingClientRect）
        —— 新手引导挖洞高亮、拍卖行滚动定位都靠它，缺了就只能拿到写死的假坐标 */
     if (n._el) {
       const r = n._el._rect || (n._el._rect = {});
       r.left = x; r.top = y; r.width = n._w; r.height = n._h;
     }
-    if (n.t === 'col' || n.t === 'row' || n.t === 'grid') { box(n); for (const c of n.c) draw(c, x, y); return; }
+    if (n.t === 'col' || n.t === 'row' || n.t === 'grid') {
+      box(n); for (const c of n.c) draw(c, x, y);
+      if (op < 1) ctx.globalAlpha = _pa;
+      return;
+    }
     box(n);
     if (n.t === 'text' || n.t === 'btn') {
       ctx.font = fontOf(n);
@@ -295,7 +390,27 @@ function createEngine(canvas) {
       /* V6.4：可点的纯文本节点（游客入口、backbar、me-chip…）也要进命中表。
          旧实现只收 btn，这类文字节点 onTap 永远收不到点击——"点了没反应"。 */
       if (n.s.onTap) hits.push(n);
-      else if (n.t === 'btn') hits.push(n);
+      else if (n.t === 'btn' && !n.s.disabled) hits.push(n);
+    } else if (n.t === 'rich') {
+      const px = padX(n), py = padY(n);
+      const lh = n.s._lh || 21;
+      const lines = n.s._rlines || [];
+      ctx.textBaseline = 'top';
+      lines.forEach(function (parts, i) {
+        let tw = 0;
+        parts.forEach(function (p) { ctx.font = richFont(p); tw += ctx.measureText(p.t).width; });
+        const innerW = n._w - px * 2;
+        let tx = x + px + (n.s.align === 'center' ? (innerW - tw) / 2
+          : n.s.align === 'right' ? (innerW - tw) : 0);
+        const ty = y + py + i * lh;
+        parts.forEach(function (p) {
+          ctx.font = richFont(p);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.t, tx, ty);
+          tx += ctx.measureText(p.t).width;
+        });
+      });
+      if (n.s.onTap) hits.push(n);
     } else if (n.t === 'tag') {
       ctx.font = fontOf(n);
       ctx.fillStyle = n.s.color || '#c8bfae';
@@ -305,7 +420,33 @@ function createEngine(canvas) {
       drawSlider(n, x, y);
       sliders.push(n);
     } else if (n.t === 'img' && n.s._img) {
-      try { ctx.drawImage(n.s._img, x, y, n._w, n._h); } catch (e) {}
+      const r0 = n.s.borderRadius || 0;
+      if (r0 > 0) {
+        /* 圆角/圆形图片（.mc-av 头像是 border-radius:50%）—— 直接 drawImage 会画成方图 */
+        ctx.save(); rr(x, y, n._w, n._h, r0); ctx.clip();
+        try { ctx.drawImage(n.s._img, x, y, n._w, n._h); } catch (e) {}
+        ctx.restore();
+        if (n.s.borderColor && n.s.borderWidth) {
+          ctx.strokeStyle = n.s.borderColor; ctx.lineWidth = n.s.borderWidth;
+          rr(x, y, n._w, n._h, r0); ctx.stroke();
+        }
+      } else {
+        try { ctx.drawImage(n.s._img, x, y, n._w, n._h); } catch (e) {}
+      }
+      /* 头像角标（「换装」）：网页版是绝对定位的小胶囊，这里钉在头像底部居中 */
+      if (n.s._badge) {
+        ctx.font = '9px sans-serif';
+        const bw2 = ctx.measureText(n.s._badge).width + 12;
+        const bx2 = x + (n._w - bw2) / 2, by2 = y + n._h - 12;
+        rr(bx2, by2, bw2, 15, 8);
+        ctx.fillStyle = '#241d12'; ctx.fill();
+        ctx.strokeStyle = '#4a3f2e'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#c9c2b2'; ctx.textBaseline = 'top';
+        ctx.fillText(n.s._badge, bx2 + 6, by2 + 3);
+      }
+    } else if (n.t === 'img' && !n.s._img && n.s.bg) {
+      /* 图还没加载完时先铺底色，避免头像位置空一块 */
+      ctx.fillStyle = n.s.bg; rr(x, y, n._w, n._h, n.s.borderRadius || 0); ctx.fill();
     } else if (n.t === 'banner') {
       /* V7.1 横幅：圆角裁剪 → 图 cover 铺满（照网页版 object-fit:cover）→
          渐变压暗（左深右浅，保证左下标题可读）→ 标题+副标题 */
@@ -344,9 +485,11 @@ function createEngine(canvas) {
         rr(x + 0.5, y + 0.5, w - 1, hh - 1, r); ctx.stroke();
       }
     } else if (n.t === 'park') {
-      /* V7.1 园区大图：整幅图 cover 铺满，热区/小人按百分比钉在图上（网页版绝对定位的等效实现） */
       drawPark(n, x, y);
+    } else if (n.t === 'home') {
+      drawHome(n, x, y);
     }
+    if (op < 1) ctx.globalAlpha = _pa;
   }
 
   /* 园区页：大图 + 左上标题 + 建筑热区 + 广场小人。热区/小人都要进命中表才能点 */
@@ -403,16 +546,79 @@ function createEngine(canvas) {
       const mw = 40, mh = 66;
       const bx = Math.max(x + 2, Math.min(x + w - mw - 2, mx - mw / 2));
       const by = Math.max(y + 2, Math.min(y + hh - mh - 2, my - mh));
+      /* 影子和圆形头像牌：立绘素材缺失，用已有的人物头像做「棋子」，比纯色圆点可读 */
+      const cx0 = bx + mw / 2, cy0 = by + 40;
+      ctx.fillStyle = 'rgba(0,0,0,.38)';
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(cx0, cy0 + 24, 16, 5, 0, 0, Math.PI * 2)
+        : ctx.arc(cx0, cy0 + 24, 9, 0, Math.PI * 2);
+      ctx.fill();
       if (me.avatar && n.s._meImg) {
-        try { ctx.drawImage(n.s._meImg, bx + 4, by + 16, mw - 8, mh - 18); } catch (e) {}
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx0, cy0, 21, 0, Math.PI * 2); ctx.clip();
+        try { ctx.drawImage(n.s._meImg, cx0 - 21, cy0 - 21, 42, 42); } catch (e) {}
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(216,180,92,.85)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx0, cy0, 21, 0, Math.PI * 2); ctx.stroke();
       } else {
         ctx.fillStyle = 'rgba(216,180,92,.9)';
-        ctx.beginPath(); ctx.arc(bx + mw / 2, by + 34, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx0, cy0, 15, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.font = '9px sans-serif'; ctx.fillStyle = '#f0e6cf'; ctx.textAlign = 'center';
-      ctx.fillText(me.name, bx + mw / 2, by);
+      /* 名字牌：深底小胶囊，压在头顶 */
+      ctx.font = '9px sans-serif';
+      const nw = Math.min(mw + 22, ctx.measureText(me.name).width + 14);
+      ctx.fillStyle = 'rgba(12,9,6,.85)';
+      rr(cx0 - nw / 2, by - 2, nw, 16, 7); ctx.fill();
+      ctx.strokeStyle = '#6a5a48'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#e6e1d6'; ctx.textAlign = 'center';
+      ctx.fillText(me.name, cx0, by + 2);
       ctx.textAlign = 'left';
       if (me.onTap) hits.push({ _x: bx - 4, _y: by, _w: mw + 8, _h: mh, s: { onTap: me.onTap, hitH: mh + 10 } });
+    }
+    ctx.restore();
+  }
+
+  /* 我的页小院：整张画铺满，顶部房名/季节条、底部四扇门都叠在图上
+     （网页版 .hs-cap/.hs-doors 都是 position:absolute） */
+  function drawHome(n, x, y) {
+    const w = n._w, hh = n._h;
+    ctx.save();
+    rr(x, y, w, hh, 0); ctx.clip();
+    ctx.fillStyle = '#1c150c'; ctx.fillRect(x, y, w, hh);
+    const img = n.s._img;
+    if (img && (img.width || img.naturalWidth)) {
+      try { ctx.drawImage(img, x, y, w, hh); } catch (e) {}
+    }
+    const g1 = ctx.createLinearGradient ? ctx.createLinearGradient(x, y, x, y + 64) : null;
+    if (g1 && g1.addColorStop) { g1.addColorStop(0, 'rgba(14,10,6,.88)'); g1.addColorStop(1, 'rgba(14,10,6,0)'); }
+    ctx.fillStyle = g1 || 'rgba(14,10,6,.5)'; ctx.fillRect(x, y, w, 64);
+    ctx.textBaseline = 'top';
+    if (n.s.capTitle) {
+      ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#f0e8d6';
+      ctx.fillText(n.s.capTitle, x + 12, y + 9);
+    }
+    if (n.s.capSub) {
+      ctx.font = '10.5px sans-serif'; ctx.fillStyle = '#cdbf9f';
+      const sw = ctx.measureText(n.s.capSub).width;
+      ctx.fillText(n.s.capSub, x + w - 12 - sw, y + 10);
+    }
+    const doors = n.s.doors || [];
+    if (doors.length) {
+      const bh = 34, padB = 10, gapD = 6, padD = 10;
+      const gy = y + hh - bh - padB;
+      const g2 = ctx.createLinearGradient ? ctx.createLinearGradient(x, gy - 26, x, y + hh) : null;
+      if (g2 && g2.addColorStop) { g2.addColorStop(0, 'rgba(20,15,9,0)'); g2.addColorStop(1, 'rgba(20,15,9,.82)'); }
+      ctx.fillStyle = g2 || 'rgba(20,15,9,.55)'; ctx.fillRect(x, gy - 26, w, bh + padB + 26);
+      const dw = (w - padD * 2 - gapD * (doors.length - 1)) / doors.length;
+      doors.forEach(function (d, i) {
+        const bx = x + padD + i * (dw + gapD), by = gy;
+        rr(bx, by, dw, bh, 4);
+        ctx.fillStyle = 'rgba(20,15,9,.55)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(210,180,120,.5)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = '11.5px sans-serif'; ctx.fillStyle = '#ead9b5';
+        const tw = ctx.measureText(d.label).width;
+        ctx.fillText(d.label, bx + (dw - tw) / 2, by + (bh - 12) / 2);
+        if (d.onTap) hits.push({ _x: bx, _y: by, _w: dw, _h: bh, s: { onTap: d.onTap, hitH: bh + 8 } });
+      });
     }
     ctx.restore();
   }

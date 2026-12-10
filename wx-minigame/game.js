@@ -238,7 +238,7 @@ globalThis.__cachedNode = cachedNode;   /* 调试/测试入口：验证缓存键
 function loadImages(root) {
   (function walk(n) {
     if (!n) return;
-    if ((n.t === 'img' || n.t === 'banner' || n.t === 'park') && n.s._src && !n.s._loaded && !n.s._loading) {
+    if ((n.t === 'img' || n.t === 'banner' || n.t === 'park' || n.t === 'home') && n.s._src && !n.s._loaded && !n.s._loading) {
       n.s._loading = true;
       engine.loadInto(n, n.s._src);
     }

@@ -602,11 +602,18 @@ function fakeBaseOf(cat, g, ratio){
 /* 独立头像系统：头像直接从对应服装立绘裁脸（与造型间/园区小人同一角色同一体化），
    男女各三档一一对应；导航栏与「我的」身份卡使用。 */
 const AVATARS = {
-  m:["","",""],
-  f:["","",""]
+  m:["av2","av3","av6"],
+  f:["av5","av5","av5"]
 };
+/* V7.2：之前这里是一串空字符串，导航栏/身份卡/园区小人的头像永远画不出来，
+   看着就像"图片全丢了"。素材其实早就在 pkg-img 里（av1–av6，200×200 圆形肖像），
+   只是没接路径。IMG 在文件后半段才定义，所以这里存 key、运行时再取地址。 */
 function getAvatars(){
-  return AVATARS[S.gender === 'f' ? 'f' : 'm'];
+  const a = AVATARS[S.gender === 'f' ? 'f' : 'm'];
+  return a.map(function(k){
+    try { return IMG[k] || ('pkg-img/' + k + '.png'); }
+    catch(e){ return 'pkg-img/' + k + '.png'; }
+  });
 }
 /* ---- 包裹池：价格随净资产上台阶；每图每日 9 个、独立标价、价格互不相同 ---- */
 const BOX_TIERS = [
@@ -5293,7 +5300,7 @@ function renderHall(){
       }).join('') +
       '<div id="park-me" class="park-me" data-x="45" data-y="54" onclick="openWardrobe()" title="点击换装">' +
         '<i>' + (S.name || '无名仓主') + '</i>' +
-        '<img src="' + chars[(S.outfit||0) % chars.length] + '" alt="">' +
+        '<img src="' + getAvatars()[(S.outfit||0) % 3] + '" alt="">' +
         '<div class="me-shadow"></div>' +
       '</div>' +
     '</div>' +
@@ -5493,7 +5500,7 @@ function renderMe(){
         '<div class="sub">手气 <span style="color:' + (fortuneDef() ? fortuneDef().c : '#c8b88a') + '">「' + fortuneName() + '」</span>' +
           (fortActive() ? ' · 剩 ' + Math.max(0, FORT_DAYS - S.day + 1) + ' 天' : ' · 已过期') + '</div>' +
       '</span>' +
-      '<button class="btn ghost" style="flex:none;width:auto;padding:8px 16px;margin-top:0" onclick="renameAsk()">改名</button>' +
+      '<button class="btn ghost mc-rename" style="flex:none;width:auto;margin-top:0" onclick="renameAsk()">改名</button>' +
     '</div>' +
   '</div>';
   /* 人才解锁进度映射：与 checkTalentUnlocks 的规则一一对应 */

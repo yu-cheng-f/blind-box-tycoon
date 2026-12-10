@@ -46,8 +46,9 @@ const CLASS_MAP = {
   notice:    { bg: 'rgba(216,180,92,.08)', borderColor: 'rgba(216,180,92,.3)', borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   sec:       { marginTop: 10 },
   /* .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:13px}
-     网页版是虚线下边框的列表行，不是圆角卡片 */
-  item:      { dir: 'row', justify: 'between', gap: 8, padding: 9 },
+     网页版是虚线下边框的列表行，不是圆角卡片。padding 是「9px 0」——左右为 0，
+     之前写成四面 9，导致每行文字比卡片标题还往里缩一截，整页看着往里凹。 */
+  item:      { dir: 'row', justify: 'between', gap: 8, paddingY: 9, paddingX: 0 },
   row:       { dir: 'row', gap: 8 },
   sub:       { color: C.dim, fontSize: 12 },
   center:    { align: 'center' },
@@ -56,7 +57,41 @@ const CLASS_MAP = {
      mc-av 被撑成通栏大图，整页塌成一坨。 */
   'mc-body': { dir: 'row', alignItems: 'center', gap: 13, padding: 0 },
   'mc-info': { flex: 1 },
-  'mc-av':   { height: 86, width: 64 },
+  /* .mc-av{width:86px;height:86px;border-radius:50%;object-fit:cover;border:1px solid rgba(230,225,214,.28)}
+     —— 是 86×86 的圆形头像，之前写成 64 宽的长方形，脸被压扁 */
+  'mc-av':   { height: 86, width: 86, borderRadius: 43, borderColor: 'rgba(230,225,214,.28)', borderWidth: 1 },
+  /* 顶栏 chip 里的小字：.me-name{13px/700} .me-sub{10.5px/#9d9384} */
+  'me-name': { fontSize: 13, fontWeight: 'bold', color: '#e6e1d6' },
+  'me-sub':  { fontSize: 10.5, color: '#9d9384' },
+  /* 名片右侧「改名」：网页版 padding:8px 16px、13px 字，图标内边距为 0 —— 之前按主按钮
+     算了 24px 的 innerPad，按钮宽出 20px，把资料区挤到折行 */
+  'mc-rename': { flex: 0, fontSize: 13, paddingY: 7, paddingX: 13, innerPad: 0,
+                 bg: 'transparent', borderColor: '#4a3f2e', borderWidth: 1,
+                 borderRadius: 7, align: 'center', color: '#8f8a80' },
+  /* 成就墙格子：.ach-cell{border-radius:9px;padding:9px 4px 7px;text-align:center;
+     border:1px solid #26241f;background:#1b1a17} + .aic 22×22 徽记 + .an 名称 + .ad 说明 */
+  'ach-cell': { align: 'center', paddingY: 9, paddingX: 4, borderRadius: 9,
+                borderColor: '#26241f', borderWidth: 1, bg: '#1b1a17', gap: 0 },
+  'ach-on':  { borderColor: '#5a4a28', bg: '#241f16' },
+  'aic':     { fontSize: 12, fontWeight: 'bold', color: '#8a8274', bg: '#26231e',
+               borderRadius: 4, width: 22, align: 'center', marginBottom: 3 },
+  'an':      { fontSize: 11, fontWeight: 'bold', color: '#e6e1d6', align: 'center' },
+  'ad':      { fontSize: 9, color: '#b39b62', align: 'center', marginTop: 2 },
+  'aic-on':  { bg: '#3a2c1a', color: '#d8b45c' },
+  /* .boxprice{background:rgba(216,180,92,.12);color:var(--cash);font-size:12px;font-weight:700;
+     padding:2px 10px;border-radius:3px;border:1px solid rgba(216,180,92,.35)} */
+  'boxprice': { fontSize: 12, fontWeight: 'bold', color: '#d8b45c', bg: 'rgba(216,180,92,.12)',
+                paddingY: 2, paddingX: 10, borderRadius: 3, align: 'center',
+                borderColor: 'rgba(216,180,92,.35)', borderWidth: 1 },
+  'map-chip': { fontSize: 11, color: '#e6e1d6', bg: 'rgba(238,228,201,.07)', paddingY: 2, paddingX: 10,
+                borderRadius: 9, borderColor: 'rgba(150,125,80,.5)', borderWidth: 1, align: 'center' },
+  'meta':    { fontSize: 11 },
+  'gold':    { color: '#e6e1d6', fontWeight: 'bold' },
+  /* .map-toggle{display:flex;justify-content:space-between;align-items:center;padding:11px 14px}
+     地图切换行：左边"地图切换 1/9 已解锁"，右边"弹出选择 ›"，之前两行各占一边 */
+  'map-toggle': { dir: 'row', justify: 'between', alignItems: 'center',
+                  paddingY: 11, paddingX: 14, fontSize: 13, fontWeight: 'bold' },
+  'mt-arrow':   { fontSize: 12, color: '#c8452c' },
   big:       { fontSize: 17, color: C.ink },
   mini:      { fontSize: 11, color: C.faint },
   money:     { color: C.cash, fontSize: 15, fontWeight: 'bold' },
@@ -69,6 +104,20 @@ const CLASS_MAP = {
   pad:       { padding: 4 },
   lotline:   { gap: 4 },
   'map-link':{ color: C.cash },
+  /* .park-strip{display:flex;justify-content:space-between;gap:6px;padding:7px 11px;font-size:10.5px}
+     园区顶上的「行情/包裹/拍卖/净资产」四栏。缺映射时会被当成普通段落，
+     四段话黏成一行长句（还被行内混排合并），读起来像乱码。 */
+  'park-strip': { dir: 'row', justify: 'between', gap: 6, bg: '#1d1810',
+                  borderColor: '#302824', borderWidth: 1, borderRadius: 9,
+                  paddingY: 7, paddingX: 11, marginBottom: 10, fontSize: 10.5, color: '#cfc5b4' },
+  /* ---- V7.2 网页版其余 display:flex / column 类（逐条对着 demo 样式表抄） ---- */
+  'airow':    { dir: 'row', gap: 6, justify: 'center', marginTop: 8, marginBottom: 8 },
+  'gp-loot':  { dir: 'row', alignItems: 'center', gap: 10, marginTop: 9, marginBottom: 2,
+                padding: 9, borderRadius: 7, bg: 'rgba(255,250,230,.05)' },
+  'gp-seal':  { flex: 0, width: 50, height: 50, borderRadius: 5, align: 'center' },
+  'mil-pick': { gap: 9, marginTop: 6 },
+  'sc-l':     { dir: 'row', justify: 'between', fontSize: 11.5, color: '#cfc7b9' },
+  'stn-badge':{ dir: 'row', justify: 'right', marginTop: -24, paddingX: 8 },
   /* .rk{display:flex;gap:8px;align-items:baseline} 朱点 + 短标题 + 说明 */
   rk:        { dir: 'row', gap: 8, alignItems: 'top', padding: 7 },
   /* .map-card{display:flex;gap:11px;align-items:flex-start} */
@@ -224,16 +273,39 @@ function parseAttrs(s) {
   const re = /([a-zA-Z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
   let m;
   while ((m = re.exec(s))) out[m[1].toLowerCase()] = m[3] != null ? m[3] : (m[4] != null ? m[4] : m[5]);
+  /* 布尔属性（disabled / checked / hidden）没有 "=值"，上面那条正则抓不到。
+     少了它，disabled 按钮会被当成可点按钮，样式和命中都不对。 */
+  const re2 = /(?:^|\s)([a-zA-Z][\w-]*)(?=\s|$)/g;
+  while ((m = re2.exec(s))) {
+    const k = m[1].toLowerCase();
+    if (!(k in out)) out[k] = '';
+  }
   return out;
 }
 
 /* ---------- 内联 style 字符串 → ui.js 样式键 ---------- */
+/* 网页版样式表里的 var(--xxx)：Canvas 没有变量层，内联 style 里出现 var(--gold2)
+   时直接塞进 fillStyle 是非法色值，ctx 会沿用上一次的颜色（表现为"整段文字变成上一个元素的色"）。
+   这里按原版 :root 的值换算成实色。 */
+const CSS_VARS = {
+  '--gold': '#c8452c', '--gold2': '#e6e1d6', '--cash': '#d8b45c',
+  '--ink': '#e6e1d6', '--text': '#e2ddd2', '--dim': '#8f8a80', '--faint': '#7d7361',
+  '--line': '#4a3f2e', '--panel': '#2e2820', '--panel2': '#352d23',
+  '--red': '#c8452c', '--bg': '#1c150c', '--paper': '#1c150c'
+};
+function resolveColor(v) {
+  if (!v) return v;
+  const m = /var\(\s*(--[\w-]+)\s*(?:,\s*([^)]+))?\)/.exec(v);
+  if (m) return CSS_VARS[m[1]] || (m[2] ? m[2].trim() : v);
+  return v;
+}
 const CSS_KEY = {
   'font-size': 'fontSize', 'color': 'color', 'background': 'bg', 'background-color': 'bg',
   'text-align': 'align', 'font-weight': 'fontWeight', 'margin': 'margin', 'margin-top': 'marginTop',
   'margin-bottom': 'marginBottom', 'padding': 'padding', 'border-radius': 'borderRadius',
   'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity',
-  'display': 'display', 'flex': 'flex', 'flex-direction': 'dir', 'letter-spacing': 'letterSpacing'
+  'display': 'display', 'flex': 'flex', 'flex-direction': 'dir', 'letter-spacing': 'letterSpacing',
+  'flex-wrap': 'wrap'
 };
 function parseStyle(str) {
   const out = {};
@@ -244,8 +316,9 @@ function parseStyle(str) {
     const ui = CSS_KEY[k]; if (!ui) return;
     if (ui === 'fontWeight') { out[ui] = v.indexOf('bold') >= 0 || v === '600' ? 'bold' : undefined; return; }
     if (ui === 'align') { out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined); return; }
-    if (ui === 'bg') { const m = v.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
+    if (ui === 'bg') { const vv = resolveColor(v); const m = vv.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
     if (ui === 'display') { out[ui] = v; return; }
+    if (ui === 'wrap') { out.wrap = v.indexOf('wrap') >= 0 && v.indexOf('nowrap') < 0; return; }
     if (ui === 'dir') { out[ui] = v === 'row' ? 'row' : 'col'; return; }
     if (ui === 'flex') {
       /* flex:none → 0（不伸缩，按内容宽）；flex:1 / flex:2 → 权重；其它非法值当 0。
@@ -253,7 +326,7 @@ function parseStyle(str) {
       if (v === 'none' || v === '0' || v === 'initial') { out[ui] = 0; return; }
       const n0 = parseFloat(v); out[ui] = isFinite(n0) ? n0 : 0; return;
     }
-    if (ui === 'color' || ui === 'borderColor') { out[ui] = v; return; }
+    if (ui === 'color' || ui === 'borderColor') { out[ui] = resolveColor(v); return; }
     /* 数值类（margin/padding/border-radius/gap…）一律转 number。
        绝不能把 "40px" 原样塞进布局运算——`y + "40px"` 会变成字符串拼接
        "52.34"+"40px"+"0"，之后所有元素的 top 全烂掉，表现为整页排版错位。 */
@@ -560,10 +633,17 @@ function createDocument(G) {
   }
 
   /* ---------- MiniElement 树 → ui.js 节点树 ---------- */
-  function toNode(el) {
+  function toNode(el, inh) {
     /* 挂回 MiniElement，供渲染层回填真实坐标（getBoundingClientRect） */
     const mk = function (t, s, c) { const n = h(t, s, c); n._el = el; return n; };
     const S = Object.assign({}, styleOfClass(el), el.style || {});
+    /* 网页版的 font-size / color 是继承的（.park-strip 定 10.5px，里面的 span 就该 10.5px）。
+       但注意：**不能把继承值写进 S** —— 按钮的 color 是写死的（.btn{color:#f7f2e6}），
+       一旦被父级 .sec-b 的灰色盖掉，主按钮就变成灰字。所以只在文本节点上兜底。 */
+    const iCol = S.color || (inh && inh.color);
+    const iFs = S.fontSize || (inh && inh.fontSize);
+    const iFw = S.fontWeight || (inh && inh.fontWeight);
+    const ci = { color: iCol, fontSize: iFs, fontWeight: iFw };
     if (S.marginTop != null) { S.margin = S.marginTop; }
     if (S.display === 'none') return mk('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
     const onTap = el._onclick ? function () { tapEl(el); } : null;
@@ -591,8 +671,7 @@ function createDocument(G) {
        网页版靠 position:absolute 把 .hot/.park-me 叠到图上（layoutPark 写 left/top），
        Canvas 流式布局认不了绝对定位，热区全被排到图下面变成一行行文字。
        这里收成专用节点：图 + 标题 + 热区数组（含百分比坐标/可点回调）+ 小人。 */
-    if (el._cls && el._cls.indexOf('park-wrap') >= 0) {
-      let src = '', title = '', sub = '', me = null;
+    if (el._cls && el._cls.indexOf('park-wrap') >= 0) {      let src = '', title = '', sub = '', me = null;
       const hots = [];
       (function f(x) {
         ((x && x.children) || []).forEach(function (c) {
@@ -638,6 +717,37 @@ function createDocument(G) {
       }, []);
     }
 
+    /* V7.2 .home-scene（我的页小院）：一张画 + 顶部房名/季节条 + 底部四扇门。
+       网页版全是 position:absolute 叠在图上，Canvas 里会变成"大图 + 四个通栏红按钮"，
+       四个门按钮长得像主行动按钮，整页结构全乱。收成专用节点。 */
+    if (el._cls && el._cls.indexOf('home-scene') >= 0) {
+      let src = '', capT = '', capS = '';
+      const doors = [];
+      (function f(x) {
+        ((x && x.children) || []).forEach(function (c) {
+          if (!c || c.text != null) return;
+          if (c.tag === 'img' && c.attrs && c.attrs.src && !src) src = c.attrs.src;
+          if (c._cls.indexOf('hs-cap') >= 0) {
+            ((c.children) || []).forEach(function (k) {
+              if (k.tag === 'b') capT = (k.text != null ? k.text : textOf(k));
+              if (k.tag === 'span') capS = (k.text != null ? k.text : textOf(k));
+            });
+          }
+          if (c._cls.indexOf('hs-doors') >= 0) {
+            ((c.children) || []).forEach(function (k) {
+              if (k.tag !== 'button') return;
+              doors.push({
+                label: textOf(k),
+                onTap: k._onclick ? (function (kk) { return function () { tapEl(kk); }; })(k) : null
+              });
+            });
+          }
+          f(c);
+        });
+      })(el);
+      return mk('home', { _src: src, capTitle: capT, capSub: capS, doors: doors }, []);
+    }
+
     /* V7.1 .me-card：网页版是"博物馆底图铺满 + 半透明遮罩 + 头像/资料/改名"叠在上面。
        mc-bg / mc-shade 都是 position:absolute，流式布局会把它撑成一张大图 + 内容塌到下面。
        这里提取底图交给 ui.js 当背景画，只把 .mc-body 的内容照常转节点。 */
@@ -652,7 +762,21 @@ function createDocument(G) {
         });
       })(el);
       const kids = [];
-      if (bodyEl) { const bn = toNode(bodyEl); if (bn) kids.push(bn); }
+      if (bodyEl) {
+        /* 头像上的「换装」是 position:absolute 的小标签，流式布局会把它甩到卡片左边，
+           跟资料区完全脱节。这里摘掉，改成头像底部的角标（_badge，由 ui.js 画）。 */
+        (function strip(x) {
+          if (!x || !x.children) return;
+          x.children = x.children.filter(function (c) {
+            return !(c && c._cls && c._cls.indexOf('av-edit') >= 0);
+          });
+          x.children.forEach(function (c) {
+            if (c && c._cls && c._cls.indexOf('mc-av') >= 0) c._badge = '换装';
+            strip(c);
+          });
+        })(bodyEl);
+        const bn = toNode(bodyEl, ci); if (bn) kids.push(bn);
+      }
       const bgN = mk('col', {
         borderRadius: 14, borderColor: '#3a2a22', borderWidth: 1, marginBottom: 12,
         padding: 14, _bgimgSrc: bg, _bgopacity: 0.5
@@ -668,6 +792,7 @@ function createDocument(G) {
       const node = mk('img', S);
       const src = el.attrs.src || '';
       if (src && node.s.width == null) node.s.width = Math.min(340, 340);
+      if (el._badge) node.s._badge = el._badge;
       node.s._src = src;   /* 游戏主循环里用 engine.loadInto 拉真图 */
       return node;
     }
@@ -743,6 +868,12 @@ function createDocument(G) {
         borderWidth: isDanger || isGhost ? 1 : undefined,
         borderRadius: 6, onTap: onTap
       };
+      /* .btn:disabled{opacity:.38;filter:grayscale(.5);cursor:not-allowed}
+         之前 disabled 只是个属性，Canvas 照样画成亮红主按钮、照样能点——
+         "钱不够/今天没开张"的按钮长得跟可点的一模一样，误导性极强。 */
+      if (el.attrs.disabled != null || el._cls.indexOf('disabled') >= 0) {
+        base.opacity = 0.38; base.disabled = true; base.onTap = null;
+      }
       /* 自身 class 已给了底色/边框（.slot-x / .pbtn / .dbtn 等）时，别用主按钮样式盖掉 */
       if (S.bg != null || S.borderColor != null) {
         return mk('btn', Object.assign(base, { bg: undefined, color: C.dim, borderColor: undefined, borderWidth: undefined }, S));
@@ -766,7 +897,7 @@ function createDocument(G) {
         if (c._cls && c._cls.indexOf('boot-dice') >= 0) {
           kids.push(mk('text', { text: textOf(c), fontSize: 11, color: '#c8a05c', align: 'right', hitH: 34,
             onTap: c._onclick ? function () { tapEl(c); } : null }));
-        } else { const n = toNode(c); if (n) kids.push(n); }
+        } else { const n = toNode(c, ci); if (n) kids.push(n); }
       });
       if (head.trim()) kids.unshift(mk('text', { text: head.trim(), fontSize: 12, color: C.dim, flex: 1 }));
       return mk('row', { dir: 'row', gap: 6, marginBottom: 7, alignItems: 'center' }, kids);
@@ -778,13 +909,29 @@ function createDocument(G) {
       let head3 = '';
       el.children.forEach(function (c) {
         if (c.text != null) { head3 += c.text; return; }
-        const n0 = toNode(c); if (n0) kids3.push(n0);
+        const n0 = toNode(c, ci); if (n0) kids3.push(n0);
       });
       if (head3.trim()) kids3.unshift(mk('text', { text: head3.trim(), fontSize: 14, color: C.text, fontWeight: 'bold', flex: 1 }));
       if (kids3.length === 1 && kids3[0].t === 'text') return kids3[0];
       return mk('row', { dir: 'row', justify: 'between', alignItems: 'center', gap: 8, marginBottom: 10 }, kids3);
     }
-    if (el.tag === 'b') return mk('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: S.fontSize || 14 }, S));
+    if (el.tag === 'b') return mk('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: iFs || 14 }, S));
+    /* ---- V7.2 行内混排：<p>房租 <b>¥35</b>/天 · 下次拍卖会 <b>2 天后</b></p> ----
+       网页版这些是同一段里的富文本，Canvas 版之前按块级处理，每段各占一行：
+       「房租」「¥35」「/天 · 下次拍卖会」「2 天后」竖着排四行，卡片高度翻倍、
+       文案被拆得七零八落——这是二级页面和网页版最普遍的差异。
+       这里把「纯字级内联子节点」合并成一个 rich 节点（逐段换色/加粗）。 */
+    if (el.tag !== 'header' && el.tag !== 'nav' && !S.grid && S.dir !== 'row' && !el._onclick) {
+      const inl = el.children.filter(function (c) { return c.text == null; });
+      if (inl.length && inl.every(isInlineEl)) {
+        const segs = segsOf(el, S, { fs: iFs || 14, color: iCol || C.text, bold: iFw === 'bold' });
+        if (segs.length) {
+          const st = Object.assign({ segs: segs, fontSize: iFs || 14,
+            color: iCol || C.text, align: S.align || 'left' }, S);
+          return mk('rich', st);
+        }
+      }
+    }
     /* div/span/p/h3/b/i/em/li/ul → 容器或文本 */
     const kids = [];
     /* textContent setter 只写 _text、清空 children；不读 _text 的话，
@@ -792,10 +939,10 @@ function createDocument(G) {
     let txt = el._text || '';
     el.children.forEach(function (c) {
       if (c.text != null) txt += c.text;
-      else { const n = toNode(c); if (n) kids.push(n); }
+      else { const n = toNode(c, ci); if (n) kids.push(n); }
     });
     if (kids.length === 0 && txt) {
-      const st = Object.assign({ text: txt, color: S.color || C.text, fontSize: S.fontSize || 14 }, S);
+      const st = Object.assign({ text: txt, color: iCol || C.text, fontSize: iFs || 14 }, S);
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
       const tn = mk('text', st);
       /* 带 onclick 的纯文本容器（backbar、me-chip、map-link）也要可点 */
@@ -829,7 +976,61 @@ function createDocument(G) {
     el._cls.forEach(function (c) {
       const m = CLASS_MAP[c]; if (m) Object.assign(out, m);
     });
+    /* .ach-cell.on 是"已解锁"态：格子描金、徽记变金、名称/说明提亮。
+       .on 本身是通用类（底部导航当前项也用它），只能按父级组合判断。 */
+    if (el._cls.indexOf('ach-cell') >= 0 && el._cls.indexOf('on') >= 0) {
+      Object.assign(out, CLASS_MAP['ach-on']);
+    }
+    const p = el.parent;
+    if (p && p._cls && p._cls.indexOf('ach-cell') >= 0 && p._cls.indexOf('on') >= 0) {
+      if (el._cls.indexOf('aic') >= 0) Object.assign(out, CLASS_MAP['aic-on']);
+      if (el._cls.indexOf('an') >= 0) Object.assign(out, { color: '#e8c87a' });
+      if (el._cls.indexOf('ad') >= 0) Object.assign(out, { color: '#c0a86a' });
+    }
     return out;
+  }
+  /* 可以并进 rich 的标签：只改字形，不占独立一块。
+     带背景/边框/内边距的（.tag / .boxico …）仍然各自成节点。 */
+  const INLINE_TAG = { b: 1, i: 1, em: 1, strong: 1, span: 1, small: 1, a: 1, u: 1 };
+  /* 允许出现在行内的纯字级 class（其余 class 一律视为块级，避免把胶囊/标签搅进正文） */
+  const INLINE_CLS = { sub: 1, mini: 1, whisper: 1, money: 1, price: 1, big: 1, center: 1, 'map-link': 1 };
+  function isInlineEl(el) {
+    if (el.text != null) return true;
+    if (!INLINE_TAG[el.tag]) return false;
+    if (el._onclick) return false;                       /* 行内链接要单独命中，先不合并 */
+    /* <i style="display:block;width:..%;background:.."> 是色块/图标，不是文字，
+       无条件当内联会把资产结构那条彩色比例条整条吞掉 */
+    const st = parseStyle(el.attrs && el.attrs.style || '');
+    if (st.display === 'block' || st.bg) return false;
+    if (st.width != null && st.height != null) return false;
+    /* class 自带底色/边框/内边距的（.tag 胶囊、.boxico 图标格）仍然是独立块 */
+    const boxy = (el._cls || []).some(function (c) {
+      const m = CLASS_MAP[c]; return m && (m.bg || m.borderWidth || m.padding || m.paddingX || m.width);
+    });
+    if (boxy) return false;
+    return el.children.every(function (c) {
+      return c.text != null || isInlineEl(c);
+    });
+  }
+  /* 把「文本 + 内联标签」摊平成段：每段自带字号/颜色/是否加粗 */
+  function segsOf(el, S, base0) {
+    const out = [];
+    const b0 = base0 || { fs: S.fontSize || 14, color: S.color || C.text, bold: S.fontWeight === 'bold' };
+    el.children.forEach(function (c) {
+      if (c.text != null) {
+        if (c.text) out.push({ t: c.text, fs: b0.fs, color: b0.color, bold: b0.bold });
+        return;
+      }
+      const st = Object.assign({}, styleOfClass(c), parseStyle(c.attrs && c.attrs.style || ''));
+      const isB = c.tag === 'b' || c.tag === 'strong' || st.fontWeight === 'bold';
+      out.push({
+        t: textOf(c),
+        fs: st.fontSize || b0.fs,
+        color: st.color || (isB ? C.ink : b0.color),
+        bold: isB || b0.bold
+      });
+    });
+    return out.filter(function (s) { return s.t; });
   }
   function textOf(el) {
     let t = '';

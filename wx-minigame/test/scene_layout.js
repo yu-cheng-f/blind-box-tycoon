@@ -100,13 +100,17 @@ globalThis.switchTab('store'); pump(6);
   ck('3.3 横幅满宽（>340）', !!r && r.width > 340, r && r.width);
 })();
 
-/* ---- 4. 我的页小院图按真实比例（760:428 → 满宽 340 时高约 191），不是 340 方 ---- */
+/* ---- 4. 我的页小院：整块收成 home 节点（图 + 房名 + 四扇门叠图），
+       高度必须按 home.jpg(760×428) 的真实比例，不能是正方形 ---- */
 globalThis.switchTab('me'); pump(6);
 (function () {
-  const el = D.getElementById('scene-me').querySelector('.home-scene img');
+  const el = D.getElementById('scene-me').querySelector('.home-scene');
   const r = el && el._rect;
-  ck('4.1 小院图已布局', !!r && r.width > 0, r && JSON.stringify(r));
-  ck('4.2 小院图高度按真实比例（<width，不是正方形）', !!r && r.height < r.width - 20, r && (r.width + 'x' + r.height));
+  ck('4.1 小院场景已布局', !!r && r.width > 340, r && JSON.stringify(r));
+  const want = 760 / 428;
+  const got = r ? r.width / r.height : 0;
+  ck('4.2 小院高度按图片真实比例（760:428）', !!r && Math.abs(got - want) / want < 0.06,
+     r && (r.width + 'x' + r.height + ' ratio ' + got.toFixed(2)));
 })();
 
 console.log('---');

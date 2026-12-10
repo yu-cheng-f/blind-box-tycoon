@@ -6,7 +6,12 @@ const { h } = require('../src/ui.js');
 let P = 0, F = 0;
 function ck(name, cond, extra) {
   if (cond) { P++; console.log('OK  ', name); }
-  else { F++; console.log('FAIL', name, extra != null ? JSON.stringify(extra).slice(0, 120) : ''); }
+  else {
+    F++;
+    let s = '';
+    if (extra != null) { try { s = JSON.stringify(extra).slice(0, 120); } catch (e) { s = String(extra.t || extra); } }
+    console.log('FAIL', name, s);
+  }
 }
 
 /* mock 全局函数表 G（逻辑层导出后就是它） */
@@ -111,11 +116,14 @@ ck('CLASS_MAP.card 有背景', !!CLASS_MAP.card.bg);
 ck('querySelectorAll([data-px]) 返回数组', Array.isArray(document.querySelectorAll('[data-px]')));
 ck('querySelectorAll(nav button) 返回数组', Array.isArray(document.querySelectorAll('nav button')));
 
-/* ---- 9. 混合节点：div 里文本+子元素并存（park-title 场景） ---- */
+/* ---- 9. 混合节点：div 里文本+子元素并存 ----
+   V7.2 起「纯字级内联混排」会并成一个 rich 节点（同一行不同色/加粗）；
+   带块级样式的子元素仍走 col 容器。两种都算通过，重点是内容不丢。 */
 const mixed = document.createElement('div');
 mixed.innerHTML = '<div class="park-title">古玩仓储园区<i>老城西仓 · 第 128 天</i></div>';
 const mt = toNode(mixed.children[0]);
-ck('文本+子元素并存 → col 容器', mt.t === 'col' && mt.c.length >= 1, mt);
+const mtOk = (mt.t === 'rich' && (mt.s.segs || []).length >= 2) || (mt.t === 'col' && mt.c.length >= 1);
+ck('文本+子元素并存 → rich 或 col，内容不丢', mtOk, mt);
 
 console.log(`\n${P} passed, ${F} failed`);
 process.exit(F ? 1 : 0);
