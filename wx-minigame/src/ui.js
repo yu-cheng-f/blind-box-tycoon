@@ -52,7 +52,9 @@ function createEngine(canvas) {
     const f = fontOf(n);
     ctx.font = f;
     if (n.s.lines) return n.s.lines;                    /* 已缓存的行 */
-    n.s.lines = wrapText(n.t === 'btn' ? n.s.label : n.s.text, maxW, f);
+    /* nowrap：顶栏 .snd 这类短胶囊，宁可 clamp 也不折成两行（折行会把 26px 按钮撑成 74px） */
+    const label = n.t === 'btn' ? n.s.label : n.s.text;
+    n.s.lines = n.s.nowrap ? [String(label)] : wrapText(label, maxW, f);
     return n.s.lines;
   }
 
@@ -543,36 +545,40 @@ function createEngine(canvas) {
     if (n.s.me) {
       const me = n.s.me;
       const mx = x + w * me.x / 100, my = y + hh * me.y / 100;
-      const mw = 40, mh = 66;
-      const bx = Math.max(x + 2, Math.min(x + w - mw - 2, mx - mw / 2));
-      const by = Math.max(y + 2, Math.min(y + hh - mh - 2, my - mh));
-      /* 影子和圆形头像牌：立绘素材缺失，用已有的人物头像做「棋子」，比纯色圆点可读 */
-      const cx0 = bx + mw / 2, cy0 = by + 40;
-      ctx.fillStyle = 'rgba(0,0,0,.38)';
-      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(cx0, cy0 + 24, 16, 5, 0, 0, Math.PI * 2)
-        : ctx.arc(cx0, cy0 + 24, 9, 0, Math.PI * 2);
+      const img = n.s._meImg;
+      /* V7.3：全身立绘（透明底）按真实宽高比直接叠在园景上，脚下椭圆投影。
+         高度取园图的一小部分（约 76），宽按图片比例算；加载失败才退回头像圆棋子。 */
+      let ih = 76, iw = 40;
+      if (img && img.width && img.height) { iw = ih * img.width / img.height; }
+      iw = Math.max(24, Math.min(96, iw));
+      const bx = Math.max(x + 2, Math.min(x + w - iw - 2, mx - iw / 2));
+      const by = Math.max(y + 2, Math.min(y + hh - ih - 2, my - ih));
+      const cx0 = bx + iw / 2;
+      /* 脚下投影 */
+      ctx.fillStyle = 'rgba(0,0,0,.36)';
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(cx0, by + ih - 2, Math.min(18, iw * 0.42), 5, 0, 0, Math.PI * 2)
+        : ctx.arc(cx0, by + ih - 2, 8, 0, Math.PI * 2);
       ctx.fill();
-      if (me.avatar && n.s._meImg) {
-        ctx.save();
-        ctx.beginPath(); ctx.arc(cx0, cy0, 21, 0, Math.PI * 2); ctx.clip();
-        try { ctx.drawImage(n.s._meImg, cx0 - 21, cy0 - 21, 42, 42); } catch (e) {}
-        ctx.restore();
-        ctx.strokeStyle = 'rgba(216,180,92,.85)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(cx0, cy0, 21, 0, Math.PI * 2); ctx.stroke();
+      if (me.avatar && img) {
+        /* 全身立绘：等比绘制，不裁圆形 */
+        try { ctx.drawImage(img, bx, by, iw, ih); } catch (e) {}
+      } else if (me.avatar && n.s._meImg) {
+        ctx.fillStyle = 'rgba(216,180,92,.9)';
+        ctx.beginPath(); ctx.arc(cx0, by + ih - 20, 15, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.fillStyle = 'rgba(216,180,92,.9)';
-        ctx.beginPath(); ctx.arc(cx0, cy0, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx0, by + ih - 20, 15, 0, Math.PI * 2); ctx.fill();
       }
       /* 名字牌：深底小胶囊，压在头顶 */
       ctx.font = '9px sans-serif';
-      const nw = Math.min(mw + 22, ctx.measureText(me.name).width + 14);
+      const nw = Math.min(iw + 22, ctx.measureText(me.name).width + 14);
       ctx.fillStyle = 'rgba(12,9,6,.85)';
       rr(cx0 - nw / 2, by - 2, nw, 16, 7); ctx.fill();
       ctx.strokeStyle = '#6a5a48'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = '#e6e1d6'; ctx.textAlign = 'center';
       ctx.fillText(me.name, cx0, by + 2);
       ctx.textAlign = 'left';
-      if (me.onTap) hits.push({ _x: bx - 4, _y: by, _w: mw + 8, _h: mh, s: { onTap: me.onTap, hitH: mh + 10 } });
+      if (me.onTap) hits.push({ _x: bx - 4, _y: by, _w: iw + 8, _h: ih, s: { onTap: me.onTap, hitH: ih + 10 } });
     }
     ctx.restore();
   }

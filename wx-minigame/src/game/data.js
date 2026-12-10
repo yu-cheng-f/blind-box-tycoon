@@ -1616,17 +1616,19 @@ const SCENE_TABS = ['courier','auction','museum','store','invest'];  /* 从园�
 const SCENE_NAMES = { courier:'快递驿站', auction:'拍卖行', museum:'博物馆', store:'私人库房', invest:'交易所' };
 const AUCTION_EVERY = 2;   /* 拍卖会每 2 天开一场（V4.1：胜场攒得更快，地图链不至于卡死） */
 const AUCTION_START_DAY = 3;   /* V4.66：头两天只做快递，第 3 天才开第一场——一上来就摆赌桌，新手连箱都没拆过 */
-/* 3D 立体小人贴图（透明背景）：0 布衣学徒 / 1 绸缎掌柜 / 2 皮衣大亨，园区广场换装用 */
+/* 3D 立体小人贴图（透明背景）：0 布衣学徒 / 1 绸缎掌柜 / 2 皮衣大亨，园区广场换装用。
+   V7.3：原工程这里三张全空串，园区小人只能画成头像圆棋子。素材其实一直在网页版 demo 里
+   （base64 webp），已抽成 png 放 pkg-img/char1-3.png，透明背景可直接叠在园区大图上。 */
 const CHARS = [
-  "",
-  "",
-  ""
+  "pkg-img/char1.png",
+  "pkg-img/char2.png",
+  "pkg-img/char3.png"
 ];
 /* 女性版 3D 小人贴图：0 布衣学徒 / 1 绸缎掌柜 / 2 鎏金大亨（与男性版同档对应） */
 const CHARS_F = [
-  "",
-  "",
-  ""
+  "pkg-img/charf1.png",
+  "pkg-img/charf2.png",
+  "pkg-img/charf3.png"
 ];
 const OUTFITS = [
   {n:'布衣学徒', need:0,     d:'初始造型 · 一身粗布，兜里揣着全部家当'},
@@ -5300,7 +5302,8 @@ function renderHall(){
       }).join('') +
       '<div id="park-me" class="park-me" data-x="45" data-y="54" onclick="openWardrobe()" title="点击换装">' +
         '<i>' + (S.name || '无名仓主') + '</i>' +
-        '<img src="' + getAvatars()[(S.outfit||0) % 3] + '" alt="">' +
+        /* 全身立绘（网页版原样）：char 三档换装，透明底直接叠在广场上；不是头像圆棋子 */
+        '<img src="' + chars[(S.outfit||0) % chars.length] + '" alt="">' +
         '<div class="me-shadow"></div>' +
       '</div>' +
     '</div>' +

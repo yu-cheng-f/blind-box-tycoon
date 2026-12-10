@@ -263,8 +263,17 @@ function parseHTML(str) {
   }
   return root;
 }
+/* Canvas 字体（真机 sans-serif、预览思源宋体）对这几个「小号/装饰」几何符号没有字形，
+   会画成豆腐块 ▧ —— 用户看到的「快递站标题旁边的乱码」就是 ▾ (U+25BE)。
+   在文本解析入口统一替换成常见、两字体都有的等价符号，一处修全部场景。 */
+function normGlyph(s) {
+  return String(s).replace(/[\u25BE\u25BF]/g, '\u25BC')   /* ▾ ▿ → ▼ */
+                  .replace(/[\u25B8\u25B9]/g, '\u25B6')   /* ▸ ▹ → ▶ */
+                  .replace(/\u2715/g, '\u00D7')            /* ✕ → × */
+                  .replace(/\u2714/g, '\u2713');           /* ✔ → ✓ */
+}
 function pushText(stack, text) {
-  const t = text.replace(/\s+/g, ' ');
+  const t = normGlyph(text).replace(/\s+/g, ' ');
   if (!t || t === ' ') return;
   stack[stack.length - 1].kids.push({ tag: '#text', text: t, attrs: {}, kids: null });
 }
@@ -959,11 +968,38 @@ function createDocument(G) {
     if (isHeader) {
       Object.assign(S, { dir: 'row', justify: 'between', alignItems: 'bottom',
         paddingX: 12, paddingBottom: 10, marginBottom: 10, borderColor: C.line, borderBottom: true });
-      /* 左右两栏按内容测量很容易算窄（顶栏里的名字会被挤成竖排），直接各占一半 */
-      /* 左栏（头像+名字+钱）比右栏（净值+三个胶囊）宽，按 1.4:1 分 */
-      kids.forEach(function (k, i) { if (k.s.flex == null) k.s.flex = i === 0 ? 1.4 : 1; });
-      /* 右栏是 text-align:right 的块：净值/日收益要和右侧胶囊对齐 */
-      if (kids[1] && kids[1].c) kids[1].c.forEach(function (k) { if (k.t === 'text') k.s.align = 'right'; });
+      /* 顶栏 .snd 胶囊禁止文字折行：否则 26px 高的按钮被折成两行、撑到 74px */
+      (function markNowrap(ns) { ns.forEach(function (k) {
+        if (k.t === 'btn' && k.s && k.s.borderRadius === 20) k.s.nowrap = true;
+        if (k.c && k.c.length) markNowrap(k.c);
+      }); })(kids);
+      /* 左右两栏按内容测量很容易算窄（顶栏里的名字会被挤成竖排），直接各占一半。
+         右栏三个 .snd 胶囊横排约需 170px，写死 1.4:1 只给 149px → 文字折行、按钮变两行高，
+         所以这里对等分，右栏拿到 ~175px 胶囊才能单行。 */
+      kids.forEach(function (k) { if (k.s.flex == null) k.s.flex = 1; });
+      if (kids[1] && kids[1].c) {
+        kids[1].c.forEach(function (k) { if (k.t === 'text') k.s.align = 'right'; });
+        /* 网页版右侧三个 .snd 胶囊是 inline-block 横排一行。Canvas 里没有 inline 流，
+           默认竖排成三行会把头栏撑高一大截，显得「佩戴称号压住横幅、UI 很丑」。
+           把 snd 按钮和隐藏的音量滑条一起收进一个横排 row，还原网页版单行胶囊。 */
+        const rc = kids[1].c;
+        const snds = rc.filter(function (k) { return k.t === 'btn' && k.s && k.s.borderRadius === 20; });
+        if (snds.length >= 2) {
+          const rowKids = [], rest = [];
+          rc.forEach(function (k) {
+            if ((k.t === 'btn' && k.s && k.s.borderRadius === 20) ||
+                (k.t === 'col' && (!k.c || !k.c.length))) {
+              if (k.s) { k.s.marginTop = 0; k.s.marginLeft = 0; }
+              if (k.s) k.s.align = 'center';
+              rowKids.push(k);
+            } else rest.push(k);
+          });
+          if (rowKids.length >= 2) {
+            const btnRow = h('row', { dir: 'row', gap: 6, justify: 'right', alignItems: 'center', marginTop: 6 }, rowKids);
+            kids[1].c = rest.concat([btnRow]);
+          }
+        }
+      }
     }
     if (isNav) Object.assign(S, { dir: 'row', justify: 'between', gap: 0, padding: 8 });
     const kind = S.grid ? 'grid' : (isRow || isHeader || isNav ? 'row' : 'col');
