@@ -75,21 +75,24 @@ function fakeImage() {
 }
 const engine = UI.createEngine({ width: 0, height: 0, getContext: () => ctx2d(), createImage: () => fakeImage() });
 
-function flatten(n, acc) {
+function flatten(n, acc, pi, depth) {
   if (!n) return acc;
+  const self = acc.length;
   acc.push({
+    p: pi == null ? -1 : pi, d: depth || 0,
     t: n.t, x: n._x, y: n._y, w: n._w, h: n._h,
     text: n.t === 'btn' ? (n.s.label || '') : (n.s.text || ''),
     lines: n.s.lines || null,
     fontSize: n.s.fontSize || 0, color: n.s.color || '', align: n.s.align || 'left',
     bg: n.s.bg || '', borderColor: n.s.borderColor || '', borderWidth: n.s.borderWidth || 0,
-    radius: n.s.borderRadius || 0, padX: n.s.paddingX != null ? n.s.paddingX : (n.s.padding || 0),
+    radius: n.s.borderRadius || 0, opacity: n.s.opacity != null ? n.s.opacity : 1, dis: !!n.s.disabled, padX: n.s.paddingX != null ? n.s.paddingX : (n.s.padding || 0),
     padY: n.s.paddingY != null ? n.s.paddingY : (n.s.padding || 0),
     bold: n.s.fontWeight === 'bold',
-    src: n.s._src || '', title: n.s.title || '', sub: n.s.sub || '',
-    hots: n.s.hots || null, me: n.s.me || null
+    src: n.s._src || '', title: n.s.title || n.s.capTitle || '', sub: n.s.sub || n.s.capSub || '',
+    hots: n.s.hots || (n.t === 'home' ? (n.s.doors || []).map(d => d.label) : null), me: n.s.me || null,
+    rlines: n.s._rlines || null, lh: n.s._lh || 0
   });
-  (n.c || []).forEach(c => flatten(c, acc));
+  (n.c || []).forEach(c => flatten(c, acc, self, (depth || 0) + 1));
   return acc;
 }
 
@@ -126,7 +129,7 @@ const nav = shim.toNode(navEl);
 const _resolve = (u) => (typeof globalThis.resolveImgSrc === 'function' ? globalThis.resolveImgSrc(u) : u);
 function fillImgs(n) {
   if (!n) return;
-  if ((n.t === 'img' || n.t === 'banner' || n.t === 'park') && n.s._src && !n.s._img) {
+  if ((n.t === 'img' || n.t === 'banner' || n.t === 'park' || n.t === 'home') && n.s._src && !n.s._img) {
     const im = fakeImage(); im.src = _resolve(n.s._src); n.s._img = im; n.s._loaded = true;
   }
   if (n.s._bgimgSrc && !n.s._bgimg) { const im = fakeImage(); im.src = _resolve(n.s._bgimgSrc); n.s._bgimg = im; }
@@ -138,13 +141,21 @@ function fillImgs(n) {
 fillImgs(hdr); fillImgs(node); fillImgs(nav);
 engine.beginFrame('#1c150c');
 engine.drawRoot(hdr, 0);
-const y0 = hdr._h;
+/* 与 game.js 保持一致：正文起点要把 header 的 marginBottom 算进去，
+   否则头栏与横幅贴在一起（网页版 header{margin-bottom:10px} 是分开的）。 */
+const y0 = hdr._h + (hdr.s.marginBottom || 0);
 engine.drawRoot(node, y0);
 let navH = 0;
 try { engine.layout(nav, W); navH = nav._h || 58; engine.paint(nav, 0, H - navH); } catch (e) { navH = 58; }
 const lay = flatten(hdr, []).concat(flatten(node, [])).concat(flatten(nav, []));
+const clsAll = {};
+(function walk(el) {
+  if (!el) return;
+  (el._cls || []).forEach(c => { clsAll[c] = (clsAll[c] || 0) + 1; });
+  ((el.children) || []).forEach(walk);
+})(shim.document.body);
 fs.writeFileSync(path.join(__dirname, 'layout.json'), JSON.stringify({
-  W, H, screen: which, boot: lay
+  W, H, screen: which, boot: lay, classes: clsAll
 }, null, 1));
 console.log('scene', which, 'nodes', lay.length, 'h', Math.round(node._h));
 process.exit(0);

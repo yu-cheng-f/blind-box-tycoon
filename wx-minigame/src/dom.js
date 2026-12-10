@@ -646,6 +646,10 @@ function createDocument(G) {
     /* 挂回 MiniElement，供渲染层回填真实坐标（getBoundingClientRect） */
     const mk = function (t, s, c) { const n = h(t, s, c); n._el = el; return n; };
     const S = Object.assign({}, styleOfClass(el), el.style || {});
+    /* 头栏那句信息很长（第N天·季节·[地图]·拍卖会·[称号]），网页版 12px 在窄左栏里
+       本来就要折行，Canvas 左栏只有 179px 会折成 3 行、把头栏撑到 156px。
+       降到 11.5px 压回 2 行，观感更接近网页版的紧凑小字。 */
+    if (el.attrs && el.attrs.id === 'h-sub') S.fontSize = 11;
     /* 网页版的 font-size / color 是继承的（.park-strip 定 10.5px，里面的 span 就该 10.5px）。
        但注意：**不能把继承值写进 S** —— 按钮的 color 是写死的（.btn{color:#f7f2e6}），
        一旦被父级 .sec-b 的灰色盖掉，主按钮就变成灰字。所以只在文本节点上兜底。 */
@@ -1033,7 +1037,12 @@ function createDocument(G) {
   function isInlineEl(el) {
     if (el.text != null) return true;
     if (!INLINE_TAG[el.tag]) return false;
-    if (el._onclick) return false;                       /* 行内链接要单独命中，先不合并 */
+    /* 行内小胶囊/链接（地图 chip、称号 link）虽然要独立命中，但必须留在同一行
+       文字流里 —— 否则 h-sub 会被拆成「地图 chip」「称号」两三个块级各自成行，
+       夹在中间的「第 1 天 · 春 · 拍卖会还有 N 天」整段丢失（kids 非空时 txt 被丢弃）。 */
+    const icl = el._cls || [];
+    if (icl.indexOf('map-chip') >= 0 || icl.indexOf('map-link') >= 0) return true;
+    if (el._onclick) return false;
     /* <i style="display:block;width:..%;background:.."> 是色块/图标，不是文字，
        无条件当内联会把资产结构那条彩色比例条整条吞掉 */
     const st = parseStyle(el.attrs && el.attrs.style || '');
@@ -1059,12 +1068,19 @@ function createDocument(G) {
       }
       const st = Object.assign({}, styleOfClass(c), parseStyle(c.attrs && c.attrs.style || ''));
       const isB = c.tag === 'b' || c.tag === 'strong' || st.fontWeight === 'bold';
-      out.push({
+      const cls = c._cls || [];
+      const seg = {
         t: textOf(c),
         fs: st.fontSize || b0.fs,
         color: st.color || (isB ? C.ink : b0.color),
         bold: isB || b0.bold
-      });
+      };
+      /* 段级点击：地图 chip / 称号 link 在富文本里仍要各自可点。
+         闭包捕获当前 c，避免循环变量串到最后一项。 */
+      if (c._onclick) seg.onTap = (function (cc) { return function () { tapEl(cc); }; })(c);
+      if (cls.indexOf('map-chip') >= 0) { seg.chip = true; seg.bold = true; }
+      if (cls.indexOf('map-link') >= 0) seg.underline = true;
+      out.push(seg);
     });
     return out.filter(function (s) { return s.t; });
   }

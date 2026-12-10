@@ -7833,12 +7833,16 @@ function renderAll(){
   setTheme();
   const teamNames = (S.team||[]).map(k => TALENTS[k] ? TALENTS[k].name : '').filter(Boolean).join(' + ');
   const tt = S.title ? TITLES.find(t=>t.k===S.title) : null;
-  $('#h-sub').innerHTML = '第 ' + S.day + ' 天 · ' + seasonOf(S.day).n + ' · <span class="map-chip" onclick="openMapPicker()">' +
+  /* 头栏这句是「简介栏」，信息密度高（天数·季节·地图·拍卖会·称号）。
+     网页版宽屏一行读得下，手机窄左栏里每处「 · 」的空格都要多占 6px，
+     四段下来就多出小半行、把地图胶囊挤到第二行。分隔符收成不带空格的「·」，
+     视觉差别极小，却能把这句压回两行，头栏不再虚高。 */
+  $('#h-sub').innerHTML = '第 ' + S.day + ' 天·' + seasonOf(S.day).n + '·<span class="map-chip" onclick="openMapPicker()">' +
     MAPS[S.map].name + ' ▾</span>' +
-    (isAuctionDay() ? ' · 拍卖会开市' : ' · 拍卖会还有 ' + daysToAuction() + ' 天') +
-    (teamNames ? ' · ' + teamNames : '') +
-    (tt ? ' · <span class="map-link" style="color:'+TITLE_RAR[tt.r].c+'" onclick="openTitles()">「'+tt.n+'」</span>'
-        : ' · <span class="map-link" onclick="openTitles()">佩戴称号</span>');
+    (isAuctionDay() ? '·拍卖会开市' : '·拍卖会还有 ' + daysToAuction() + ' 天') +
+    (teamNames ? '·' + teamNames : '') +
+    (tt ? '·<span class="map-link" style="color:'+TITLE_RAR[tt.r].c+'" onclick="openTitles()">「'+tt.n+'」</span>'
+        : '·<span class="map-link" onclick="openTitles()">佩戴称号</span>');
   $('#h-ticket').textContent = '净资产 ' + money(netWorth());
   const _avs = getAvatars();
   $('#h-ava').src = _avs[(S.outfit||0) % _avs.length];

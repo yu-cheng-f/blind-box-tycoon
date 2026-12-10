@@ -65,11 +65,26 @@ function createEngine(canvas) {
     let cur = 0;
     const push = function (buf, s) {
       if (!buf) return;
-      lines[lines.length - 1].push({ t: buf, fs: s.fs, color: s.color, bold: s.bold, font: s.font });
+      lines[lines.length - 1].push({
+        t: buf, fs: s.fs, color: s.color, bold: s.bold, font: s.font,
+        onTap: s.onTap, chip: s.chip, underline: s.underline
+      });
     };
     for (const s of segs) {
       const f = (s.bold ? 'bold ' : '') + s.fs + 'px ' + (s.font || 'sans-serif');
       ctx.font = f;
+      /* 胶囊段整体不拆行：放不下就整块换到下一行，左右各留 7px 内边距
+         （网页版 .map-chip{padding:2px 10px}，这里按小一号处理，避免吃掉半行宽） */
+      if (s.chip) {
+        const cw = ctx.measureText(s.t).width + 14;
+        if (cur + cw > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; }
+        lines[lines.length - 1].push({
+          t: s.t, fs: s.fs, color: s.color, bold: s.bold, font: s.font,
+          onTap: s.onTap, chip: true
+        });
+        cur += cw;
+        continue;
+      }
       let buf = '';
       for (const tk of tokensOf(s.t)) {
         const w = ctx.measureText(tk).width;
@@ -88,6 +103,19 @@ function createEngine(canvas) {
      单一 padding 表达不了，补 paddingX / paddingY */
   function padX(n) { return n.s.paddingX != null ? n.s.paddingX : (n.s.padding || 0); }
   function padY(n) { return n.s.paddingY != null ? n.s.paddingY : (n.s.padding || 0); }
+  /* 上下内边距单独取：网页版 header 是 padding-bottom:10px 而不是对称 padding，
+     只用 padY 会把这条 10px 整个吞掉，导致「佩戴称号」那行小字直接顶着分割线。
+     缺省仍回落到 paddingY / padding，保证已有样式行为不变。 */
+  function padTop(n) {
+    if (n.s.paddingTop != null) return n.s.paddingTop;
+    if (n.s.paddingY != null) return n.s.paddingY;
+    return n.s.padding || 0;
+  }
+  function padBottom(n) {
+    if (n.s.paddingBottom != null) return n.s.paddingBottom;
+    if (n.s.paddingY != null) return n.s.paddingY;
+    return n.s.padding || 0;
+  }
 
   /* ---------- 布局：自上而下量尺寸 ---------- */
   /* 横向一行（对应网页版的 display:flex）。网页版首屏的「男/女」「槽1/2/3」
@@ -137,7 +165,7 @@ function createEngine(canvas) {
     return 0;
   }
   function layoutRow(n, maxW) {
-    const px = padX(n), py = padY(n);
+    const px = padX(n), pt = padTop(n), pb = padBottom(n);
     const innerW = Math.max(0, (n.s.width != null ? Math.min(n.s.width, maxW) : maxW) - px * 2);
     const gap = n.s.gap != null ? n.s.gap : 8;
     /* flex-wrap:wrap（网页版 .row{flex-wrap:wrap} 的图例/标签组）：
@@ -154,7 +182,7 @@ function createEngine(canvas) {
         cur += cw + gap;
       });
     }
-    let top = py, totalH = 0;
+    let top = pt, totalH = 0;
     lines.forEach(function (kids, li) {
       const flexKids = [];
       let used = 0;
@@ -198,7 +226,7 @@ function createEngine(canvas) {
       totalH += maxH;
     });
     n._w = maxW;
-    n._h = lines.length > 1 ? top : totalH + py * 2;
+    n._h = lines.length > 1 ? top + pb : totalH + pt + pb;
     if (n.s.height != null) n._h = n.s.height;
   }
   /* 网格：网页版 .boxgrid 三列、.lotgrid 两列、.dex-grid 四列……
@@ -400,16 +428,42 @@ function createEngine(canvas) {
       ctx.textBaseline = 'top';
       lines.forEach(function (parts, i) {
         let tw = 0;
-        parts.forEach(function (p) { ctx.font = richFont(p); tw += ctx.measureText(p.t).width; });
+        parts.forEach(function (p) { ctx.font = richFont(p); tw += ctx.measureText(p.t).width + (p.chip ? 14 : 0); });
         const innerW = n._w - px * 2;
         let tx = x + px + (n.s.align === 'center' ? (innerW - tw) / 2
           : n.s.align === 'right' ? (innerW - tw) : 0);
         const ty = y + py + i * lh;
         parts.forEach(function (p) {
           ctx.font = richFont(p);
+          const w = ctx.measureText(p.t).width;
+          /* 行内胶囊（网页版 .map-chip）：底 + 描边 + 内缩 7px 的文字。
+             它和前后文字处在同一行文字流里，单独进命中表，点了照样能开地图。 */
+          if (p.chip) {
+            const cw = w + 14, chh = Math.min(lh - 1, p.fs + 10);
+            const cy = ty + Math.max(0, (lh - chh) / 2);
+            ctx.fillStyle = 'rgba(238,228,201,.07)';
+            rr(tx, cy, cw, chh, 9); ctx.fill();
+            ctx.strokeStyle = 'rgba(150,125,80,.5)'; ctx.lineWidth = 1;
+            rr(tx, cy, cw, chh, 9); ctx.stroke();
+            ctx.fillStyle = p.color;
+            ctx.fillText(p.t, tx + 7, ty);
+            if (p.onTap) hits.push({ _x: tx, _y: cy, _w: cw, _h: chh, s: { onTap: p.onTap, hitH: chh + 10 }, _role: 'chip' });
+            tx += cw;
+            return;
+          }
           ctx.fillStyle = p.color;
           ctx.fillText(p.t, tx, ty);
-          tx += ctx.measureText(p.t).width;
+          /* 行内链接（网页版 .map-link）：虚线下划线太密，用小实线近似 */
+          if (p.underline) {
+            /* 网页版 .map-link{border-bottom:1px dashed}：实线在小字号上会被当成删除线，
+               这里按 3px 实 / 2px 空画虚线下划线 */
+            const uy = ty + p.fs + 2;
+            for (let dx = 0; dx < w; dx += 5) {
+              ctx.fillRect(tx + dx, uy, Math.min(3, w - dx), 1);
+            }
+          }
+          if (p.onTap) hits.push({ _x: tx, _y: ty, _w: w, _h: lh, s: { onTap: p.onTap, hitH: lh + 8 }, _role: 'link' });
+          tx += w;
         });
       });
       if (n.s.onTap) hits.push(n);

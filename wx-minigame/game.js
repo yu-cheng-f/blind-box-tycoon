@@ -414,7 +414,10 @@ function frame(ts) {
     const hdr = cachedNode(headerEl);
     engine.drawRoot(hdr, 0);
     loadImages(hdr);
-    y = hdr._h;
+    /* 头栏与正文是分开两棵树绘制的，header 自己的 marginBottom 在自己树里算不进
+       正文起点。网页版 header{border-bottom;padding-bottom:10px;margin-bottom:10px}
+       同一 DOM 流里浏览器自然留出这 10px；这里必须手动补上，否则横幅直接贴住头栏。 */
+    y = hdr._h + (hdr.s.marginBottom || 0);
   }
   const tickTxt = collectText(tickerEl);
   if (tickTxt) {

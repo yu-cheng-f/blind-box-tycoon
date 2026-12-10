@@ -137,6 +137,63 @@ globalThis.appStart(); globalThis.lawOk(); pump(4);
      [snd && snd._y, bgm && bgm._y, reset && reset._y].join(','));
 })();
 
+/* ---- D. 头栏简介栏：h-sub 走富文本、不丢字、胶囊/链接仍可点 ---- */
+(function () {
+  const { createDocument } = require('../src/dom.js');
+  const shell = require('../src/game/shell.js');
+  const shim = createDocument({});
+  shim.document.body.innerHTML = shell;
+  const hdrEl = shim.document.body.querySelector('header');
+  /* 注入与 renderAll 完全相同的那句简介（用真实 header 骨架，避免自搭结构失真） */
+  hdrEl.querySelector('#h-sub').innerHTML =
+    '第 1 天·春·<span class="map-chip" onclick="openMapPicker()">老旧社区快递站 ▾</span>' +
+    '·拍卖会还有 2 天·<span class="map-link" onclick="openTitles()">佩戴称号</span>';
+  const node = shim.toNode(hdrEl);
+  let sub = null;
+  (function walk(ns) { ns.forEach(function (k) {
+    if (k._el && k._el.attrs && k._el.attrs.id === 'h-sub') sub = k;
+    if (k.c && k.c.length) walk(k.c);
+  }); })(node.c || []);
+  ck('D.1 h-sub 收成富文本节点（不是一堆块级散字）', !!sub && sub.t === 'rich', sub && sub.t);
+  eng.layout(node, 390);
+
+  const flat = sub && sub.s._rlines ? sub.s._rlines.map(function (line) {
+    return line.map(function (p) { return p.t; }).join('');
+  }).join('') : '';
+  ck('D.2 简介栏文字不丢（含天数/季节/拍卖会/称号）',
+     flat.indexOf('第 1 天') >= 0 && flat.indexOf('拍卖会') >= 0 && flat.indexOf('佩戴称号') >= 0, flat);
+  /* 行数受测试假画布的估算字宽影响，不做硬断言；改为钉死段顺序：
+     天数 → 地图 → 拍卖会 → 称号，顺序错乱说明 segs 拼装出了问题 */
+  const iP = flat.indexOf('第 1 天'), iChip = flat.indexOf('老旧社区快递站');
+  const iAuc = flat.indexOf('拍卖会'), iTitle = flat.indexOf('佩戴称号');
+  ck('D.3 简介栏各段顺序正确（天数→地图→拍卖会→称号）',
+     iP >= 0 && iChip > iP && iAuc > iChip && iTitle > iAuc,
+     [iP, iChip, iAuc, iTitle].join(','));
+
+  const chipSeg = sub && sub.s.segs && sub.s.segs.filter(function (x) { return x.chip; })[0];
+  const linkSeg = sub && sub.s.segs && sub.s.segs.filter(function (x) { return x.underline; })[0];
+  ck('D.4 地图胶囊段带点击回调', !!(chipSeg && chipSeg.onTap));
+  ck('D.5 称号链接段带点击回调', !!(linkSeg && linkSeg.onTap));
+
+  eng.beginFrame('#000');
+  eng.drawRoot(node, 0);
+  const hits = eng.getHits();
+  ck('D.6 胶囊在命中表（可点）', hits.some(function (h) { return h._role === 'chip'; }),
+     hits.filter(function (h) { return h._role; }).map(function (h) { return h._role; }).join(','));
+  ck('D.7 链接在命中表（可点）', hits.some(function (h) { return h._role === 'link'; }));
+})();
+
+/* ---- E. header 的 padding-bottom:10 要计入高度（否则文字顶住分割线） ---- */
+(function () {
+  const { createDocument } = require('../src/dom.js');
+  const shim = createDocument({});
+  const h2 = shim.document.createElement('header');
+  h2.innerHTML = '<div><div style="height:20px">a</div></div><div><div class="sub">b</div></div>';
+  const n2 = shim.toNode(h2);
+  eng.layout(n2, 390);
+  ck('E.1 header 高度含 10px 底部内边距', n2._h >= 28, n2._h);
+})();
+
 console.log('---');
 console.log('通过 ' + ok + '，失败 ' + bad);
 process.exit(bad ? 1 : 0);

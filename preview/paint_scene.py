@@ -98,6 +98,45 @@ def _cover_paste(img, fp, x, y, w, h):
     img.paste(im.crop((l, t, l + Wp, t + Hp)), (int(x * S), int(y * S)))
 
 
+def _paste_rgba(img, fp, x, y, w, h):
+    """全身立绘：保持透明底，等比缩放到指定框内（不裁剪、不拉伸），alpha 合成到园景上。"""
+    if not os.path.exists(fp):
+        return
+    im = Image.open(fp).convert('RGBA')
+    sc = min(w * S / im.width, h * S / im.height)
+    im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
+    px = int((x + (w * S - im.width) / 2) / S * S)
+    py = int(y * S)
+    img.paste(im, (px, py), im)
+
+
+def draw_home(img, d, n):
+    """我的页小院：整张画 + 顶部房名 + 底部四扇门。"""
+    x, y, w, h = n['x'], n['y'], n['w'], n['h']
+    src = (n.get('src') or '').split('/')[-1].rsplit('.', 1)[0]
+    fp = os.path.join(IMG_DIR, src + '.jpg')
+    if not os.path.exists(fp):
+        fp = os.path.join(IMG_DIR, src + '.png')
+    _cover_paste(img, fp, x, y, w, h)
+    d.text((int((x + 12) * S), int((y + 9) * S)), n.get('title') or '', font=font(13, True), fill=(240, 232, 214, 255))
+    if n.get('sub'):
+        f = font(10.5, False)
+        tw = d.textlength(n['sub'], font=f)
+        d.text((int((x + w - 12) * S) - tw, int((y + 10) * S)), n['sub'], font=f, fill=(205, 191, 159, 255))
+    doors = n.get('hots') or []
+    if doors:
+        bh, padB, gapD, padD = 34, 10, 6, 10
+        gy = y + h - bh - padB
+        dw = (w - padD * 2 - gapD * (len(doors) - 1)) / len(doors)
+        for i, dtxt in enumerate(doors):
+            bx = x + padD + i * (dw + gapD)
+            d.rounded_rectangle([int(bx * S), int(gy * S), int((bx + dw) * S), int((gy + bh) * S)],
+                                radius=4 * S, fill=(20, 15, 9, 140), outline=(210, 180, 120, 128), width=S)
+            f = font(11.5, False)
+            tw = d.textlength(dtxt, font=f)
+            d.text((int((bx + dw / 2) * S) - tw / 2, int((gy + 11) * S)), dtxt, font=f, fill=(234, 217, 181, 255))
+
+
 def draw_park(img, d, n):
     """园区页：大图 cover + 左上标题 + 建筑热区胶囊 + 广场小人。"""
     x, y, w, h = n['x'], n['y'], n['w'], n['h']
@@ -129,23 +168,31 @@ def draw_park(img, d, n):
                hx['name'], font=f1, fill=(74, 61, 40, 255))
         d.text((int((bx + bw / 2) * S - d.textlength(hx.get('desc', ''), font=f2) / 2), int((by + 20) * S)),
                hx.get('desc', ''), font=f2, fill=(138, 122, 92, 255))
-    # 小人
+    # 小人：全身立绘（透明底，等比缩放），脚下投影，名字牌压头顶
     me = n.get('me')
     if me:
         mx = x + w * me['x'] / 100.0; my = y + h * me['y'] / 100.0
-        mw, mh = 40, 66
-        bx = max(x + 2, min(x + w - mw - 2, mx - mw / 2))
-        by = max(y + 2, min(y + h - mh - 2, my - mh))
         av = (me.get('avatar') or '').split('/')[-1].rsplit('.', 1)[0]
         avfp = os.path.join(IMG_DIR, av + '.png')
+        ih = 76
+        iw = 40
+        if os.path.exists(avfp):
+            _im = Image.open(avfp)
+            iw = max(24, min(96, ih * _im.width / _im.height))
+        bx = max(x + 2, min(x + w - iw - 2, mx - iw / 2))
+        by = max(y + 2, min(y + h - ih - 2, my - ih))
+        cx0 = bx + iw / 2
+        # 脚下投影
+        d.ellipse([int((cx0 - 16) * S), int((by + ih - 5) * S), int((cx0 + 16) * S), int((by + ih + 3) * S)],
+                  fill=(0, 0, 0, 90))
         if os.path.exists(avfp) and av:
-            _cover_paste(img, avfp, bx + 4, by + 16, mw - 8, mh - 18)
+            _paste_rgba(img, avfp, bx, by, iw, ih)
         else:
-            d.ellipse([int((bx + mw / 2 - 15) * S), int((by + 19) * S), int((bx + mw / 2 + 15) * S), int((by + 49) * S)],
+            d.ellipse([int((cx0 - 15) * S), int((by + ih - 35) * S), int((cx0 + 15) * S), int((by + ih - 5) * S)],
                       fill=(216, 180, 92, 230))
         f = font(9, False)
         tw = d.textlength(me.get('name', ''), font=f)
-        d.text((int((bx + mw / 2) * S - tw / 2), int(by * S)), me.get('name', ''), font=f, fill=(240, 230, 207, 255))
+        d.text((int((cx0) * S - tw / 2), int(by * S)), me.get('name', ''), font=f, fill=(240, 230, 207, 255))
 
 
 def main():
@@ -160,6 +207,9 @@ def main():
         if n['t'] == 'park':
             draw_park(img, d, n)
             continue
+        if n['t'] == 'home':
+            draw_home(img, d, n)
+            continue
         if n['t'] == 'img':
             Wp, Hp = max(1, int(w * S)), max(1, int(h * S))
             src = (n.get('src') or '').split('/')[-1].rsplit('.', 1)[0]
@@ -173,15 +223,60 @@ def main():
                 l = (im.width - Wp) // 2; t = (im.height - Hp) // 2
                 img.paste(im.crop((l, t, l + Wp, t + Hp)), (int(x * S), int(y * S)))
             continue
+        op = n.get('opacity', 1)
+        op = 1 if op is None else op
         fill = parse_color(n['bg'], (0, 0, 0, 0)) if n['bg'] else None
         outl = parse_color(n['borderColor'], (200, 69, 44, 255)) if n['borderColor'] else None
+        if op < 1:
+            if fill: fill = (fill[0], fill[1], fill[2], int(fill[3] * op))
+            if outl: outl = (outl[0], outl[1], outl[2], int(outl[3] * op))
         if fill or outl:
             rr(d, (x, y, x + w, y + h), n['radius'] or 0, fill=fill, outline=outl, width=n['borderWidth'] or 1)
         txt = n['text']
+        if n['t'] == 'rich' and n.get('rlines'):
+            px = n['padX'] or 0
+            py = n['padY'] or 0
+            lh = n.get('lh') or 21
+            for i, parts in enumerate(n['rlines']):
+                # 胶囊段左右各留 7px：与 ui.js wrapRich/draw 的 14px 预留保持一致
+                widths = [d.textlength(p['t'], font=font(p['fs'], p.get('bold'))) +
+                          (14 * S if p.get('chip') else 0) for p in parts]
+                tw = sum(widths)
+                if n['align'] == 'center':
+                    tx = (x + px) * S + ((w - 2 * px) * S - tw) / 2
+                elif n['align'] == 'right':
+                    tx = (x + w - px) * S - tw
+                else:
+                    tx = (x + px) * S
+                ty = (y + py + i * lh) * S
+                for p, wd in zip(parts, widths):
+                    col = parse_color(p.get('color'), (232, 220, 192, 255))
+                    if p.get('chip'):
+                        cw = wd / S
+                        chh = min(lh - 1, p['fs'] + 10)
+                        cy = ty / S + (lh - chh) / 2.0
+                        rr(d, (tx / S, cy, tx / S + cw, cy + chh), 9,
+                           fill=(238, 228, 201, 18), outline=(150, 125, 80, 128), width=1)
+                        d.text((tx + 7 * S, ty), p['t'], font=font(p['fs'], p.get('bold')), fill=col)
+                    else:
+                        d.text((tx, ty), p['t'], font=font(p['fs'], p.get('bold')), fill=col)
+                        if p.get('underline'):
+                            # 虚线下划线（网页版 .map-link 是 border-bottom:1px dashed）
+                            ly = ty + p['fs'] * S + 2 * S
+                            step = 5 * S
+                            dx = 0
+                            while dx < wd:
+                                d.line([(tx + dx, ly), (tx + min(dx + 3 * S, wd), ly)],
+                                       fill=col, width=max(1, int(S)))
+                                dx += step
+                    tx += wd
+            continue
         if n['t'] in ('text', 'btn', 'tag') and txt:
             fs = n['fontSize'] or 14
             f = font(fs, n['bold'])
             col = parse_color(n['color'], (232, 220, 192, 255))
+            if op < 1:
+                col = (col[0], col[1], col[2], int(col[3] * op))
             lines = n['lines'] or [txt]
             px = n['padX'] if n['padX'] is not None else 0
             py = n['padY'] if n['padY'] is not None else 0
