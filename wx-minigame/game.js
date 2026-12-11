@@ -121,8 +121,13 @@ const ctxDump = {};
 globalThis.__ctx = ctxDump;
 require('./src/game/data.js')();
 delete globalThis.__ctx;
+/* V7.7：真机基础库 3.x 里 globalThis 就是 window，Window 自带一批只读 getter
+   （top/name/length/self/...）。V6.0 把导出段改成静态赋值时，机械地把作用域里
+   经 window 原型链可见的 top/name 也导出了（Node 下是 undefined 被 try 吞掉，
+   测试全绿；真机下 top 是只读的 window 对象）。这里逐个 try，跳不过就跳过，
+   绝不能让一个只读属性把整个逻辑层加载打断——表现：冷启动 TypeError 白屏。 */
 Object.keys(ctxDump.dump).forEach(function (k) {
-  globalThis[k] = ctxDump.dump[k];   /* V5.14：唯一落点 globalThis，与逻辑层 window 遮蔽、evalInline 求值表三方一致 */
+  try { globalThis[k] = ctxDump.dump[k]; } catch (e) {}   /* V5.14：唯一落点 globalThis；只读 getter 直接跳过 */
   /* 基础库 window 若是独立且可写对象，顺手镜像一份供表现层读取；失败无害 */
   try { if (globalThis.window && globalThis.window !== globalThis) globalThis.window[k] = ctxDump.dump[k]; } catch (e) {}
 });
