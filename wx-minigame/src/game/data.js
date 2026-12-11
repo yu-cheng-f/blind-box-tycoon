@@ -3667,12 +3667,14 @@ function collectModal(o){
   S._pending = o;
   saveGame();   /* V4.54：待处置的货先落盘，玩家直接关页面也能在下次读档时补回 */
   flash('藏品三选一 · ' + (o.from || '开箱'),
-    o.art +
-    '<div class="center">' + (o.gradeTag || '<span class="tag y">' + o.name + '</span>') + '</div>' +
+    /* 主图居中放大：原来 58px 贴左上角，稀有度标签掉在它下面，整块像没排过 */
+    '<div class="center" style="margin:2px 0 6px">' +
+      String(o.art || '').replace('class="illo', 'class="illo big-illo') + '</div>' +
+    '<div class="center" style="margin:6px 0 2px">' + (o.gradeTag || '<span class="tag y">' + o.name + '</span>') + '</div>' +
     '<div class="center" style="font-size:15px;margin-top:4px"><b>' + o.name + '</b></div>' +
     (o.meta || '') +
     (o.scene || '') +
-    '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:6px 4px 2px">「' +
+    '<p class="sub" style="text-align:center;font-style:italic;color:#a89b84;margin:8px 4px 4px;line-height:1.7">「' +
       ((uq && uq.story) || loreOf(o.name) || '来历不明，但摸着有年头。') + '」</p>' +
     (uq
       ? '<div class="center sub" style="margin-top:4px;color:#d8b45c">' +
@@ -7882,10 +7884,11 @@ function renderAll(){
      视觉差别极小，却能把这句压回两行，头栏不再虚高。 */
   $('#h-sub').innerHTML = '第 ' + S.day + ' 天·' + seasonOf(S.day).n + '·<span class="map-chip" onclick="openMapPicker()">' +
     MAPS[S.map].name + ' ▾</span>' +
-    (isAuctionDay() ? '·拍卖会开市' : '·拍卖会还有 ' + daysToAuction() + ' 天') +
+    /* V8.0.3 窄屏省字：390 宽下「拍卖会还有 2 天」会把称号链接顶出右边缘，裁掉一半 */
+    (isAuctionDay() ? '·拍卖开市' : '·拍卖 ' + daysToAuction() + ' 天') +
     (teamNames ? '·' + teamNames : '') +
     (tt ? '·<span class="map-link" style="color:'+TITLE_RAR[tt.r].c+'" onclick="openTitles()">「'+tt.n+'」</span>'
-        : '·<span class="map-link" onclick="openTitles()">佩戴称号</span>');
+        : '·<span class="map-link" onclick="openTitles()">称号</span>');
   $('#h-ticket').textContent = '净资产 ' + money(netWorth());
   const _avs = getAvatars();
   $('#h-ava').src = _avs[(S.outfit||0) % _avs.length];
@@ -8120,8 +8123,13 @@ function renderMuseum(){
   $('#scene-museum').innerHTML =
     banner('museum','私人博物馆', sceneSub('museum')) +
     '<div class="card"><h3>博物馆 <span class="tag y">'+S.museum.length+' 件</span></h3>' +
-      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+
-        ' <span class="tag" style="cursor:pointer;margin-left:6px" onclick="loreToggle()">展签 '+(S.noLore?'关':'开')+'</span></p>' +
+      '<p>每日门票 <b>'+money(t)+'</b> · 估值 6.7%/天 · '+(econTrialLeft()>0?'试营业期不递减':(econPaid()?'全额结算':'逐件递减'))+'</p>' +
+      /* V8.0.3 展签开关：原来是塞在门票那行末尾的一个 16px 小标签，手指根本戳不中，
+         玩家反馈「展厅的开关点不动」。独立成整行、整行可点，右侧胶囊显示当前状态。 */
+      '<div class="item" onclick="loreToggle()" style="padding:10px 0;border-top:1px solid rgba(58,50,38,.55)">' +
+        '<span>展签与来历 <span class="sub">· 关掉只留估值</span></span>' +
+        '<span class="tag '+(S.noLore?'':'y')+'">'+(S.noLore?'关':'开')+'</span>' +
+      '</div>' +
       (S.museum.length ? (function(){
         const tr = museumTicketRows();
         /* V4.69 按类别分组，可折叠——藏品多了不用再划很久 */
@@ -8473,19 +8481,22 @@ function renderAuction(){
         (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
         (A.art || '') +
-        '<div class="price" style="font-size:30px">'+money(A.price)+'<small>' +
+        /* V8.0.3 价格与说明分行：30px 主价后面接四段说明，在 390 宽的机器上必然折成
+           「还没人／出价」这种断句。主价独占一行，说明降成 12px 小字排在下面。 */
+        '<div class="price" style="font-size:30px">'+money(A.price)+'</div>' +
+        '<div class="center sub" style="margin:2px 0 0">' +
           (opening ? '起拍价 · 还没人出价 · 场上 '+aliveN+' 人' : '当前最高价 · 领先：'+lead+' · 场上 '+aliveN+' 人') +
-          '</small></div>' +
+        '</div>' +
         '<div class="airow">' + aiRow + '</div>' +
         tellsHtml(A) +
         ((S.day || 1) <= 8 ? '<p class="sub center" style="margin:0 0 6px;font-size:11px">' + TELL_HINT + '</p>' : '') +
         clues(A) +
-        '<div class="sub center" style="margin:2px 0 6px">战术点 <b style="color:var(--gold2)">'+(S.ptsBank||0)+'</b>/'+ptsCap()+
-          '<span style="opacity:.7">跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'</span></div>' +
+        '<div class="sub center" style="margin:2px 0 8px">战术点 <b style="color:var(--gold2)">'+(S.ptsBank||0)+'</b> / '+ptsCap()+
+          ' <span style="opacity:.7">· 跨场共通 · 打烊 +1'+(hasTalent('agent')?'，经纪人 +2':'')+'</span></div>' +
         '<div class="skillbar skill2">' + sk + '</div>' +
         (A.trap ? '<p class="sub center" style="color:#c9705a">传闻这件是做局的局，便宜背后有诈，也可能真是漏儿</p>' : '') +
         '<div class="fbrow">' +
-          '<input id="fbIn" class="inp" type="number" inputmode="numeric" min="0" step="1" ' +
+          '<input id="fbIn" class="inp" style="flex:1" type="number" inputmode="numeric" min="0" step="1" ' +
             'placeholder="'+(opening ? '起拍 '+money(A.price) : '最低 '+money(fbMin()))+'" ' +
             'value="'+(bidDraft ? String(bidDraft).replace(/"/g,'') : '')+'" ' +
             'oninput="bidDraft=this.value" '+lock+'>' +
@@ -8496,7 +8507,7 @@ function renderAuction(){
           '<button class="skbtn" onclick="bidUnit(\'y\')" '+lock+'>亿</button>' +
           '<button class="skbtn" onclick="bidClear()" '+lock+'>清空</button>' +
         '</div>' +
-        '<div class="sub center" style="margin:-1px 0 7px;font-size:11.5px">' +
+        '<div class="sub center" style="margin:4px 0 8px;font-size:11.5px">' +
           (opening ? '起拍价 '+money(A.price) : '每次至少加 '+money(minInc(A.est))) +
           ' · 手上 '+money(S.money)+'</div>' +
         '<button class="btn btn-bid" onclick="playerBid()" '+lock+'>' +

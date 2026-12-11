@@ -175,9 +175,13 @@ require('./src/game/logic_09.js'); syncWin();
 /* ---------- 好友身家榜：主域上报 + 右下浮标 + 面板 ---------- */
 /* 注意：逻辑层导出的 S 是加载时的快照，newGame 换档后不再同步；
    净资产走 netWorth()（闭包内的实时 S），天数走当前槽存档（每天结算会落盘） */
+let lastTickTxt = '', tickShift = 0;
+/* 子场景的「返回园区」条右侧留白：浮标停这儿，别压正文按钮（每帧更新，null=默认右下） */
+let UIDOCK = null;
 const rank = Rank.createRank(engine, {
   dpr: __SCREEN.dpr,
   navH: 58,
+  dock: function () { return UIDOCK; },
   getScore: function () { return (typeof netWorth === 'function') ? netWorth() : 0; },
   getDay: function () {
     try {
@@ -197,6 +201,7 @@ Cloud.cfg('http://127.0.0.1:8000');
 globalThis.__cloudApi = Cloud;
 const cloudUI = CloudUI.createCloudUI(engine, Cloud, {
   navH: 58,
+  dock: function () { return UIDOCK; },
   getSlot: function () { return (typeof curSlot === 'function') ? curSlot() : 1; },
   getRev: function () {
     /* revision 存本地，首次为 1；云端会校验 revision+1 */
@@ -468,7 +473,7 @@ function frame(ts) {
      真机右上角还有微信系统胶囊（···◎），顶栏右栏的「声音/音乐/重开」
      从 y=0 起画会被状态栏和胶囊压住、三个按钮叠成一团。
      统一加 SAFE_TOP 偏移，胶囊区就空出来了。 */
-  let y = SAFE_TOP;
+  let y = SAFE_TOP, hdrH = 0;
   const hdrOn = !hasCls(headerEl, 'hdhide');
   if (hdrOn) {
     const hdr = cachedNode(headerEl);
@@ -477,16 +482,40 @@ function frame(ts) {
     /* 头栏与正文是分开两棵树绘制的，header 自己的 marginBottom 在自己树里算不进
        正文起点。网页版 header{border-bottom;padding-bottom:10px;margin-bottom:10px}
        同一 DOM 流里浏览器自然留出这 10px；这里必须手动补上，否则横幅直接贴住头栏。 */
-    y = hdr._h + (hdr.s.marginBottom || 0);
+    /* 头栏是从 SAFE_TOP 起画的，正文起点必须也带上这个偏移；
+       之前只加了 hdr._h，正文整整上移一个安全区高度，走马灯/横幅压在顶栏上，
+       看起来就是"顶栏文字叠成一团"。 */
+    hdrH = hdr._h + (hdr.s.marginBottom || 0);
+    y = SAFE_TOP + hdrH;
   }
+  /* 「云/榜」固定停到顶栏下面那条（有返回条就停在返回条上），
+     主界面没有返回条就停在走马灯那一行——绝不压在正文/数值上。 */
+  const backOn = !hasCls(backEl, 'hide');
+  UIDOCK = { y: SAFE_TOP + hdrH + (backOn ? 3 : 2) };
   const tickTxt = collectText(tickerEl);
+  const tickDock = !backOn;              /* 浮标占走马灯那行右侧时，文字要让位 */
+  const tickRowH = tickDock ? 44 : 26;
   if (tickTxt) {
     engine.ctx.font = '12px sans-serif';
     engine.ctx.fillStyle = '#cfc7b9';
     engine.ctx.textBaseline = 'top';
-    engine.ctx.fillText(tickTxt.slice(0, 40), 12, y + 6);
-    y += 26;
+    const maxTW = W - 24 - (tickDock ? 96 : 0);
+    const tw = engine.ctx.measureText(tickTxt).width;
+    if (tickTxt !== lastTickTxt) { lastTickTxt = tickTxt; tickShift = 0; }
+    if (tw <= maxTW) {
+      engine.ctx.fillText(tickTxt, 12, y + 6);
+    } else {
+      /* 播报文案常常四五十字，直接 slice(0,40) 会砍成半句（"选择人才：……在「我的」里能找到"）。
+         改成从右往左慢慢滚，跟网页版的弹幕一致。 */
+      tickShift += 0.7;
+      if (tickShift > tw + 24) tickShift = 0;
+      engine.ctx.save();
+      engine.ctx.beginPath(); engine.ctx.rect(8, y, maxTW + 8, 24); engine.ctx.clip();
+      engine.ctx.fillText(tickTxt, 12 - tickShift, y + 6);
+      engine.ctx.restore();
+    }
   }
+  y += tickRowH;
 
   /* 当前可见场景 */
   let sceneEl = null;

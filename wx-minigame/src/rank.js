@@ -33,7 +33,7 @@ function createRank(engine, opts) {
   var open = false;
   var odc = null, shared = null;
   var checkAcc = 0;
-  var fab = rect(0, 0, 46, 46);
+  var fab = rect(0, 0, 40, 40);
   var card = { x: 0, y: 0, w: 0, h: 0 };
   var inner = { x: 0, y: 0, w: 0, h: 0 };
   var closeBtn = rect(0, 0, 0, 0);
@@ -132,15 +132,19 @@ function createRank(engine, opts) {
   }
 
   function drawFab() {
-    fab = rect(W - 58, H - navH - 58, 46, 46);
+    /* V8.0.3 缩小贴边：原来 46px 压在拍卖页的「小动作/线索」文字上。
+       子场景有「返回园区」条时，浮标并排停到那条右侧的空白里，
+       不再压住正文的按钮/文字（dock 由 game.js 每帧给）。 */
+    var dk = opts.dock && opts.dock();
+    fab = dk ? rect(W - 48, dk.y, 40, 40) : rect(W - 48, H - navH - 52, 40, 40);
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
     ctx.fillStyle = 'rgba(28,21,12,.94)';
-    roundRect(fab.x, fab.y, fab.w, fab.h, 12); ctx.fill();
+    roundRect(fab.x, fab.y, fab.w, fab.h, 11); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = 'rgba(216,180,106,.55)'; ctx.lineWidth = 1;
-    roundRect(fab.x, fab.y, fab.w, fab.h, 12); ctx.stroke();
-    label('榜', fab.x + fab.w / 2, fab.y + fab.h / 2 + 1, '#e8cf95', 19, true, 'center');
+    roundRect(fab.x, fab.y, fab.w, fab.h, 11); ctx.stroke();
+    label('榜', fab.x + fab.w / 2, fab.y + fab.h / 2 + 1, '#e8cf95', 17, true, 'center');
     if (newBest) {
       ctx.fillStyle = '#c2453d';
       ctx.beginPath(); ctx.arc(fab.x + fab.w - 5, fab.y + 5, 5, 0, Math.PI * 2); ctx.fill();

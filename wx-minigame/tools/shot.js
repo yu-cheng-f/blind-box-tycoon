@@ -93,7 +93,15 @@ function dumpTut(){ if(!process.env.TREE) return; try{const h=globalThis.__DOC.q
   (function walk(n){ if(!n) return; if(n.t==='park'){ console.log(' park hots=', (n.s.hots||[]).map(function(h){return h.name+':'+(h.el&&h.el.attrs&&h.el.attrs.id)+':'+JSON.stringify(h.el&&h.el._rect);}).join('|')); } (n.c||[]).forEach(walk); })(globalThis.__TRACE.sr); const t=globalThis.__DOC.getElementById('tut'); console.log('=== tut html', (t._raw||'').slice(0,300)); }
 function dumpTree(name) {
   if (!process.env.TREE) return;
-  const sr = globalThis.__TRACE.sr; if (!sr) return;
+  let sr = globalThis.__TRACE && globalThis.__TRACE.sr;
+  if (!sr) {
+    /* __TRACE 已废弃：直接从当前可见的 section 取节点树 */
+    const doc = globalThis.__DOC;
+    let sec = null;
+    doc.querySelectorAll('section').forEach(function (s) { if (!sec && (s._cls || []).indexOf('hide') < 0) sec = s; });
+    sr = sec && globalThis.__cachedNode ? globalThis.__cachedNode(sec) : null;
+  }
+  if (!sr) return;
   console.log('=== tree ' + name + ' sceneTop=' + globalThis.__TRACE.top + ' hdr=' + globalThis.__TRACE.hdr + ' tick=' + globalThis.__TRACE.tick);
   (function walk(n, d) {
     if (!n) return;
@@ -108,13 +116,14 @@ function dumpMaskTree(name) {
   const box = globalThis.__DOC.getElementById('mask-box');
   console.log('=== mask ' + name + ' html=' + (box ? (box._raw || '').slice(0, 60) : 'none'));
   const eng = globalThis.__engine; if (!eng) return;
+  const card = globalThis.__cachedNode ? globalThis.__cachedNode(box) : null;
   (function walk(n, d) {
     if (!n || d > 7) return;
     const st = n.s || {};
     const txt = st.text || st.label || (st.segs ? st.segs.map(g => g.t).join('') : '');
-    console.log(' '.repeat(d * 2) + n.t + ' "' + String(txt).slice(0, 14) + '" y=' + Math.round(n._ay != null ? n._ay : n._y) + ' x=' + Math.round(n._ax != null ? n._ax : n._x) + ' w=' + Math.round(n._w) + ' h=' + Math.round(n._h) + (st.bg ? ' bg=' + st.bg : ''));
+    console.log(' '.repeat(d * 2) + n.t + ' "' + String(txt).slice(0, 14) + '" y=' + Math.round(n._ay != null ? n._ay : n._y) + ' x=' + Math.round(n._ax != null ? n._ax : n._x) + ' w=' + Math.round(n._w) + ' h=' + Math.round(n._h) + (st.bg ? ' bg=' + st.bg : '') + (st.abs ? ' ABS top=' + st.top + ' right=' + st.right : ''));
     (n.c || []).forEach(function (c) { walk(c, d + 1); });
-  })(globalThis.__TRACE.card, 0);
+  })(card, 0);
   eng.getHits().forEach(function (hh) {
     console.log(' HIT y=' + Math.round(hh._y) + ' x=' + Math.round(hh._x) + ' w=' + Math.round(hh._w) + ' h=' + Math.round(hh._h) + ' label=' + JSON.stringify((hh.s && hh.s.label) || ''));
   });
@@ -143,6 +152,8 @@ function shot(name) {
     } catch (e) { console.log('clickText', e.message); }
     return false;
   }
+  /* 新手引导是全屏覆盖层，不清掉会盖住所有页面截图 */
+  function clearTut() { try { globalThis.tutSkip && globalThis.tutSkip(); } catch (e) {} }
   await sleep(500);
   if (want('law')) shot('00-law');
   clickText('我知道了');
@@ -171,9 +182,19 @@ function shot(name) {
     await sleep(320);
   }
   await sleep(400);
+  /* 清场：开局引导的弹层/新手气泡不关掉会盖住后面所有页面截图 */
+  try { globalThis.tutSkip && globalThis.tutSkip(); } catch (e) {}
+  for (let i = 0; i < 6; i++) {
+    const mk = globalThis.__DOC.getElementById('mask');
+    if (!mk || mk._cls.indexOf('hide') >= 0) break;
+    clickText('接下这签') || clickText('知道了') || clickText('懒得挑') ||
+      (globalThis.closeMask && globalThis.closeMask());
+    await sleep(200);
+  }
   await sleep(600);
   if (want('hall')) { shot('03-hall'); dumpTree('hall'); }
   if (want('store')) {
+    clearTut();
     try { globalThis.parkTap('store'); } catch (e) { console.log('parkTap', e.message); }
     await sleep(400);
     clickText('走进去');
@@ -182,6 +203,7 @@ function shot(name) {
     await sleep(300);
   }
   if (want('courier')) {
+    clearTut();
     try { globalThis.parkTap('courier'); } catch (e) {}
     await sleep(400);
     clickText('走进去');
@@ -190,22 +212,104 @@ function shot(name) {
     await sleep(300);
   }
   if (want('me')) {
+    clearTut();
     try { globalThis.switchTab && globalThis.switchTab('me'); } catch (e) { console.log('switchTab', e.message); }
     await sleep(500); shot('06-me'); dumpTree('me');
     try { globalThis.switchTab && globalThis.switchTab('hall'); } catch (e) {}
     await sleep(300);
   }
   if (want('wardrobe')) {
+    clearTut();
     try { globalThis.openWardrobe(); } catch (e) { console.log('openWardrobe', e.message); }
     await sleep(500); shot('07-wardrobe'); dumpMaskTree('wardrobe');
     try { globalThis.closeMask(); } catch (e) {}
     await sleep(300);
   }
   if (want('rename')) {
+    clearTut();
     try { globalThis.renameAsk(); } catch (e) { console.log('renameAsk', e.message); }
     await sleep(500); shot('08-rename');
     try { globalThis.closeMask(); } catch (e) {}
     await sleep(300);
+  }
+  if (want('museum')) {
+    /* 开馆 + 塞几件藏品，专门看博物馆页排版与「展签」开关命中 */
+    try {
+      globalThis.openMuseum && globalThis.openMuseum('open');
+      const S = globalThis.getS ? globalThis.getS() : null;
+      if (S && !S.museum.length) {
+        [['老式台灯', 1200], ['民国月份牌', 900], ['胶片相机', 480], ['铜墨盒', 260], ['搪瓷缸', 90]]
+          .forEach(function (x, i) { S.museum.push({ name: x[0], art: '', value: x[1], ticket: 0, relic: i === 0 }); });
+      }
+    } catch (e) { console.log('museum seed', e.message); }
+    await sleep(300);
+    try { globalThis.switchTab && globalThis.switchTab('museum'); } catch (e) { console.log('switchTab', e.message); }
+    await sleep(500);
+    /* 关掉首进博物馆的引导，否则全屏遮罩会把命中表清空，点什么都没反应（真机同理） */
+    try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+    await sleep(600); shot('11-museum'); dumpTree('museum');
+    /* 真坐标点击「展签与来历」开关行：找到 onclick=loreToggle 的元素，
+       用它的实际矩形中心走 engine.onTouch（跟手指点击完全同一条路径）。 */
+    try {
+      const eng = globalThis.__engine, hits = eng.getHits();
+      console.log('  museum hits=' + hits.length + ' ' + hits.map(function (h) {
+        return Math.round(h._x) + ',' + Math.round(h._y) + ' ' + Math.round(h._w) + 'x' + Math.round(h._h);
+      }).join(' | '));
+      /* 从命中表里认出「展签与来历」那一行：它绑定的是 loreToggle */
+      const hit = hits.filter(function (h) {
+        return h.n && h.n._el && String(h.n._el._onclick || '').indexOf('loreToggle') >= 0;
+      })[0];
+      console.log('  展签开关命中区 ' + (hit ? JSON.stringify({ x: hit._x, y: hit._y, w: hit._w, h: hit._h }) : '无'));
+      if (hit) {
+        const before = globalThis.getS().noLore;
+        eng.onTouch(hit._x + hit._w / 2, hit._y + hit._h / 2);
+        await sleep(500); shot('12-museum-after-tap');
+        const after = globalThis.getS().noLore;
+        console.log('  点开关: noLore ' + before + ' -> ' + after + (before === after ? '  ✗ 没生效' : '  ✓'));
+      }
+    } catch (e) { console.log('museum tap', e.message); }
+  }
+  if (want('tab2')) {
+    clearTut();
+    for (const t of ['market', 'ach', 'hall']) {
+      try { globalThis.switchTab && globalThis.switchTab(t); } catch (e) {}
+      await sleep(600); shot('15-tab-' + t);
+      if (t === 'market') {
+        dumpTree('market');
+        const c2 = globalThis.__MAIN.getContext('2d');
+        c2.font = '12px sans-serif';
+        ['藏品售价 ×0.60–1.80', '3万 / 15万 / 60万 各升一档'].forEach(function (tx) {
+          console.log('  measure ' + tx + ' = ' + Math.round(c2.measureText(tx).width));
+        });
+      }
+    }
+  }
+  if (want('collect')) {
+    try {
+      globalThis.tutSkip && globalThis.tutSkip();
+      const art = globalThis.itemArt ? globalThis.itemArt({ name: '胶片相机·民国', a: 'goods' }) : '';
+      console.log('  art html=' + String(art).slice(0, 120));
+      globalThis.collectModal({ name: '胶片相机·民国', base: 130, art: art, from: '包裹开箱',
+        scene: '<div class="sub center" style="margin-top:4px">箱子里还剩 3 件 · 今日已开 6 箱</div>',
+        gradeTag: '<span class="tag">蓝色</span>' });
+    } catch (e) { console.log('collectModal', e.message); }
+    await sleep(400);
+    try { globalThis.tutSkip && globalThis.tutSkip(); } catch (e) {}
+    await sleep(500); shot('13-collect'); dumpMaskTree('collect');
+  }
+  if (want('auction')) {
+    /* 造一场进行中的教学局（两个对手），复现真机拍卖页的排版 */
+    try {
+      const S = globalThis.getS && globalThis.getS();
+      if (S) { S.money = 100000; S.ptsBank = 6; S.day = 1; S.boxUsed = 3; S.aucTut = 0; }
+      globalThis.startAucTut && globalThis.startAucTut(true);
+      await sleep(500);
+      try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+      await sleep(400);
+    } catch (e) { console.log('startAuction', e.message); }
+    try { globalThis.switchTab && globalThis.switchTab('auction'); } catch (e) { console.log('switchTab', e.message); }
+    await sleep(700); shot('14-auction'); dumpTree('auction');
+    console.log('  auction scroll needed? A=' + JSON.stringify((globalThis.getS().auction || {}).price));
   }
   if (want('tut')) {
     try { globalThis.tutStart(); } catch (e) { console.log('tutStart', e.message); }

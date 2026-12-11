@@ -113,7 +113,28 @@ const CLASS_MAP = {
                   borderColor: '#302824', borderWidth: 1, borderRadius: 9,
                   paddingY: 7, paddingX: 11, marginBottom: 10, fontSize: 10.5, color: '#cfc5b4' },
   /* ---- V7.2 网页版其余 display:flex / column 类（逐条对着 demo 样式表抄） ---- */
-  'airow':    { dir: 'row', gap: 6, justify: 'center', marginTop: 8, marginBottom: 8 },
+  'airow':    { dir: 'row', gap: 14, justify: 'center', marginTop: 8, marginBottom: 8 },
+  /* .aiava / .ai-face：对手头像卡。缺映射时里面那张立绘会被当成通栏大图，
+     两张脸直接怼满整屏（真机上就是"两张巨脸叠在一起"）。这里钉死 84 圆头像。 */
+  'aiava':    { flex: 1, alignItems: 'center', gap: 3, paddingY: 8, paddingX: 4 },
+  'ai-face':  { width: 84, height: 84, borderRadius: 42, borderWidth: 2, clip: true,
+                alignItems: 'center', justify: 'center', bg: '#241d12' },
+  'ai-nm':    { fontSize: 12, color: C.text, align: 'center', marginTop: 5 },
+  'ai-st':    { fontSize: 10.5, color: C.dim, align: 'center', marginTop: 1 },
+  'ai-est':   { fontSize: 10, color: C.gold, align: 'center', marginTop: 1 },
+  /* .price{font-size:30px;color:var(--gold2);font-weight:700;text-align:center} */
+  price:      { fontSize: 30, color: C.gold, fontWeight: 'bold', align: 'center', marginTop: 4 },
+  /* 拍卖场内的纵向节奏：.auc-fg 里十几个块原本 gap=0，标题/价格/头像/技能/出价
+     全糊在一起，真机上就是"按钮紧紧挨着"。统一给 8px 呼吸。 */
+  'auc-fg':   { gap: 8 },
+  'auc-title':{ fontSize: 16, color: C.ink, fontWeight: 'bold', align: 'center' },
+  /* 侦查技能两列：三列时"散播小道消息/2 点"要挤成两行还断字 */
+  skill2:     { grid: 2, gap: 8 },
+  /* 桌上小动作 / 线索行：原来没有字号和行距，三句话黏成一坨 */
+  'tellbox':   { bg: C.cardBg, borderRadius: 10, padding: 10, gap: 5 },
+  th:         { fontSize: 12, color: C.gold, fontWeight: 'bold', marginBottom: 2 },
+  tellline:   { fontSize: 12.5, color: C.text, lineHeight: 20 },
+  clue:       { fontSize: 11.5, color: '#b8ae9c', lineHeight: 19 },
   'gp-loot':  { dir: 'row', alignItems: 'center', gap: 10, marginTop: 9, marginBottom: 2,
                 padding: 9, borderRadius: 7, bg: 'rgba(255,250,230,.05)' },
   'gp-seal':  { flex: 0, width: 50, height: 50, borderRadius: 5, align: 'center' },
@@ -211,6 +232,8 @@ const CLASS_MAP = {
   'skillbar':  { grid: 3, gap: 7, marginTop: 8 },
   'boxico':    { width: 60, height: 60, align: 'center' },
   'illo':      { width: 58, height: 58, borderRadius: 6 },
+  /* 藏品三选一弹层里的主图：58 太小（真机上看像张邮票），放到 92 */
+  'big-illo':  { width: 92, height: 92, borderRadius: 8 },
   'stamp':     { fontSize: 19, color: '#cc6d55', borderColor: '#b8563f', borderWidth: 2, padding: 7, align: 'center' },
   'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
   'me-chip':   { dir: 'row', gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
@@ -266,7 +289,6 @@ const CLASS_MAP = {
   'gp-hd':     { dir: 'row', gap: 11, marginBottom: 10, paddingBottom: 9, borderColor: 'rgba(125,100,60,.32)', borderWidth: 1 },
   'pl-cell':   { dir: 'row', gap: 12 },
   'pl-main':   { gap: 4 },
-  'tellbox':   { bg: C.cardBg, borderRadius: 10, padding: 10, gap: 6 },
   'bidbox':    { bg: C.cardBg, borderRadius: 10, padding: 12, gap: 8 },
   'fee-table': { bg: C.cardBg, borderRadius: 8, padding: 8, gap: 4 },
   'rain-hud':  { dir: 'row', gap: 8, padding: 10 }
@@ -926,6 +948,10 @@ function createDocument(G) {
       if (el.parent && el.parent._cls && el.parent._cls.indexOf('me-chip') >= 0) {
         S.width = 30; S.height = 30;
       }
+      /* 对手头像在 .ai-face 里：按 84 圆填满，不再走「通栏大图」兜底 */
+      if (el.parent && el.parent._cls && el.parent._cls.indexOf('ai-face') >= 0) {
+        S.width = 84; S.height = 84;
+      }
       const node = mk('img', S);
       const src = el.attrs.src || '';
       if (src && node.s.width == null) node.s.width = Math.min(340, 340);
@@ -1129,7 +1155,12 @@ function createDocument(G) {
       }
       run = null;
     };
-    el.children.forEach(function (c) {
+    const kidsRaw = el.children;
+    const textAt = function (i) {
+      const k = kidsRaw[i];
+      return !!(k && k.text != null && String(k.text).trim());
+    };
+    el.children.forEach(function (c, ki) {
       if (isFlexRow) {
         /* 横排：逐个成项，纯文本也单独成节点（带父级字色/字号） */
         if (c.text != null) {
@@ -1142,6 +1173,12 @@ function createDocument(G) {
       }
       if (c.text != null) {
         txt += c.text;
+        (run = run || []).push(c);
+        return;
+      }
+      /* 夹在正文中间的 .tag（「每日门票 · 逐件递减 [展签 开]」）按 chip 段留在流里；
+         前后都是元素的孤立 tag 照旧独立成块，卡片右上角的「5 件」不会被拖下来。 */
+      if (c._cls && c._cls.indexOf('tag') >= 0 && (textAt(ki - 1) || textAt(ki + 1))) {
         (run = run || []).push(c);
         return;
       }
@@ -1297,7 +1334,9 @@ function createDocument(G) {
        文字流里 —— 否则 h-sub 会被拆成「地图 chip」「称号」两三个块级各自成行，
        夹在中间的「第 1 天 · 春 · 拍卖会还有 N 天」整段丢失（kids 非空时 txt 被丢弃）。 */
     const icl = el._cls || [];
-    /* .tag 是带底色/圆角的稀有度小标签，硬塞进富文本会丢掉金色底，变成普通文字 */
+    /* .tag 是带底色/圆角的稀有度小标签，硬塞进富文本会丢掉金色底，变成普通文字。
+       唯一的例外见下面 toNode 的循环：紧挨着正文的 tag（门票行尾的「展签 开」）
+       要留在文字流里，孤立的 tag（卡片右上角的「5 件」）仍是独立块。 */
     if (icl.indexOf('tag') >= 0) return false;
     if (icl.indexOf('map-chip') >= 0 || icl.indexOf('map-link') >= 0) return true;
     if (el._onclick) return false;
@@ -1344,6 +1383,16 @@ function createDocument(G) {
       if (st.align) seg.align = st.align;
       if (cls.indexOf('map-chip') >= 0) { seg.chip = true; seg.bold = true; }
       if (cls.indexOf('map-link') >= 0) seg.underline = true;
+      /* .tag 走 chip 段：保留小胶囊底色，同时留在文字流里 —— 开关/稀有度标签
+         不会再被单独挤到下一行。颜色跟 .tag.y（金）/.tag.g（绿）走。 */
+      if (cls.indexOf('tag') >= 0) {
+        const gold = cls.indexOf('y') >= 0, green = cls.indexOf('g') >= 0;
+        seg.chip = true;
+        seg.fs = st.fontSize || 10.5;
+        seg.bg = gold ? 'rgba(216,180,92,.16)' : green ? 'rgba(127,191,149,.16)' : 'rgba(230,225,214,.10)';
+        seg.bd = gold ? 'rgba(216,180,92,.45)' : green ? 'rgba(127,191,149,.45)' : 'rgba(200,190,170,.28)';
+        seg.color = gold ? C.gold : green ? '#7fbf95' : C.dim;
+      }
       out.push(seg);
     });
     return out.filter(function (s) { return s.t; });

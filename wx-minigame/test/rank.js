@@ -122,7 +122,8 @@ ck('下降不点亮红点', R.debug().newBest === true, R.debug().newBest);   /*
 /* ================= 6. 浮标 + 面板 ================= */
 R.render(16, false);
 const fab = R.debug().fab;
-ck('浮标在右下、导航之上', fab.x > 412 - 80 && fab.y > 915 - 58 - 80 && fab.w === 46, JSON.stringify(fab));
+/* V8.0.3：浮标从 46 缩到 40，右侧贴边，避免压住拍卖页正文 */
+ck('浮标在右下、导航之上', fab.x > 412 - 80 && fab.y > 915 - 58 - 80 && fab.w === 40, JSON.stringify(fab));
 
 ck('点浮标被榜单消费', R.onTouch(fab.x + 10, fab.y + 10) === true);
 ck('面板已打开', R.isOpen() === true);

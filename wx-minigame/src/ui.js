@@ -107,7 +107,7 @@ function createEngine(canvas) {
       if (!buf) return;
       lines[lines.length - 1].push({
         t: buf, fs: s.fs, color: s.color, bold: s.bold, font: s.font,
-        onTap: s.onTap, chip: s.chip, underline: s.underline
+        onTap: s.onTap, chip: s.chip, underline: s.underline, bg: s.bg, bd: s.bd
       });
     };
     segs.forEach(function (s) {
@@ -117,7 +117,8 @@ function createEngine(canvas) {
       if (s.chip) {
         const cw = textW(s.t, f) + 16;
         if (cur + cw > maxW && lines[lines.length - 1].length) { lines.push([]); cur = 0; }
-        lines[lines.length - 1].push({ t: s.t, fs: s.fs, color: s.color, bold: s.bold, font: s.font, onTap: s.onTap, chip: true });
+        lines[lines.length - 1].push({ t: s.t, fs: s.fs, color: s.color, bold: s.bold, font: s.font,
+          onTap: s.onTap, chip: true, bg: s.bg, bd: s.bd });
         cur += cw;
         return;
       }
@@ -319,7 +320,7 @@ function createEngine(canvas) {
         return;
       }
       layoutNode(c, cw == null ? innerW : cw);
-      c._x = pl + alignX(c, innerW);
+      c._x = pl + alignX(c, innerW, s.align);
       c._y = y;
       y = c._y + c._h;
       prevMB = c.s.marginBottom || 0;
@@ -457,14 +458,18 @@ function createEngine(canvas) {
       x += c._w + (i < kids.length - 1 ? gapEff : 0);
       if (c._h > maxH) maxH = c._h;
     });
-    const vAlign = s.alignItems || 'center';
     /* 容器被拉成固定高度（.tut-center 铺满整屏）时，交叉轴要按"容器高"居中，
        而不是按内容行高居中 —— 否则卡片永远贴在顶部。 */
     const fixedH = s.height != null ? resolveLen(s.height, maxH + pt + pb) : null;
     const areaH = fixedH != null ? Math.max(0, fixedH - pt - pb) : maxH;
+    /* CSS flex 默认 align-items:stretch。资产结构那条 12px 高的比例条就是靠它撑满的：
+       <i style="width:80%;background:.."></i> 自己没高度，不给 stretch 就是 0 高，
+       整条彩色比例条凭空消失，只剩下面四行图例。 */
+    const vAlign = s.alignItems || (fixedH != null ? 'stretch' : 'center');
     kids.forEach(function (c) {
       if (vAlign === 'top') c._y = pt;
       else if (vAlign === 'bottom') c._y = pt + areaH - c._h;
+      else if (vAlign === 'stretch') { c._y = pt; if (c._h < areaH) c._h += areaH - c._h; }
       else c._y = pt + Math.max(0, (areaH - c._h) / 2);
     });
     n._h = pt + Math.max(maxH, areaH) + pb;
@@ -605,8 +610,10 @@ function createEngine(canvas) {
     });
   }
 
-  function alignX(c, innerW) {
-    const a = c.s.align || 'left';
+  function alignX(c, innerW, parentAlign) {
+    /* 父级 .center（text-align:center）要能作用到 inline-block 子元素（.tag / 小图），
+       否则「蓝色」这种稀有度标签会贴在卡片左边，和图挤在一起。 */
+    const a = c.s.align || parentAlign || 'left';
     if (a === 'center') return Math.max(0, (innerW - c._w) / 2);
     if (a === 'right') return Math.max(0, innerW - c._w);
     return 0;
@@ -766,14 +773,14 @@ function createEngine(canvas) {
           if (p.chip) {
             const cw = w + 16, chh = Math.min(lh - 2, (p.fs || 11) + 11);
             const cy = ty + (lh - chh) / 2;
-            ctx.fillStyle = 'rgba(238,228,201,.08)';
+            ctx.fillStyle = p.bg || 'rgba(238,228,201,.08)';
             rr(tx, cy, cw, chh, 9); ctx.fill();
-            ctx.strokeStyle = 'rgba(150,125,80,.55)'; ctx.lineWidth = 1;
+            ctx.strokeStyle = p.bd || 'rgba(150,125,80,.55)'; ctx.lineWidth = 1;
             rr(tx, cy, cw, chh, 9); ctx.stroke();
             ctx.fillStyle = p.color;
             ctx.fillText(p.t, tx + 8, cy + (chh - p.fs) / 2 - 1);
             if (p.onTap) {
-              if (inClip(tx, cy, cw, chh)) hits.push({ _x: tx, _y: cy, _w: cw, _h: chh, _role: 'chip', s: { onTap: p.onTap, hitH: chh + 12 } });
+              if (inClip(tx, cy, cw, chh)) hits.push({ _x: tx, _y: cy, _w: cw, _h: chh, _role: 'chip', s: { onTap: p.onTap, hitH: chh + 18 } });
             }
             tx += cw;
             return;

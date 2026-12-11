@@ -120,7 +120,8 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
   const RK = globalThis.__rank;
   ck('好友榜模块已挂载', !!RK && typeof RK.onTouch === 'function');
   const fab = RK.debug().fab;
-  ck('浮标在右下角导航之上', fab.w === 46 && fab.x > 412 - 80 && fab.y > 915 - 160, JSON.stringify(fab));
+  /* V8.0.3：浮标 40px，停靠在顶栏下的走马灯行右侧（不再压正文数值） */
+  ck('浮标停靠顶栏下沿右侧', fab.w === 40 && fab.x > 412 - 80 && fab.y < 160, JSON.stringify(fab));
   let rankErr = null;
   try {
     touchHandlers.start({ changedTouches: [{ clientX: fab.x + 20, clientY: fab.y + 20 }] });

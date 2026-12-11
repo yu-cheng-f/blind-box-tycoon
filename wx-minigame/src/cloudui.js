@@ -43,7 +43,9 @@ function createCloudUI(engine, Cloud, opts) {
   }
 
   function drawFab() {
-    fab.x = W - 52; fab.y = H - navH - 104;
+    var dk = opts.dock && opts.dock();
+    if (dk) { fab.x = W - 92; fab.y = dk.y; }
+    else { fab.x = W - 48; fab.y = H - navH - 98; }
     ctx.save(); ctx.globalAlpha = 0.94;
     ctx.beginPath(); ctx.arc(fab.x + 20, fab.y + 20, 20, 0, Math.PI * 2);
     ctx.fillStyle = Cloud.state.online ? '#3f7d4f' : '#6b6252'; ctx.fill();
