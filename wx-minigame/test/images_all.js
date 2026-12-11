@@ -9,7 +9,7 @@ function t(name, fn){ try { fn(); console.log('OK   ' + name); ok++; } catch(e){
 function assert(cond, msg){ if (!cond) throw new Error(msg || '断言失败'); }
 
 /* 模拟 resolveImgSrc（adapter 的纯函数逻辑，不依赖 wx） */
-const PNG_SET = { av1:1,av2:1,av3:1,av4:1,av5:1,av6:1,
+const PNG_SET = { av1:1,av2:1,av3:1,av4:1,av5:1,av6:1,ava1:1,ava2:1,ava3:1,avaf1:1,avaf2:1,avaf3:1,
   img00:1,img01:1,img02:1,img03:1,img48:1,img49:1,img50:1,
   img51:1,img52:1,img53:1,img77:1,img78:1,img79:1,
   img80:1,img81:1,img82:1 };

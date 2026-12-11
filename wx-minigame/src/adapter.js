@@ -171,6 +171,7 @@ function install() {
      data.js 里的 https://YOUR_CDN_DOMAIN/bbt/xxx.png 占位符不改动（该文件与 H5 共享），
      在 loadImage 统一重写成包内路径。png 名单按实际文件写死，其余按 jpg 解析。 */
   const PNG_SET = { av1: 1, av2: 1, av3: 1, av4: 1, av5: 1, av6: 1,
+    ava1: 1, ava2: 1, ava3: 1, avaf1: 1, avaf2: 1, avaf3: 1,
     img00: 1, img01: 1, img02: 1, img03: 1, img48: 1, img49: 1, img50: 1,
     img51: 1, img52: 1, img53: 1, img77: 1, img78: 1, img79: 1,
     img80: 1, img81: 1, img82: 1 };

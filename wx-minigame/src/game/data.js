@@ -602,12 +602,17 @@ function fakeBaseOf(cat, g, ratio){
 /* 独立头像系统：头像直接从对应服装立绘裁脸（与造型间/园区小人同一角色同一体化），
    男女各三档一一对应；导航栏与「我的」身份卡使用。 */
 const AVATARS = {
-  m:["av2","av3","av6"],
-  f:["av5","av5","av5"]
+  /* V7.6：头像必须与园区全身立绘是"同一个人"。网页版头像本就是 char 三档的
+     头部特写（Q 版小人），而旧映射用的是 av1–av6 那套
+     水墨成人肖像——画风、人物全不一样，头栏/名片头像跟园区小人看着就"不匹配"。
+     女生档更糟：三档全是 av5 同一张。改为 ava1-3 / avaf1-3，与 CHARS/CHARS_F
+     逐档一一对应，素材直接取自网页版 demo 的同款头像。 */
+  m:["ava1","ava2","ava3"],
+  f:["avaf1","avaf2","avaf3"]
 };
-/* V7.2：之前这里是一串空字符串，导航栏/身份卡/园区小人的头像永远画不出来，
-   看着就像"图片全丢了"。素材其实早就在 pkg-img 里（av1–av6，200×200 圆形肖像），
-   只是没接路径。IMG 在文件后半段才定义，所以这里存 key、运行时再取地址。 */
+/* V7.2：之前这里是一串空字符串，导航栏/身份卡/园区小人的头像永远画不出来。
+   IMG 在文件后半段才定义，所以这里存 key、运行时再取地址；新头像 key 也要
+   同时注册进 adapter 的 PNG_SET，否则会被当成 .jpg 解析。 */
 function getAvatars(){
   const a = AVATARS[S.gender === 'f' ? 'f' : 'm'];
   return a.map(function(k){
@@ -1594,7 +1599,7 @@ function money(n){
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const IMG = {"home": "https://YOUR_CDN_DOMAIN/bbt/home.png","courier": "https://YOUR_CDN_DOMAIN/bbt/courier.png","auction": "https://YOUR_CDN_DOMAIN/bbt/auction.png","museum": "https://YOUR_CDN_DOMAIN/bbt/museum.png",
-  "store": "https://YOUR_CDN_DOMAIN/bbt/store.png","hall": "https://YOUR_CDN_DOMAIN/bbt/hall.png","market": "https://YOUR_CDN_DOMAIN/bbt/market.png","harbor": "https://YOUR_CDN_DOMAIN/bbt/harbor.png","box1": "https://YOUR_CDN_DOMAIN/bbt/box1.png","box2": "https://YOUR_CDN_DOMAIN/bbt/box2.png","box3": "https://YOUR_CDN_DOMAIN/bbt/box3.png","kline": "https://YOUR_CDN_DOMAIN/bbt/kline.png","av1": "https://YOUR_CDN_DOMAIN/bbt/av1.png","av2": "https://YOUR_CDN_DOMAIN/bbt/av2.png","av3": "https://YOUR_CDN_DOMAIN/bbt/av3.png","av4": "https://YOUR_CDN_DOMAIN/bbt/av4.png","av5": "https://YOUR_CDN_DOMAIN/bbt/av5.png","av6": "https://YOUR_CDN_DOMAIN/bbt/av6.png","hs1": "https://YOUR_CDN_DOMAIN/bbt/hs1.png","hs2": "https://YOUR_CDN_DOMAIN/bbt/hs2.png","hs3": "https://YOUR_CDN_DOMAIN/bbt/hs3.png","stage": "https://YOUR_CDN_DOMAIN/bbt/stage.png","park": "https://YOUR_CDN_DOMAIN/bbt/park.png","parkbg": "https://YOUR_CDN_DOMAIN/bbt/parkbg.png"};
+  "store": "https://YOUR_CDN_DOMAIN/bbt/store.png","hall": "https://YOUR_CDN_DOMAIN/bbt/hall.png","market": "https://YOUR_CDN_DOMAIN/bbt/market.png","harbor": "https://YOUR_CDN_DOMAIN/bbt/harbor.png","box1": "https://YOUR_CDN_DOMAIN/bbt/box1.png","box2": "https://YOUR_CDN_DOMAIN/bbt/box2.png","box3": "https://YOUR_CDN_DOMAIN/bbt/box3.png","kline": "https://YOUR_CDN_DOMAIN/bbt/kline.png","av1": "https://YOUR_CDN_DOMAIN/bbt/av1.png","av2": "https://YOUR_CDN_DOMAIN/bbt/av2.png","av3": "https://YOUR_CDN_DOMAIN/bbt/av3.png","av4": "https://YOUR_CDN_DOMAIN/bbt/av4.png","av5": "https://YOUR_CDN_DOMAIN/bbt/av5.png","av6": "https://YOUR_CDN_DOMAIN/bbt/av6.png","ava1": "https://YOUR_CDN_DOMAIN/bbt/ava1.png","ava2": "https://YOUR_CDN_DOMAIN/bbt/ava2.png","ava3": "https://YOUR_CDN_DOMAIN/bbt/ava3.png","avaf1": "https://YOUR_CDN_DOMAIN/bbt/avaf1.png","avaf2": "https://YOUR_CDN_DOMAIN/bbt/avaf2.png","avaf3": "https://YOUR_CDN_DOMAIN/bbt/avaf3.png","hs1": "https://YOUR_CDN_DOMAIN/bbt/hs1.png","hs2": "https://YOUR_CDN_DOMAIN/bbt/hs2.png","hs3": "https://YOUR_CDN_DOMAIN/bbt/hs3.png","stage": "https://YOUR_CDN_DOMAIN/bbt/stage.png","park": "https://YOUR_CDN_DOMAIN/bbt/park.png","parkbg": "https://YOUR_CDN_DOMAIN/bbt/parkbg.png"};
 
 /* ---- 内联 SVG 插画 ---- */
 function iconMuseum(){
@@ -1654,7 +1659,7 @@ function freshState(){
     muOpen:false, aucIntro:0, mil:{}, muList:false, stList:false, noLore:false, aucTut:0, aucTutNudged:0, beats:{},
     tut:0, guideSeen:false,
     didWork:false, sound:true, bgm:true, talent:null,
-    name:'无名仓主', repo:'老城西仓', av:0, outfit:0, gender:'m',
+    name:'无名仓主', repo:'老城西仓', outfit:0, gender:'m',
     map:'home', unlocked:{home:true}, winsByMap:{home:0,area:0,cont:0,air:0,customs:0,old:0,rich:0,sea:0,anti:0},
     unboxCount:0, museum:[], store:[], storeCap:6, dayCourier:0, dayAuction:0, dayOther:0,
     dex:{}, megaCount:0, ptsBank:3,
@@ -1835,7 +1840,7 @@ function newGame(opts){
   S._slot = (typeof o.slot === 'number') ? o.slot : curSlot();
   if(o.name)   S.name   = o.name;
   if(o.repo)   S.repo   = o.repo;
-  if(o.gender){ S.gender = o.gender; S.av = (o.gender === 'f') ? 1 : 0; }
+  if(o.gender){ S.gender = o.gender; }
   S.fortune = rollFortune();                    /* V4.1：每个新档重新求签 */
   applyEconParam();                             /* V4.47：?econ=rich / ?econ=balanced 直接指定手感 */
   const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
@@ -1987,7 +1992,6 @@ function resumeGame(){
   if(typeof S.name !== 'string' || !S.name) S.name = '无名仓主';
   if(typeof S.repo !== 'string' || !S.repo) S.repo = '老城西仓';
   if(typeof S._slot !== 'number') S._slot = curSlot();
-  if(typeof S.av !== 'number') S.av = 0;
   if(typeof S.outfit !== 'number') S.outfit = 0;
   if(S.gender !== 'f') S.gender = 'm';
   /* 读档只在滚动条提示，不写进操作记录——反复读档不会把记录刷满同一句 */
@@ -5514,7 +5518,6 @@ function renderMe(){
   const team = S.team || [];
   const bonds = activeBonds();
   const c = S.commission;
-  const chars = S.gender === 'f' ? CHARS_F : CHARS;
   /* 名片：园区小人形象（点击换装）+ 称号 */
   const ttNow = S.title ? TITLES.find(t=>t.k===S.title) : null;
   const card = '<div class="me-card">' +

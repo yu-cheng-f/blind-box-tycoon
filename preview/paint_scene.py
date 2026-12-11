@@ -252,7 +252,15 @@ def main():
                 sc = max(Wp / im.width, Hp / im.height)
                 im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))))
                 l = (im.width - Wp) // 2; t = (im.height - Hp) // 2
-                img.paste(im.crop((l, t, l + Wp, t + Hp)), (int(x * S), int(y * S)))
+                tile = im.crop((l, t, l + Wp, t + Hp))
+                # 圆形头像：src 以 ava 开头（ava1-3/avaf1-3）且节点圆角≈半径时画成圆
+                rad = n.get('radius') or 0
+                if src.startswith('ava') and rad >= w * 0.4:
+                    mask = Image.new('L', (Wp, Hp), 0)
+                    ImageDraw.Draw(mask).ellipse((0, 0, Wp - 1, Hp - 1), fill=255)
+                    img.paste(tile, (int(x * S), int(y * S)), mask)
+                else:
+                    img.paste(tile, (int(x * S), int(y * S)))
             continue
         op = n.get('opacity', 1)
         op = 1 if op is None else op
