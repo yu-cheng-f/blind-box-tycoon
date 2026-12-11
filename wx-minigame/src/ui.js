@@ -151,7 +151,14 @@ function createEngine(canvas) {
     }
     return n.t === 'btn' ? (n.s.label || '') : (n.s.text == null ? '' : String(n.s.text));
   }
-  function lineH(n) { return n.s.lineHeight || Math.round((n.s.fontSize || 14) * 1.5); }
+  /* CSS 里 line-height 不带单位时是「倍数」（line-height:1.7），带 px 才是绝对值。
+     V8.0.3 之前一律当像素用，style="line-height:1.7" 的段落行高被算成 1.7px，
+     整段高度塌成 2px，下一段直接叠上来（藏品弹层的来历描述就是这样糊成一团的）。 */
+  function lineH(n) {
+    const lh = n.s.lineHeight, fs = n.s.fontSize || 14;
+    if (lh == null) return Math.round(fs * 1.5);
+    return lh < 3 ? Math.round(lh * fs) : lh;
+  }
 
   function resolveLen(v, base) {
     if (v == null) return null;

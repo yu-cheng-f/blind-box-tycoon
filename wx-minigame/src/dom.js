@@ -405,6 +405,15 @@ function parseStyle(str) {
   str.split(';').forEach(function (kv) {
     const c = kv.indexOf(':'); if (c < 0) return;
     const k = kv.slice(0, c).trim().toLowerCase(), v = kv.slice(c + 1).trim();
+    /* margin / padding 简写（"8px 4px 4px" / "10px 0"）：以前只认 -top 这类长写，
+       简写整条被丢掉 —— 弹层里「上一段和下一段之间 8px」全部失效，文字叠在一起。 */
+    if (k === 'margin' || k === 'padding') {
+      const ps = v.split(/\s+/).filter(Boolean).map(function (x) { const n0 = parseFloat(x); return isFinite(n0) ? n0 : 0; });
+      if (!ps.length) return;
+      const t0 = ps[0], r0 = ps.length > 1 ? ps[1] : t0, b0 = ps.length > 2 ? ps[2] : t0, l0 = ps.length > 3 ? ps[3] : r0;
+      out[k + 'Top'] = t0; out[k + 'Right'] = r0; out[k + 'Bottom'] = b0; out[k + 'Left'] = l0;
+      return;
+    }
     const ui = CSS_KEY[k]; if (!ui) return;
     if (ui === 'fontWeight') { out[ui] = v.indexOf('bold') >= 0 || v === '600' || v === '700' ? 'bold' : undefined; return; }
     if (ui === 'align') { out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined); return; }

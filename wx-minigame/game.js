@@ -488,10 +488,7 @@ function frame(ts) {
     hdrH = hdr._h + (hdr.s.marginBottom || 0);
     y = SAFE_TOP + hdrH;
   }
-  /* 「云/榜」固定停到顶栏下面那条（有返回条就停在返回条上），
-     主界面没有返回条就停在走马灯那一行——绝不压在正文/数值上。 */
   const backOn = !hasCls(backEl, 'hide');
-  UIDOCK = { y: SAFE_TOP + hdrH + (backOn ? 3 : 2) };
   const tickTxt = collectText(tickerEl);
   const tickDock = !backOn;              /* 浮标占走马灯那行右侧时，文字要让位 */
   const tickRowH = tickDock ? 44 : 26;
@@ -499,7 +496,7 @@ function frame(ts) {
     engine.ctx.font = '12px sans-serif';
     engine.ctx.fillStyle = '#cfc7b9';
     engine.ctx.textBaseline = 'top';
-    const maxTW = W - 24 - (tickDock ? 96 : 0);
+    const maxTW = W - 32 - (tickDock ? 96 : 0);
     const tw = engine.ctx.measureText(tickTxt).width;
     if (tickTxt !== lastTickTxt) { lastTickTxt = tickTxt; tickShift = 0; }
     if (tw <= maxTW) {
@@ -515,6 +512,9 @@ function frame(ts) {
       engine.ctx.restore();
     }
   }
+  /* 「云/榜」停靠：有返回条就停在返回条右侧（走马灯下面一行），
+     主界面没有返回条就嵌在走马灯那一行右侧——两种都不会压住正文数值。 */
+  UIDOCK = { y: backOn ? (y + tickRowH + 3) : (y + 2) };
   y += tickRowH;
 
   /* 当前可见场景 */
