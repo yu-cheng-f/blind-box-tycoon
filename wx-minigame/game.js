@@ -243,7 +243,10 @@ function collectText(elx) {
    只按 _raw 判缓存会导致“打了字屏幕上不显示、暗号错误提示不出来”。
    弹层容器（登录屏、忠告、建号、modal）额外算一份子树签名。 */
 const nodeCache = new Map();   /* el -> {key, node} */
-const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'mask-box': 1 };
+/* boot-in（建号表单）必须进深签名：男女/槽位切换是 toggle 后代 button 的 on class，
+   根元素 _raw/_cls 不变，若不递归收集后代 class，cachedNode 一直命中旧缓存，
+   画面选中态永不刷新 —— 表现为「男女切不了、存档位点不了」。 */
+const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1 };
 function deepSig(e) {
   let s = '';
   (function walk(n) {
@@ -260,7 +263,10 @@ function deepSig(e) {
 function cachedNode(elx) {
   if (!elx) return null;
   const id = elx.attrs && elx.attrs.id;
-  const deep = (id && DEEP_SIG[id]) || elx._cls.indexOf('launch-in') >= 0;
+  /* boot-in 只有 class 没有 id，但它里面装的是建号表单（男女/槽位靠 toggle 后代 class 切换），
+     必须做深签名，否则 toggle 后根 key 不变、缓存命中、选中态永不刷新。 */
+  const deep = (id && DEEP_SIG[id]) || elx._cls.indexOf('launch-in') >= 0 ||
+    elx._cls.indexOf('boot-in') >= 0;
   const key = (elx._raw || elx._text || '') + '|' + elx._cls.join(',') +
     (deep ? '|' + deepSig(elx) : '');
   const hit = nodeCache.get(elx);

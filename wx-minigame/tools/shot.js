@@ -152,6 +152,15 @@ function shot(name) {
   try { globalThis.guestGo && globalThis.guestGo(); } catch (e) { console.log('guestGo', e.message); }
   await sleep(500);
   if (want('boot')) shot('02-boot');
+  /* 交互验证：模拟点「女」和「槽2」，确认选中态随节点重建刷新（真机 bug 回归） */
+  if (want('bootsw')) {
+    try {
+      globalThis.bootGender && globalThis.bootGender('f');
+      globalThis.bootPickSlot && globalThis.bootPickSlot(1);
+      await sleep(400); shot('02b-boot-switched');
+      console.log('  bootsw: 已点女+槽2');
+    } catch (e) { console.log('bootsw', e.message); }
+  }
   try { globalThis.bootSkip && globalThis.bootSkip(); } catch (e) { console.log('bootSkip', e.message); }
   await sleep(400);
   /* 开局是一串引导弹层（三选一 → 开局手气 → …）：一直点主按钮直到清空 */
