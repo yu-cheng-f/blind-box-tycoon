@@ -93,12 +93,42 @@ globalThis.__LOC = globalThis.location || { search: '', hash: '', protocol: 'gam
 shim.document.body.innerHTML = SHELL;
 shim.document._navButtons = shim.document.body.querySelectorAll('nav button');
 
-/* K 线等 canvas 元素：离线画布承接 2d 绘制，渲染后回贴主画布 */
+/* K 线等 canvas 元素：离线画布承接 2d 绘制，渲染后回贴主画布。
+   V7.8：3.18.1 部分环境（开发者工具/旧基础库）wx.createOffscreenCanvas 不是函数，
+   旧代码直接调用会在 bootCommit/chooseTalent 里抛「createOffscreenCanvas is not a function」。
+   这里做特性检测：优先 createOffscreenCanvas，退化到 wx.createCanvas（同进程离屏），
+   再不行用内存假 ctx 兜底——K 线画不出来，但绝不阻断开局/人才选择主流程。 */
 const kBlits = {};   /* id -> { el, oc } */
+function makeOffscreenCanvas(w, h) {
+  try {
+    if (typeof wx.createOffscreenCanvas === 'function') {
+      return wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
+    }
+  } catch (e) {}
+  try {
+    if (typeof wx.createCanvas === 'function') {
+      const c = wx.createCanvas();
+      if (c && c.getContext) { c.width = w; c.height = h; return c; }
+    }
+  } catch (e2) {}
+  /* 最后兜底：空壳 ctx，绘制调用全部 no-op（避免 TypeError 打断逻辑）。
+     measureText 必须回对象，否则读 .width 得 undefined → 折行算出 NaN。 */
+  const noop = function () {};
+  const stub = {
+    measureText: function (t) { return { width: String(t == null ? '' : t).length * 6 }; },
+    createLinearGradient: function () { return { addColorStop: noop }; },
+    createRadialGradient: function () { return { addColorStop: noop }; },
+    getImageData: function () { return { data: [] }; }
+  };
+  return {
+    width: w, height: h,
+    getContext: function () { return new Proxy(stub, { get: function (t, k) { return k in t ? t[k] : noop; } }); }
+  };
+}
 shim.document._ctxFor = function (el) {
   const id = el.attrs.id || ('cv' + Math.random());
   if (!kBlits[id]) {
-    kBlits[id] = { el: el, oc: wx.createOffscreenCanvas({ type: '2d', width: 840, height: 380 }) };
+    kBlits[id] = { el: el, oc: makeOffscreenCanvas(840, 380) };
   }
   return kBlits[id].oc.getContext('2d');
 };
@@ -266,6 +296,19 @@ let lastSceneId = null;
 const scrollY = {};
 let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
 function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
+
+/* V7.8 弹层滚动：网页版 .mask .box{max-height:calc(100dvh - 56px);overflow-y:auto}
+   小游戏里弹层是 Canvas 自绘，没有原生 overflow，engine.mask 现在返回 maxScroll，
+   这里为每个弹层单独存滚动位置；每次打开新弹层归零。触摸时判定起点落在弹层卡片内，
+   就把滚动目标切到弹层（否则滚到被遮住的场景，表现为"弹层滑不动"）。 */
+let maskScroll = 0, maskMaxScroll = 0, maskKey = null;
+/* 调试/测试入口：验证滚动上限与当前位置（与 __cachedNode 同类，不影响运行） */
+globalThis.__scrollState = function () {
+  return { scene: lastSceneId, sceneScroll: curScroll(), sceneMax: maxScroll,
+           maskScroll: maskScroll, maskMax: maskMaxScroll, maskOpen: (function () {
+             try { const m = el('mask'); return !!(m && !hasCls(m, 'hide')); } catch (e) { return false; }
+           })() };
+};
 
 /* 刘海/状态栏安全顶：登录屏标题不能被系统状态栏压住 */
 const SAFE_TOP = (function () {
@@ -493,9 +536,17 @@ function frame(ts) {
   if (tutOn) { const tn = cachedNode(tutEl); engine.mask(tn); loadImages(tn); }
   if (rainOn) { const rn = cachedNode(rainEl); engine.mask(rn); loadImages(rn); }
   if (maskOn) {
-    const box = cachedNode(el('mask-box'));
-    engine.mask(box);
+    const boxEl = el('mask-box');
+    const box = cachedNode(boxEl);
+    /* 每次 flash() 都会自增 __maskSeq；它变了就是换了个弹层（哪怕内容一样），
+       滚动位置归零，从顶部看起——对齐网页版 .box scrollTop=0。 */
+    const seq = globalThis.__maskSeq || 0;
+    if (seq !== maskKey) { maskKey = seq; maskScroll = 0; }
+    maskMaxScroll = engine.mask(box, maskScroll) || 0;
+    maskScroll = Math.max(0, Math.min(maskMaxScroll, maskScroll));
     loadImages(box);
+  } else {
+    maskKey = null; maskScroll = 0; maskMaxScroll = 0;
   }
 
   /* 好友榜 / 云同步：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
@@ -509,13 +560,23 @@ function frame(ts) {
   nextFrame(frame);
 }
 
-/* ---------- 触摸：点击命中 + 场景纵向拖动滚动 + 滑条拖动 + 包裹接取 ---------- */
+/* ---------- 触摸：点击命中 + 场景/弹层纵向拖动滚动 + 滑条拖动 + 包裹接取 ---------- */
 let sDrag = null;
+/* 本次拖动滚的是哪一层：'mask' | 'scene'。touchstart 时定死，避免中途弹层开合导致串层。 */
+let dragLayer = 'scene';
+function maskOpen() {
+  const mEl = el('mask');
+  return !!(mEl && !hasCls(mEl, 'hide'));
+}
 wx.onTouchStart(function (e) {
   const t = e.changedTouches[0];
   sDrag = engine.sliderAt(t.clientX, t.clientY);   /* 滑条优先：拖动不走滚动/点击 */
   if (sDrag) { touch0 = null; return; }
-  touch0 = { x: t.clientX, y: t.clientY }; dragging = false; scrollStart = curScroll();
+  touch0 = { x: t.clientX, y: t.clientY }; dragging = false;
+  /* 弹层开着 → 这一下手势一律归弹层（内容不超高时它 maxScroll=0，滑了也不动），
+     不能让它去滚被遮住的场景：关掉弹层后场景位置突然跳走，很怪。 */
+  dragLayer = maskOpen() ? 'mask' : 'scene';
+  scrollStart = dragLayer === 'mask' ? maskScroll : curScroll();
 });
 wx.onTouchMove(function (e) {
   const t = e.changedTouches[0];
@@ -528,7 +589,11 @@ wx.onTouchMove(function (e) {
   if (rank.isOpen() || cloudUI.isOpen()) return;   /* 榜单/云面板打开时锁住底层滚动 */
   const dy = t.clientY - touch0.y;
   if (Math.abs(dy) > 12) dragging = true;
-  if (dragging && lastSceneId) {
+  if (!dragging) return;
+  if (dragLayer === 'mask') {
+    /* 弹层滚动：向上拖（dy<0）→ 内容上移 → scroll 变大 */
+    maskScroll = Math.max(0, Math.min(maskMaxScroll, scrollStart - dy));
+  } else if (lastSceneId) {
     scrollY[lastSceneId] = Math.max(0, Math.min(maxScroll, scrollStart - dy));
   }
 });

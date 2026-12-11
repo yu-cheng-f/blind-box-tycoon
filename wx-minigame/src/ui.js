@@ -829,13 +829,48 @@ function createEngine(canvas) {
       }
       return null;
     },
-    /* 弹层：暗色遮罩 + 居中卡片，对应原版 .mask/.mask-box */
-    mask(cardNode) {
+    /* 弹层：暗色遮罩 + 居中卡片，对应原版 .mask/.mask-box。
+       V7.8：网页版 .mask .box{max-height:calc(100dvh - 56px);overflow-y:auto}
+       内容超一屏能滚；Canvas 没有 overflow，这里手动做「裁剪 + 滚动偏移」：
+         - 卡片高度 ≤ 可用高 → 居中，和以前一样，maxScroll=0；
+         - 卡片超高 → 顶部对齐留边，内容按 oy 上移绘制，只允许在可视窗口内命中；
+       返回 maxScroll 交给主循环 clamp 滚动位置。oy 为负数（内容上移的量）。 */
+    mask(cardNode, oy) {
       ctx.fillStyle = 'rgba(8,7,6,.86)'; ctx.fillRect(0, 0, W, H);
-      layoutNode(cardNode, Math.min(W - 36, 380));
-      cardNode._x = (W - cardNode._w) / 2;
-      cardNode._y = Math.max(60, (H - cardNode._h) / 2);
-      draw(cardNode, 0, 0);
+      const cw = Math.min(W - 36, 380);
+      layoutNode(cardNode, cw);
+      /* 网页版上下各留 28px（max-height = 视口 - 56px） */
+      const availH = Math.max(80, H - 56);
+      const over = cardNode._h - availH;
+      const maxScroll = over > 0 ? over : 0;
+      /* 内部再 clamp 一次：主循环偶尔会先于本帧算出上限传入过大值，
+         不夹住会滚过头、底部露黑。 */
+      const scroll = maxScroll > 0 ? Math.max(0, Math.min(maxScroll, oy || 0)) : 0;
+      cardNode._x = (W - cw) / 2;
+      /* 没超高时垂直居中；超高时顶到 28px 后由滚动决定露出哪一段 */
+      cardNode._y = over > 0 ? 28 : Math.max(28, (H - cardNode._h) / 2);
+      if (maxScroll > 0) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 24, W, availH + 8); ctx.clip();
+        draw(cardNode, 0, -scroll);
+        ctx.restore();
+        /* 命中表按真实绘制位置登记，这里把滚出可视窗口的命中项裁掉，
+           防止点到被卷上去、肉眼看不见的按钮（穿透误触）。 */
+        const hi = hits, keep = [];
+        const top = 24, bottom = 24 + availH + 8;
+        for (let i = 0; i < hi.length; i++) {
+          const q = hi[i];
+          const hh = (q.s && q.s.hitH) || q._h || 0;
+          const y0 = q._y - (hh > q._h ? (hh - q._h) / 2 : 0);
+          const y1 = q._y + Math.max(q._h, hh);
+          if (y1 >= top && y0 <= bottom) keep.push(q);
+        }
+        hits.length = 0;
+        for (let i = 0; i < keep.length; i++) hits.push(keep[i]);
+      } else {
+        draw(cardNode, 0, 0);
+      }
+      return maxScroll;
     },
     /* V6.4：左右留白的整屏内容树（登录屏上半部）。
        topY 可传函数 —— 先排完版拿到真实高度，再决定垂直位置，避免小屏把按钮压到图上。 */

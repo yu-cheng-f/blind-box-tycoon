@@ -8601,6 +8601,9 @@ function flash(title, html, opts){
     '<div class="center" style="color:var(--gold2);font-size:13px;letter-spacing:2px;margin-bottom:6px">'+title+'</div>' + html;
   $('#mask').classList.remove('hide');
   $('#mask-box').scrollTop = 0;
+  /* V7.8：小游戏是 Canvas 自绘弹层，没有原生 scrollTop，靠这个序号通知主循环
+     "换了新弹层，滚动回顶"——同内容重开（连点同一个小人）也要从顶部看起。 */
+  try { globalThis.__maskSeq = (globalThis.__maskSeq || 0) + 1; } catch (e) {}
   $('#mask-box').classList.remove('pop'); void $('#mask-box').offsetWidth; $('#mask-box').classList.add('pop');
 }
 function closeMask(){
