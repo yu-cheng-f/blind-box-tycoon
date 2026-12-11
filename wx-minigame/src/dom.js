@@ -61,7 +61,9 @@ const CLASS_MAP = {
      —— 是 86×86 的圆形头像，之前写成 64 宽的长方形，脸被压扁 */
   'mc-av':   { height: 86, width: 86, borderRadius: 43, borderColor: 'rgba(230,225,214,.28)', borderWidth: 1 },
   /* 顶栏 chip 里的小字：.me-name{13px/700} .me-sub{10.5px/#9d9384} */
-  'me-name': { fontSize: 13, fontWeight: 'bold', color: '#e6e1d6' },
+  /* 名字不许折行（窄屏 320 会把「测试仓主」拆成「测试 / 仓主」），
+     宽度按内容走，真放不下由父级收缩截断 */
+  'me-name': { fontSize: 13, fontWeight: 'bold', color: '#e6e1d6', nowrap: true, shrink: true },
   'me-sub':  { fontSize: 10.5, color: '#9d9384' },
   /* 名片右侧「改名」：网页版 padding:8px 16px、13px 字，图标内边距为 0 —— 之前按主按钮
      算了 24px 的 innerPad，按钮宽出 20px，把资料区挤到折行 */
@@ -213,13 +215,50 @@ const CLASS_MAP = {
   'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
   'me-chip':   { dir: 'row', gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },
   'close':     { width: 380, marginTop: 8, padding: 11, align: 'center' },
+  /* ---- 弹层卡片：.mask .box{width:100%;max-width:400px;background:var(--panel2);
+     border:1px solid var(--line);border-radius:10px;padding:18px 18px 20px}
+     —— 之前没有这条映射，卡片是透明的，整个弹层就像"几个框浮在黑底上" ---- */
+  'box':       { bg: '#352d23', borderColor: C.line, borderWidth: 1, borderRadius: 10,
+                 paddingY: 18, paddingX: 18, gap: 0 },
+  /* .mask-x{position:absolute;top:8px;right:9px;width:28px;height:28px;border-radius:50%;
+     border:1px solid #34302a;background:rgba(20,16,12,.9);color:#c9c2b2;font-size:15px;
+     display:flex;align-items:center;justify-content:center}
+     —— 缺映射时它会退回「主按钮」样式：砖红实心 + 通栏 354px，就是截图顶部那条红框框。 */
+  'mask-x':    { abs: true, top: 8, right: 9, width: 28, height: 28, borderRadius: 14,
+                 bg: 'rgba(20,16,12,.92)', borderColor: '#34302a', borderWidth: 1,
+                 color: '#cfc7b5', fontSize: 15, padding: 0, align: 'center', extraH: 0,
+                 innerPad: 0, fontWeight: 'normal' },
+  'mask-foot': { bg: 'rgba(36,29,18,.96)', paddingY: 10, paddingX: 18, marginTop: 12 },
+  /* 换装弹层的性别/造型切换块（.skbtn，选中 .probing 描金边） */
+  'skbtn':     { flex: 1, paddingY: 8, paddingX: 6, innerPad: 0, extraH: 0, borderRadius: 8,
+                 borderColor: C.line, borderWidth: 1, bg: '#1c1b19', color: '#a89c86',
+                 fontSize: 12, align: 'center', nowrap: true },
+  'probing':   { borderColor: '#d8b45c', color: '#e6e1d6', bg: '#241f1a' },
+  /* ---- 新手引导：整层挖洞遮罩 ----
+     .tut 全屏；.tut-block 本来是一层暗色，但挖洞要"透出底下"，所以这里不画，
+     改由 .tut-hole 自己在四周填暗色（引擎的 _hole 分支）。 */
+  'tut':       { },
+  'tut-block': { abs: true, left: 0, top: 0, right: 0, bottom: 0, _skip: true },
+  'tut-hole':  { abs: true, borderRadius: 12, _hole: true, borderColor: 'rgba(216,180,92,.9)' },
+  'tut-tap':   { abs: true, borderRadius: 12 },
+  'tut-tip':   { abs: true, autoW: true, _tip: true, bg: '#241f16', borderColor: 'rgba(216,180,92,.52)',
+                 borderWidth: 1, borderRadius: 11, paddingY: 14, paddingX: 18,
+                 color: '#e9e3d5', fontSize: 13, maxWidth: 320, gap: 4 },
+  'tut-skip':  { abs: true, top: 12, right: 14, paddingY: 7, paddingX: 13, borderRadius: 16,
+                 borderColor: 'rgba(216,180,92,.45)', borderWidth: 1, bg: 'rgba(18,14,10,.94)',
+                 color: '#c9c2b2', fontSize: 12, align: 'center', extraH: 0, innerPad: 0,
+                 nowrap: true, shrink: true },
+  'tut-center': { abs: true, left: 0, top: 0, right: 0, bottom: 0, bg: 'rgba(8,7,6,.88)',
+                  padding: 22, dir: 'row', justify: 'center', alignItems: 'center' },
+  'tstep':     { fontSize: 10, color: '#8a7a56', marginBottom: 5 },
+  'inp':       { bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
+                 padding: 11, paddingX: 12, fontSize: 14, color: C.text },
   /* .backbar{display:flex;padding:11px 14px;margin:-14px -14px 10px;border-bottom:1px solid}
      左右 14 与 #app 对齐，底 10；margin 负值靠 game.js 把它顶到屏幕最上沿 */
   'backbar':   { dir: 'row', gap: 8, alignItems: 'center', paddingY: 11, paddingX: 14, marginBottom: 10,
                  bg: 'rgba(19,19,18,.96)', borderColor: C.line, borderBottom: true },
   'pbar':      { height: 7, borderRadius: 4, bg: '#26241f', marginTop: 4, marginBottom: 10 },
   'pbtn':      { dir: 'row', gap: 8, marginTop: 10, padding: 14, borderColor: C.line, borderWidth: 1 },
-  'skbtn':     { padding: 8, marginTop: 6, borderRadius: 8, borderColor: C.line, borderWidth: 1, fontSize: 11 },
   'dbtn':      { padding: 7, borderColor: 'rgba(179,137,63,.45)', borderWidth: 1, fontSize: 11 },
   'gp-hd':     { dir: 'row', gap: 11, marginBottom: 10, paddingBottom: 9, borderColor: 'rgba(125,100,60,.32)', borderWidth: 1 },
   'pl-cell':   { dir: 'row', gap: 12 },
@@ -227,7 +266,6 @@ const CLASS_MAP = {
   'tellbox':   { bg: C.cardBg, borderRadius: 10, padding: 10, gap: 6 },
   'bidbox':    { bg: C.cardBg, borderRadius: 10, padding: 12, gap: 8 },
   'fee-table': { bg: C.cardBg, borderRadius: 8, padding: 8, gap: 4 },
-  'tut-tip':   { bg: 'rgba(216,180,92,.1)', borderRadius: 8, padding: 10, gap: 6 },
   'rain-hud':  { dir: 'row', gap: 8, padding: 10 }
 };
 
@@ -314,11 +352,28 @@ function resolveColor(v) {
 const CSS_KEY = {
   'font-size': 'fontSize', 'color': 'color', 'background': 'bg', 'background-color': 'bg',
   'text-align': 'align', 'font-weight': 'fontWeight', 'margin': 'margin', 'margin-top': 'marginTop',
-  'margin-bottom': 'marginBottom', 'padding': 'padding', 'border-radius': 'borderRadius',
-  'border-color': 'borderColor', 'width': 'width', 'height': 'height', 'gap': 'gap', 'opacity': 'opacity',
+  'margin-bottom': 'marginBottom', 'margin-left': 'marginLeft', 'margin-right': 'marginRight',
+  'padding': 'padding', 'padding-top': 'paddingTop', 'padding-bottom': 'paddingBottom',
+  'padding-left': 'paddingLeft', 'padding-right': 'paddingRight', 'padding-x': 'paddingX', 'padding-y': 'paddingY',
+  'border-radius': 'borderRadius',
+  'border-color': 'borderColor', 'border-width': 'borderWidth',
+  'border-bottom': 'borderBottom', 'border-top': 'borderTop',
+  'width': 'width', 'height': 'height', 'max-width': 'maxWidth', 'min-width': 'minWidth',
+  'max-height': 'maxHeight', 'min-height': 'minHeight',
+  'gap': 'gap', 'opacity': 'opacity',
   'display': 'display', 'flex': 'flex', 'flex-direction': 'dir', 'letter-spacing': 'letterSpacing',
-  'flex-wrap': 'wrap'
+  'flex-wrap': 'wrap', 'line-height': 'lineHeight',
+  'position': 'position', 'top': 'top', 'left': 'left', 'right': 'right', 'bottom': 'bottom',
+  'overflow': 'overflow', 'z-index': 'zIndex'
 };
+/* 尺寸既能是数字（px）也能是 "50%"——百分比在布局时按父容器换算，
+   所以必须保留成字符串，不能一律 parseFloat 成 50。 */
+function sizeVal(v) {
+  const s = String(v).trim();
+  if (/^-?[\d.]+%$/.test(s)) return s;
+  const n = parseFloat(s);
+  return isFinite(n) ? n : null;
+}
 function parseStyle(str) {
   const out = {};
   if (!str) return out;
@@ -326,12 +381,25 @@ function parseStyle(str) {
     const c = kv.indexOf(':'); if (c < 0) return;
     const k = kv.slice(0, c).trim().toLowerCase(), v = kv.slice(c + 1).trim();
     const ui = CSS_KEY[k]; if (!ui) return;
-    if (ui === 'fontWeight') { out[ui] = v.indexOf('bold') >= 0 || v === '600' ? 'bold' : undefined; return; }
+    if (ui === 'fontWeight') { out[ui] = v.indexOf('bold') >= 0 || v === '600' || v === '700' ? 'bold' : undefined; return; }
     if (ui === 'align') { out[ui] = v === 'center' ? 'center' : (v === 'right' ? 'right' : undefined); return; }
     if (ui === 'bg') { const vv = resolveColor(v); const m = vv.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)/); if (m) out[ui] = m[0]; return; }
     if (ui === 'display') { out[ui] = v; return; }
     if (ui === 'wrap') { out.wrap = v.indexOf('wrap') >= 0 && v.indexOf('nowrap') < 0; return; }
+    /* gap 允许 "6px 14px" 这种两值写法（行距 列距）：CSS 里 flex 的
+       row-gap / column-gap 顺序就是先 row 后 column，图例行靠它换行排布 */
+    if (ui === 'gap') {
+      const parts = v.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) {
+        const g1 = sizeVal(parts[0]), g2 = sizeVal(parts[1]);
+        if (g2 != null) out.gap = g2;          /* 列距 */
+        if (g1 != null) out.gapY = g1;          /* 行距 */
+        return;
+      }
+    }
     if (ui === 'dir') { out[ui] = v === 'row' ? 'row' : 'col'; return; }
+    if (ui === 'position') { out.position = v; return; }
+    if (ui === 'overflow') { out.overflow = v; return; }
     if (ui === 'flex') {
       /* flex:none → 0（不伸缩，按内容宽）；flex:1 / flex:2 → 权重；其它非法值当 0。
          旧实现把 none 当 1，导致「改名」按钮去抢 flex:1，把资料区挤成一条 */
@@ -339,11 +407,12 @@ function parseStyle(str) {
       const n0 = parseFloat(v); out[ui] = isFinite(n0) ? n0 : 0; return;
     }
     if (ui === 'color' || ui === 'borderColor') { out[ui] = resolveColor(v); return; }
-    /* 数值类（margin/padding/border-radius/gap…）一律转 number。
-       绝不能把 "40px" 原样塞进布局运算——`y + "40px"` 会变成字符串拼接
-       "52.34"+"40px"+"0"，之后所有元素的 top 全烂掉，表现为整页排版错位。 */
-    const num = parseFloat(v);
-    if (isFinite(num)) out[ui] = num;
+    if (ui === 'borderBottom' || ui === 'borderTop') { out[ui] = true; return; }
+    if (ui === 'borderWidth' || ui === 'lineHeight') {
+      const n1 = parseFloat(v); if (isFinite(n1)) out[ui] = n1; return;
+    }
+    const n = sizeVal(v);
+    if (n != null) out[ui] = n;
   });
   return out;
 }
@@ -507,7 +576,13 @@ EP.querySelectorAll = function (sel) {
 /* 真实布局坐标：渲染层（ui.js draw）每帧把绝对坐标回填到 _rect。
    新手引导高亮、拍卖行定位等 5 处逻辑都依赖它——返回固定值会让高亮框指错位置。 */
 EP.getBoundingClientRect = function () {
-  const r = this._rect;
+  /* 优先取自己身上回填的矩形；但场景 innerHTML 会整块重建元素，
+     而节点树是带缓存的（class/文本没变就复用旧节点），旧节点里的 el 引用
+     会指向已经被丢掉的那批元素 —— 新手引导拿到的就是这些"幽灵元素"，
+     矩形永远是 0，洞挖在左上角、气泡跑到屏幕顶上。
+     所以再兜一层按 id 存的全局矩形表（drawPark 绘制时同时写进去）。 */
+  const g = (globalThis.__RECTS && this.attrs && this.attrs.id) ? globalThis.__RECTS[this.attrs.id] : null;
+  const r = this._rect || g;
   if (r) return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.left + r.width, bottom: r.top + r.height };
   return { left: 0, top: 0, width: 380, height: 40, right: 380, bottom: 40 };
 };
@@ -652,7 +727,7 @@ function createDocument(G) {
     /* 头栏那句信息很长（第N天·季节·[地图]·拍卖会·[称号]），网页版 12px 在窄左栏里
        本来就要折行，Canvas 左栏只有 179px 会折成 3 行、把头栏撑到 156px。
        降到 11.5px 压回 2 行，观感更接近网页版的紧凑小字。 */
-    if (el.attrs && el.attrs.id === 'h-sub') S.fontSize = 11;
+    if (el.attrs && el.attrs.id === 'h-sub') { S.fontSize = 11; S._hsub = true; }
     /* 网页版的 font-size / color 是继承的（.park-strip 定 10.5px，里面的 span 就该 10.5px）。
        但注意：**不能把继承值写进 S** —— 按钮的 color 是写死的（.btn{color:#f7f2e6}），
        一旦被父级 .sec-b 的灰色盖掉，主按钮就变成灰字。所以只在文本节点上兜底。 */
@@ -662,6 +737,20 @@ function createDocument(G) {
     const ci = { color: iCol, fontSize: iFs, fontWeight: iFw };
     if (S.marginTop != null) { S.margin = S.marginTop; }
     if (S.display === 'none') return mk('col', { height: 0 }, []);   /* V5.01：bgmBar 收起态 */
+    /* position:absolute（弹层关闭按钮、引导挖洞、气泡、地图热区）：
+       网页版靠绝对定位把元素钉在父级里，Canvas 流式布局会把它排成普通一块。
+       这里统一转成 abs，由引擎在父级尺寸确定后按 left/top/right/bottom 定位。 */
+    if (S.position === 'absolute' || S.position === 'fixed') S.abs = true;
+    if (S.abs && S.width == null && S.height == null) S.autoW = true;
+    /* 引导气泡给死宽度：靠自然宽推导时会被最窄那段（"点一下它 ›"）带偏，
+       整块缩成一条竖排。网页版是 max-width:min(320px,100% - 28px)。 */
+    if (el._cls && el._cls.indexOf('tut-tip') >= 0) {
+      const sw = (globalThis.__SCREEN && globalThis.__SCREEN.w) || 375;
+      S.width = Math.min(320, sw - 28);
+      S.autoW = false;
+    }
+    if (S.overflow === 'hidden') S.clip = true;
+    if (S.zIndex != null) S.z = S.zIndex;
     const onTap = el._onclick ? function () { tapEl(el); } : null;
 
     /* V7.1 .banner：网页版是 150px 高横幅（图 cover 铺满 + 渐变蒙层 + 左下标题），
@@ -712,6 +801,9 @@ function createDocument(G) {
             hots.push({
               x: parseFloat(c.attrs['data-x']) || 0, y: parseFloat(c.attrs['data-y']) || 0,
               name: name, desc: desc, lock: c._cls.indexOf('lock') >= 0,
+              /* 留住 DOM 元素：绘制时把真实矩形回填给它，新手引导要靠
+                 getBoundingClientRect 把洞挖在牌子上（热区不是独立节点，没有 _rect） */
+              el: c,
               onTap: c._onclick ? (function (cc) { return function () { tapEl(cc); }; })(c) : null
             });
           }
@@ -722,7 +814,8 @@ function createDocument(G) {
               if (k.tag === 'img' && k.attrs && k.attrs.src) av = k.attrs.src;
             });
             me = { x: parseFloat(c.attrs['data-x']) || 45, y: parseFloat(c.attrs['data-y']) || 54,
-                   name: nm, avatar: av, onTap: c._onclick ? (function (cc) { return function () { tapEl(cc); }; })(c) : null };
+                   name: nm, avatar: av, el: c,
+                   onTap: c._onclick ? (function (cc) { return function () { tapEl(cc); }; })(c) : null };
           }
           f(c);
         });
@@ -795,12 +888,34 @@ function createDocument(G) {
           });
         })(bodyEl);
         const bn = toNode(bodyEl, ci); if (bn) kids.push(bn);
+        /* 名字和仓库名标签在网页版是同一行（<b>名</b><span class="tag">仓</span>）。
+           流式布局里 tag 是块级，会掉到名字下面单独占一行，名片凭空高一截。 */
+        if (bn && bn.c) {
+          const info = bn.c.filter(function (k) { return k.t === 'col' && k.c && k.c.length > 2; })[0];
+          const rb = bn.c.filter(function (k) { return k.t === 'btn'; })[0];
+          if (rb) { rb.s.paddingX = 10; rb.s.shrink = true; rb.s.fontSize = 12; }
+          if (info) {
+            info.s.flex = 1; info.s.minWidth = 0;
+            const a0 = info.c[0], a1 = info.c[1];
+            if (a0 && a1 && a1.t === 'tag') {
+              a1.s.marginTop = 0;
+              info.c.splice(0, 2, h('row', { dir: 'row', alignItems: 'center', gap: 6 }, [a0, a1]));
+            }
+          }
+        }
       }
       const bgN = mk('col', {
         borderRadius: 14, borderColor: '#3a2a22', borderWidth: 1, marginBottom: 12,
         padding: 14, _bgimgSrc: bg, _bgopacity: 0.5
       }, kids);
       return bgN;
+    }
+
+    /* .tut-center .card{width:100%;max-width:360px} 是后代选择器，class 表拿不到；
+       卡片不给宽度会在横排里缩成自然宽（一列竖字）。这里直接补上。 */
+    if (el.parent && el.parent._cls && el.parent._cls.indexOf('tut-center') >= 0 &&
+        el._cls && el._cls.indexOf('card') >= 0) {
+      S.width = '100%'; S.maxWidth = 360;
     }
 
     if (el.tag === 'img') {
@@ -834,13 +949,15 @@ function createDocument(G) {
       /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘。
          外观照抄 .field input：深底 #161210 + 1px 边框 + 圆角 10 + padding 11/12，
          之前是浅灰实心条，跟网页版的"凹进去的输入格"完全不像。 */
-      return mk('btn', Object.assign({
+      const inpNode = mk('btn', Object.assign({
         label: el._value || el.attrs.placeholder || '点击输入',
         fontSize: 14, padding: 11, paddingX: 12, extraH: 0,
         bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
         color: el._value ? C.text : C.faint, align: 'left',
         onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); }
       }, S));
+      inpNode.s.read = function () { return el._value || el.attrs.placeholder || ''; };
+      return inpNode;
     }
     if (el.tag === 'canvas') {
       /* 行情 K 线等：登记为绘制占位，主循环里调 drawKline 真画 */
@@ -868,12 +985,14 @@ function createDocument(G) {
           bg: 'transparent', color: isOn ? C.ink : C.dim, align: 'center', onTap: onTap
         }, S));
       }
-      /* 顶栏 .snd：透明底 + 1px 描边 + 20 圆角 + 11px */
+      /* 顶栏 .snd：透明底 + 1px 描边 + 20 圆角 + 11px。
+         innerPad 归 0 —— 否则按钮宽 = 文字 + paddingX*2 + 22，三个胶囊加起来
+         比右栏还宽，第三个「重开」直接被挤出屏幕。 */
       if (el._cls.indexOf('snd') >= 0) {
         return mk('btn', Object.assign({
-          label: label, fontSize: 11, paddingY: 5, paddingX: 9, extraH: 0,
+          label: label, fontSize: 11, paddingY: 5, paddingX: 9, extraH: 0, innerPad: 0,
           bg: 'transparent', color: '#9d9384', borderColor: C.line, borderWidth: 1,
-          borderRadius: 20, align: 'right', shrink: true, onTap: onTap
+          borderRadius: 20, align: 'center', shrink: true, nowrap: true, onTap: onTap
         }, S));
       }
       const isGhost = el._cls.indexOf('ghost') >= 0;
@@ -935,20 +1054,42 @@ function createDocument(G) {
       return mk('row', { dir: 'row', justify: 'between', alignItems: 'center', gap: 8, marginBottom: 10 }, kids3);
     }
     if (el.tag === 'b') return mk('text', Object.assign({ text: textOf(el), color: C.ink, fontWeight: 'bold', fontSize: iFs || 14 }, S));
-    /* ---- V7.2 行内混排：<p>房租 <b>¥35</b>/天 · 下次拍卖会 <b>2 天后</b></p> ----
-       网页版这些是同一段里的富文本，Canvas 版之前按块级处理，每段各占一行：
-       「房租」「¥35」「/天 · 下次拍卖会」「2 天后」竖着排四行，卡片高度翻倍、
-       文案被拆得七零八落——这是二级页面和网页版最普遍的差异。
-       这里把「纯字级内联子节点」合并成一个 rich 节点（逐段换色/加粗）。 */
-    if (el.tag !== 'header' && el.tag !== 'nav' && !S.grid && S.dir !== 'row' && !el._onclick) {
-      const inl = el.children.filter(function (c) { return c.text == null; });
-      if (inl.length && inl.every(isInlineEl)) {
-        const segs = segsOf(el, S, { fs: iFs || 14, color: iCol || C.text, bold: iFw === 'bold' });
-        if (segs.length) {
-          const st = Object.assign({ segs: segs, fontSize: iFs || 14,
-            color: iCol || C.text, align: S.align || 'left' }, S);
-          return mk('rich', st);
+    /* ---- 行内混排：<p>房租 <b>¥35</b>/天 · 下次拍卖会 <b>2 天后</b></p> ----
+       网页版这些是同一段里的富文本。按块级处理会把「房租」「¥35」「/天」
+       竖着排成四行，卡片高度翻倍、文案被拆得七零八落。
+       这里按「连续内联子节点」分组：连续的一段合并成一个 rich（逐段换色/加粗），
+       遇到块级子节点（div/带底色的 span/canvas…）就断开，各占一块。 */
+    if (el.tag !== 'header' && el.tag !== 'nav' && !S.grid && S.dir !== 'row') {
+      const segs = segsOf(el.children, S, { fs: iFs || 14, color: iCol || C.text, bold: iFw === 'bold' });
+      /* 整块都是字级内容（没有块级子节点）→ 直接一个 rich/text，保持原来的紧凑 */
+      const hasBlock = el.children.some(function (c) { return c.text == null && !isInlineEl(c); });
+      const segTap = segs && segs.some(function (s) { return s.chip || s.underline || s.onTap; });
+      if (segs && segs.length && !hasBlock && !(el._onclick && segTap)) {
+        /* 单段纯文本 + 自身 onclick（.lg-switch「去注册」、.launch-guest「游客开始」）：
+           收成一个 text 节点并把点击区挂上去。旧实现一律返回 rich，
+           onTap 没地方挂 → 屏幕上看得见、点下去毫无反应。 */
+        if (segs.length === 1 && !segs[0].chip && !segs[0].underline && !segs[0].onTap) {
+          const tst = Object.assign({}, S, {
+            text: segs[0].t, color: segs[0].color || iCol || C.text,
+            fontSize: segs[0].fs || iFs || 14
+          });
+          if (segs[0].bold) tst.fontWeight = 'bold';
+          if (S.align) tst.align = S.align;
+          const tn = mk('text', tst);
+          if (el._onclick) {
+            tn.s.onTap = function () { tapEl(el); };
+            tn.s.hitH = Math.max(34, (tn.s.fontSize || 14) + 18);
+          }
+          return tn;
         }
+        const st = Object.assign({}, S, { segs: segs, fontSize: iFs || 14,
+          color: iCol || C.text, align: S.align || 'left' });
+        const rn = mk('rich', st);
+        if (el._onclick) {
+          rn.s.onTap = function () { tapEl(el); };
+          rn.s.hitH = Math.max(34, (rn.s.fontSize || 14) + 18);
+        }
+        return rn;
       }
     }
     /* div/span/p/h3/b/i/em/li/ul → 容器或文本 */
@@ -956,10 +1097,74 @@ function createDocument(G) {
     /* textContent setter 只写 _text、清空 children；不读 _text 的话，
        boot-sub（"签下这间仓库…"）、launch-msg 这类用 textContent 更新的文案会整条消失 */
     let txt = el._text || '';
+    /* 按「连续内联 / 块级」分组：内联的一段并成 rich，块级的各自成节点。
+       但横排容器（.item / .row / display:flex）例外——它的每个子节点都是独立的
+       flex 子项，合并成一个 rich 会把「左边文字 + 右边价格」挤成一段，
+       两端对齐（space-between）随之失效。 */
+    /* display:flex 只说明"是弹性容器"，方向要看 flex-direction。
+       旧实现把 flex-column 也当横排，整段纵向内容被强行排成一行。 */
+    const flexy = String(S.display || '').indexOf('flex') >= 0;
+    const isFlexRow = S.dir === 'row' || (flexy && S.dir !== 'col');
+    let run = null;
+    const flush = function () {
+      if (!run || !run.length) { run = null; return; }
+      const sg = segsOf(run, S, { fs: iFs || 14, color: iCol || C.text, bold: iFw === 'bold' });
+      if (sg && sg.length) {
+        /* 只继承排版属性。绝不能把父级的 abs/top/width/padding 一起摊给子节点——
+           否则父容器是绝对定位时，子文本也会跟着变成绝对定位，全部堆到同一个坐标。 */
+        const typo = { fontSize: S.fontSize, color: S.color, fontWeight: S.fontWeight,
+                       align: S.align, lineHeight: S.lineHeight, letterSpacing: S.letterSpacing };
+        if (sg.length === 1 && !sg[0].bold && !sg[0].chip && !sg[0].onTap && !sg[0].underline) {
+          const tst0 = { text: sg[0].t, color: sg[0].color, fontSize: sg[0].fs };
+          if (sg[0].align || S.align) tst0.align = sg[0].align || S.align;
+          kids.push(mk('text', tst0));
+        } else {
+          const st = Object.assign({ segs: sg, fontSize: iFs || 14, color: iCol || C.text }, typo);
+          st.align = S.align || 'left';
+          kids.push(mk('rich', st));
+        }
+      }
+      run = null;
+    };
     el.children.forEach(function (c) {
-      if (c.text != null) txt += c.text;
-      else { const n = toNode(c, ci); if (n) kids.push(n); }
+      if (isFlexRow) {
+        /* 横排：逐个成项，纯文本也单独成节点（带父级字色/字号） */
+        if (c.text != null) {
+          if (!c.text.trim()) return;
+          kids.push(mk('text', { text: c.text, color: iCol || C.text, fontSize: iFs || 14 }));
+          return;
+        }
+        const nn = toNode(c, ci); if (nn) kids.push(nn);
+        return;
+      }
+      if (c.text != null) {
+        txt += c.text;
+        (run = run || []).push(c);
+        return;
+      }
+      if (isInlineEl(c)) { (run = run || []).push(c); return; }
+      flush();
+      const n = toNode(c, ci); if (n) kids.push(n);
     });
+    flush();
+    /* 只有一个文本子节点、自身又没有底色/内边距的容器（.lg-switch、.launch-guest、
+       .backbar b 这类）：直接收成一个 text 节点，保留原样式与点击区。
+       多包一层 col 会让「去注册 / 游客开始」这类入口变成"文字没有 onTap"的空壳。 */
+    if (kids.length === 1 && kids[0].t === 'text' && !S.bg && !S.padding && !S.paddingX && !S.paddingY
+        && S.width == null && S.maxWidth == null && S.minWidth == null) {
+      const only = kids[0];
+      if (S.color) only.s.color = S.color;
+      if (S.fontSize) only.s.fontSize = S.fontSize;
+      if (S.fontWeight) only.s.fontWeight = S.fontWeight;
+      if (S.align) only.s.align = S.align;
+      if (S.marginTop != null) only.s.marginTop = S.marginTop;
+      if (S.marginBottom != null) only.s.marginBottom = S.marginBottom;
+      if (el._onclick) {
+        only.s.onTap = function () { tapEl(el); };
+        only.s.hitH = Math.max(34, (only.s.fontSize || 14) + 18);
+      }
+      return only;
+    }
     if (kids.length === 0 && txt) {
       const st = Object.assign({ text: txt, color: iCol || C.text, fontSize: iFs || 14 }, S);
       if (S.gap == null && S.padding == null && S.bg == null) st.padding = 0;
@@ -970,7 +1175,7 @@ function createDocument(G) {
     }
     /* header{display:flex;justify-content:space-between;align-items:flex-end}
        nav button{flex:1} —— 这两个是标签选择器，class 表拿不到，只能按 tag 认 */
-    const isRow = S.dir === 'row' || String(S.display || '').indexOf('flex') >= 0;
+    const isRow = S.dir === 'row' || ((String(S.display || '').indexOf('flex') >= 0) && S.dir !== 'col');
     const isHeader = el.tag === 'header';
     const isNav = el.tag === 'nav';
     /* 场景页左右留白：网页版 #app{padding:14px}，header/section 都在这个 14px 里，
@@ -984,10 +1189,11 @@ function createDocument(G) {
         if (k.t === 'btn' && k.s && k.s.borderRadius === 20) k.s.nowrap = true;
         if (k.c && k.c.length) markNowrap(k.c);
       }); })(kids);
-      /* 左右两栏按内容测量很容易算窄（顶栏里的名字会被挤成竖排），直接各占一半。
-         右栏三个 .snd 胶囊横排约需 170px，写死 1.4:1 只给 149px → 文字折行、按钮变两行高，
-         所以这里对等分，右栏拿到 ~175px 胶囊才能单行。 */
-      kids.forEach(function (k) { if (k.s.flex == null) k.s.flex = 1; });
+      /* 网页版 header 是 space-between：左栏自适应、右栏按内容宽。
+         旧实现两栏各 flex:1，右栏只有 175px 装不下三个胶囊，第三个被挤出屏幕。
+         这里左栏 flex:1 吃掉剩余，右栏按内容（flex:0）排。 */
+      if (kids[0]) { if (kids[0].s.flex == null) kids[0].s.flex = 1; kids[0].s.minWidth = 0; }
+      if (kids[1]) { if (kids[1].s.flex == null) kids[1].s.flex = 0; kids[1].s.align = 'right'; }
       if (kids[1] && kids[1].c) {
         kids[1].c.forEach(function (k) { if (k.t === 'text') k.s.align = 'right'; });
         /* 网页版右侧三个 .snd 胶囊是 inline-block 横排一行。Canvas 里没有 inline 流，
@@ -1017,9 +1223,41 @@ function createDocument(G) {
            底栏像是"浮在字上面"。 */
     if (isNav) Object.assign(S, { dir: 'row', justify: 'between', gap: 0, padding: 8,
       bg: 'rgba(33,28,21,.86)', borderColor: 'rgba(58,50,38,.55)', borderTop: true });
+    /* 顶栏重排：网页版左右两栏各挤一半，h-sub（第N天·季节·地图·拍卖·称号）
+       在左栏里只有 ~190px，必然折成两行、还跟右侧胶囊撞在一起。
+       这里把 h-sub 抽出来独占一行铺满整宽，剩下「头像/名字/钱」对「净资产/三个胶囊」
+       各占一半——横向空间不再打架，信息也一条不丢。 */
+    if (isHeader && kids.length) {
+      const left = kids[0], right = kids[1];
+      let sub = null;
+      if (left && left.c) {
+        const i = left.c.findIndex(function (k) { return k.s && k.s._hsub; });
+        if (i >= 0) sub = left.c.splice(i, 1)[0];
+      }
+      if (sub) {
+        if (left) left.s.flex = 1;
+        if (right) { right.s.flex = 0; right.s.align = 'right'; }
+        const rowA = mk('row', { dir: 'row', justify: 'between', alignItems: 'bottom', gap: 10 }, [left, right].filter(Boolean));
+        return mk('col', {
+          paddingX: 14, paddingBottom: 10, marginBottom: 10, gap: 6,
+          borderColor: C.line, borderBottom: true
+        }, [rowA, sub]);
+      }
+    }
     const kind = S.grid ? 'grid' : (isRow || isHeader || isNav ? 'row' : 'col');
     const cn = mk(kind, S, kids);
     if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };
+    /* 新手引导：把气泡锚到洞的矩形上（洞的 left/top/width/height 是内联 style 给的） */
+    if (el.attrs && el.attrs.id === 'tut') {
+      let hole = null, tip = null;
+      kids.forEach(function (k) {
+        if (k.s && k.s._hole) hole = k;
+        if (k.s && k.s._tip) tip = k;
+      });
+      if (hole && tip && hole.s.top != null && hole.s.height != null) {
+        tip.s._below = { top: hole.s.top, h: hole.s.height };
+      }
+    }
     return cn;
   }
   function styleOfClass(el) {
@@ -1048,10 +1286,16 @@ function createDocument(G) {
   function isInlineEl(el) {
     if (el.text != null) return true;
     if (!INLINE_TAG[el.tag]) return false;
+    /* 绝对定位的元素（引导挖洞/气泡/关闭按钮）永远自成一格，
+       绝不能并进行内文本流——否则洞和气泡会被合成一个 rich，位置全丢。 */
+    if (el.attrs && /position\s*:\s*(absolute|fixed)/.test(el.attrs.style || '')) return false;
+    if ((el._cls || []).some(function (c) { const m = CLASS_MAP[c]; return m && m.abs; })) return false;
     /* 行内小胶囊/链接（地图 chip、称号 link）虽然要独立命中，但必须留在同一行
        文字流里 —— 否则 h-sub 会被拆成「地图 chip」「称号」两三个块级各自成行，
        夹在中间的「第 1 天 · 春 · 拍卖会还有 N 天」整段丢失（kids 非空时 txt 被丢弃）。 */
     const icl = el._cls || [];
+    /* .tag 是带底色/圆角的稀有度小标签，硬塞进富文本会丢掉金色底，变成普通文字 */
+    if (icl.indexOf('tag') >= 0) return false;
     if (icl.indexOf('map-chip') >= 0 || icl.indexOf('map-link') >= 0) return true;
     if (el._onclick) return false;
     /* <i style="display:block;width:..%;background:.."> 是色块/图标，不是文字，
@@ -1068,15 +1312,18 @@ function createDocument(G) {
       return c.text != null || isInlineEl(c);
     });
   }
-  /* 把「文本 + 内联标签」摊平成段：每段自带字号/颜色/是否加粗 */
-  function segsOf(el, S, base0) {
+  /* 把「文本 + 内联标签」摊平成段：每段自带字号/颜色/是否加粗。
+     kids 可以是元素（取 .children）也可以是子节点数组（分组后的连续内联段）。 */
+  function segsOf(kids, S, base0) {
     const out = [];
+    const list = Array.isArray(kids) ? kids : (kids.children || []);
     const b0 = base0 || { fs: S.fontSize || 14, color: S.color || C.text, bold: S.fontWeight === 'bold' };
-    el.children.forEach(function (c) {
+    list.forEach(function (c) {
       if (c.text != null) {
         if (c.text) out.push({ t: c.text, fs: b0.fs, color: b0.color, bold: b0.bold });
         return;
       }
+      if (c.tag === 'br') { out.push({ t: '\n', fs: b0.fs, color: b0.color }); return; }
       const st = Object.assign({}, styleOfClass(c), parseStyle(c.attrs && c.attrs.style || ''));
       const isB = c.tag === 'b' || c.tag === 'strong' || st.fontWeight === 'bold';
       const cls = c._cls || [];
@@ -1089,6 +1336,9 @@ function createDocument(G) {
       /* 段级点击：地图 chip / 称号 link 在富文本里仍要各自可点。
          闭包捕获当前 c，避免循环变量串到最后一项。 */
       if (c._onclick) seg.onTap = (function (cc) { return function () { tapEl(cc); }; })(c);
+      /* 段落自身的 text-align（<span class="sub center">底部说明</span>）要带出来，
+         否则居中小字会被当成左对齐贴在卡片左边 */
+      if (st.align) seg.align = st.align;
       if (cls.indexOf('map-chip') >= 0) { seg.chip = true; seg.bold = true; }
       if (cls.indexOf('map-link') >= 0) seg.underline = true;
       out.push(seg);

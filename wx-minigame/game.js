@@ -516,7 +516,10 @@ function frame(ts) {
     (function blit(n) {
       if (!n) return;
       if (n.s._canvasId && kBlits[n.s._canvasId]) {
-        try { engine.ctx.drawImage(kBlits[n.s._canvasId].oc, n._x, n._y, n._w, n._h); } catch (e) {}
+        /* 引擎的 _x/_y 是相对父级的，_ax/_ay 才是本帧的真实屏幕坐标；
+           用 _x 贴图会让 K 线在滚动/多层容器里整体错位 */
+        const kx = n._ax != null ? n._ax : n._x, ky = n._ay != null ? n._ay : n._y;
+        try { engine.ctx.drawImage(kBlits[n.s._canvasId].oc, kx, ky, n._w, n._h); } catch (e) {}
       }
       (n.c || []).forEach(blit);
     })(sr);
@@ -533,7 +536,6 @@ function frame(ts) {
      三者都是全屏遮罩，必须在画自己之前清掉下层命中——否则遮罩看着盖住了，
      手指点下去还是会点到下面的建筑/导航（"点哪都没反应或者莫名跳页"多半是这里）。 */
   if (tutOn || rainOn || maskOn) engine.getHits().length = 0;
-  if (tutOn) { const tn = cachedNode(tutEl); engine.mask(tn); loadImages(tn); }
   if (rainOn) { const rn = cachedNode(rainEl); engine.mask(rn); loadImages(rn); }
   if (maskOn) {
     const boxEl = el('mask-box');
@@ -548,6 +550,10 @@ function frame(ts) {
   } else {
     maskKey = null; maskScroll = 0; maskMaxScroll = 0;
   }
+  /* 新手引导最后画：它是"教你怎么玩"的层，不能被开工手气这类弹层压住。
+     （之前 tut 在 mask 之前画，首日两者同时出现时，引导整块被弹层盖掉，
+     玩家只看到一张手气卡，指引等于消失） */
+  if (tutOn) { const tn = cachedNode(tutEl); engine.overlay(tn); loadImages(tn); }
 
   /* 好友榜 / 云同步：浮标压在导航之上，面板压在一切之上；弹层/包裹雨期间不出浮标 */
   rank.render(dt, maskOn || tutOn || rainOn);

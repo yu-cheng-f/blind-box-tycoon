@@ -5051,6 +5051,9 @@ const TUT_DONE =
   '</div></div>';
 
 function tutStart(){
+  /* 引导是"教怎么玩"的唯一焦点：开工手气这类弹层先收掉，
+     否则洞挖在弹层底下、气泡被盖住，玩家等于没引导 */
+  try { if (typeof closeMask === 'function') closeMask(); } catch (e) {}
   TUT.on = true; TUT.i = 0;
   S.tut = 1; saveGame();
   /* V4.68：实时追踪——用户滚动、内容重排时，挖洞与气泡始终跟着目标走 */
@@ -5063,6 +5066,7 @@ function tutStart(){
 }
 function tutGo(i, retry){
   if(!TUT.on) return;
+  try { if (typeof closeMask === 'function') closeMask(); } catch (e) {}
   /* 目标可能还没渲染出来（切页后需等一拍），最多重试 8 次 */
   const probe = TUT_STEPS[i] && TUT_STEPS[i].sel ? document.querySelector(TUT_STEPS[i].sel) : null;
   if(TUT_STEPS[i] && TUT_STEPS[i].sel && !probe){
@@ -5414,7 +5418,12 @@ function setGender(g){
   S.gender = g;
   sfx('click');
   say(g === 'f' ? '切换为女生版造型' : '切换为男生版造型');
-  renderAll(); openWardrobe();
+  renderAll();
+  /* 从「名片·改名」里点性别，是在改形象，不该被弹到造型间去；
+     只有本来就站在造型间里，才刷新造型间 */
+  const box = document.getElementById('mask-box');
+  const inWardrobe = box && (box._raw || '').indexOf('造型间') >= 0;
+  if (inWardrobe) openWardrobe(); else renameAsk();
 }
 function setOutfit(i){
   const o = OUTFITS[i];

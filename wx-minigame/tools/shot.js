@@ -1,0 +1,209 @@
+/* 离屏渲染截图工具（仅开发期用，不打包进小游戏）
+ * 用 @napi-rs/canvas 顶替 wx.createCanvas，把真实 UI 引擎跑出来的画面导成 PNG，
+ * 这样改版式时能直接看图，不用每次都装进开发者工具。
+ *   node tools/shot.js [宽x高] [页面...]
+ *   node tools/shot.js 390x844 launch boot hall store wardrobe me
+ */
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { createCanvas, GlobalFonts } = require('/tmp/cvtest/node_modules/@napi-rs/canvas');
+
+const ARGS = process.argv.slice(2);
+const SIZE = (ARGS[0] && /^\d+x\d+$/.test(ARGS[0])) ? ARGS[0] : '390x844';
+const W = +SIZE.split('x')[0], H = +SIZE.split('x')[1];
+const WANT = ARGS.filter(a => !/^\d+x\d+$/.test(a));
+const OUT = path.join('/workspace/wx-minigame/.shots');
+fs.mkdirSync(OUT, { recursive: true });
+
+/* 中文字体：napi canvas 走 fontconfig，显式登记两份保证 sans-serif 有字形 */
+try {
+  GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc', 'Noto Serif CJK SC');
+  GlobalFonts.registerFromPath('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'Noto Sans CJK SC');
+} catch (e) { console.log('字体登记失败', e.message); }
+
+/* ---- 环境垫片 ---- */
+['window', 'document', 'location', 'navigator', 'alert', 'confirm'].forEach(function (k) {
+  try { Object.defineProperty(globalThis, k, { get: function () { return undefined; }, configurable: true }); } catch (e) {}
+});
+let frames = 0;
+globalThis.requestAnimationFrame = function (fn) { frames++; return setTimeout(function () { fn(Date.now()); }, 16); };
+globalThis.cancelAnimationFrame = function () {};
+
+const mainCanvas = createCanvas(W * 3, H * 3);
+globalThis.__MAIN = mainCanvas;
+let firstCanvas = true;
+function loadImg(src) {
+  try {
+    if (!src) return null;
+    if (/^data:/.test(src)) {
+      const m = /^data:([^;]+);base64,(.*)$/.exec(src);
+      if (!m) return null;
+      const img = new (require('/tmp/cvtest/node_modules/@napi-rs/canvas').Image)();
+      img.src = Buffer.from(m[2], 'base64');
+      return img;
+    }
+    const p = src.replace(/^\.\//, '');
+    const full = path.isAbsolute(p) ? p : path.join('/workspace/wx-minigame', p);
+    if (!fs.existsSync(full)) return null;
+    const img = new (require('/tmp/cvtest/node_modules/@napi-rs/canvas').Image)();
+    img.src = fs.readFileSync(full);
+    return img;
+  } catch (e) { return null; }
+}
+const touchCbs = {};
+globalThis.wx = {
+  getSystemInfoSync: function () {
+    return { windowWidth: W, windowHeight: H, pixelRatio: 3, safeArea: { top: 44, bottom: H - 34 } };
+  },
+  createCanvas: function () {
+    if (firstCanvas) { firstCanvas = false; return mainCanvas; }
+    return createCanvas(W * 3, H * 3);
+  },
+  createOffscreenCanvas: function (o) { return createCanvas((o && o.width) || 840, (o && o.height) || 380); },
+  createImage: function () { return new (require('/tmp/cvtest/node_modules/@napi-rs/canvas').Image)(); },
+  onShow: function () {}, onHide: function () {},
+  onTouchStart: function (cb) { touchCbs.start = cb; },
+  onTouchMove: function (cb) { touchCbs.move = cb; },
+  onTouchEnd: function (cb) { touchCbs.end = cb; },
+  getStorageSync: function () { return ''; }, setStorageSync: function () {},
+  removeStorageSync: function () {}, getStorageInfoSync: function () { return { keys: [] }; },
+  loadImage: function (o) {
+    const im = loadImg(o && o.src);
+    if (im) setTimeout(function () { o.success && o.success(im); }, 0);
+    else setTimeout(function () { o.fail && o.fail({ errMsg: 'no img' }); }, 0);
+  },
+  loadSubpackage: function (o) { setTimeout(function () { o.success && o.success(); }, 0); },
+  request: function (o) { setTimeout(function () { o.fail && o.fail({}); }, 0); },
+  vibrateShort: function () {},
+  showKeyboard: function () {}, onKeyboardInput: function () {}, onKeyboardConfirm: function () {},
+  hideKeyboard: function () {}, offKeyboardInput: function () {}, offKeyboardConfirm: function () {},
+  showModal: function () {}, setKeepScreenOn: function () {}, triggerGC: function () {},
+  getOpenDataContext: function () { return { canvas: createCanvas(100, 100), postMessage: function () {} }; },
+  createInnerAudioContext: function () {
+    return { play: function () {}, stop: function () {}, destroy: function () {}, pause: function () {},
+             onError: function () {}, src: '', volume: 1, loop: false };
+  }
+};
+
+require('/workspace/wx-minigame/game.js');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+globalThis.__TRACE = { sr: null, top: null };
+function dumpTut(){ if(!process.env.TREE) return; try{const h=globalThis.__DOC.querySelector('#hot-courier');console.log(' hot-courier rect=',JSON.stringify(h&&h.getBoundingClientRect()),'global=',JSON.stringify((globalThis.__RECTS||{})['hot-courier']));}catch(e){} console.log(' tut cls=', (globalThis.__DOC.getElementById('tut')._cls||[]).join(','));
+  (function walk(n){ if(!n) return; if(n.t==='park'){ console.log(' park hots=', (n.s.hots||[]).map(function(h){return h.name+':'+(h.el&&h.el.attrs&&h.el.attrs.id)+':'+JSON.stringify(h.el&&h.el._rect);}).join('|')); } (n.c||[]).forEach(walk); })(globalThis.__TRACE.sr); const t=globalThis.__DOC.getElementById('tut'); console.log('=== tut html', (t._raw||'').slice(0,300)); }
+function dumpTree(name) {
+  if (!process.env.TREE) return;
+  const sr = globalThis.__TRACE.sr; if (!sr) return;
+  console.log('=== tree ' + name + ' sceneTop=' + globalThis.__TRACE.top + ' hdr=' + globalThis.__TRACE.hdr + ' tick=' + globalThis.__TRACE.tick);
+  (function walk(n, d) {
+    if (!n) return;
+    const s = n.s || {};
+    const txt = s.text || s.label || (s.segs ? s.segs.map(g => g.t).join('') : '');
+    if (d < 6) console.log(' '.repeat(d * 2) + n.t + ' "' + String(txt).slice(0, 18) + '" y=' + Math.round(n._ay != null ? n._ay : n._y) + ' x=' + Math.round(n._ax != null ? n._ax : n._x) + ' w=' + Math.round(n._w) + ' h=' + Math.round(n._h));
+    (n.c || []).forEach(function (c) { walk(c, d + 1); });
+  })(sr, 0);
+}
+function dumpMaskTree(name) {
+  if (!process.env.TREE) return;
+  const box = globalThis.__DOC.getElementById('mask-box');
+  console.log('=== mask ' + name + ' html=' + (box ? (box._raw || '').slice(0, 60) : 'none'));
+  const eng = globalThis.__engine; if (!eng) return;
+  (function walk(n, d) {
+    if (!n || d > 7) return;
+    const st = n.s || {};
+    const txt = st.text || st.label || (st.segs ? st.segs.map(g => g.t).join('') : '');
+    console.log(' '.repeat(d * 2) + n.t + ' "' + String(txt).slice(0, 14) + '" y=' + Math.round(n._ay != null ? n._ay : n._y) + ' x=' + Math.round(n._ax != null ? n._ax : n._x) + ' w=' + Math.round(n._w) + ' h=' + Math.round(n._h) + (st.bg ? ' bg=' + st.bg : ''));
+    (n.c || []).forEach(function (c) { walk(c, d + 1); });
+  })(globalThis.__TRACE.card, 0);
+  eng.getHits().forEach(function (hh) {
+    console.log(' HIT y=' + Math.round(hh._y) + ' x=' + Math.round(hh._x) + ' w=' + Math.round(hh._w) + ' h=' + Math.round(hh._h) + ' label=' + JSON.stringify((hh.s && hh.s.label) || ''));
+  });
+}
+function shot(name) {
+  const f = path.join(OUT, name + '.png');
+  fs.writeFileSync(f, mainCanvas.toBuffer('image/png'));
+  console.log('  -> ' + f);
+}
+(async function () {
+  const want = function (k) { return !WANT.length || WANT.indexOf(k) >= 0; };
+  /* 按文字点按钮：找 onclick 里带关键词的元素，直接走 tapEl 同一路径 */
+  function clickText(txt) {
+    try {
+      const doc = globalThis.__DOC;
+      let hit = null;
+      (function walk(el) {
+        if (!el || hit) return;
+        if (el._onclick && el.children && el.children.some(function (c) {
+          return c.text && c.text.indexOf(txt) >= 0;
+        })) { hit = el; return; }
+        (el.children || []).forEach(walk);
+      })(doc.body);
+      if (hit) { doc._evalInline(hit._onclick); return true; }
+      console.log('  ! 没找到按钮:', txt);
+    } catch (e) { console.log('clickText', e.message); }
+    return false;
+  }
+  await sleep(500);
+  if (want('law')) shot('00-law');
+  clickText('我知道了');
+  await sleep(400);
+  if (want('launch')) shot('01-launch');
+  /* 登录 → 开局 */
+  try { globalThis.guestGo && globalThis.guestGo(); } catch (e) { console.log('guestGo', e.message); }
+  await sleep(500);
+  if (want('boot')) shot('02-boot');
+  try { globalThis.bootSkip && globalThis.bootSkip(); } catch (e) { console.log('bootSkip', e.message); }
+  await sleep(400);
+  /* 开局是一串引导弹层（三选一 → 开局手气 → …）：一直点主按钮直到清空 */
+  for (let i = 0; i < 8; i++) {
+    const mask = globalThis.__DOC.getElementById('mask');
+    if (!mask || mask._cls.indexOf('hide') >= 0) break;
+    clickText('懒得挑') || clickText('接下这签') || clickText('知道了') || clickText('开张');
+    await sleep(320);
+  }
+  await sleep(400);
+  await sleep(600);
+  if (want('hall')) { shot('03-hall'); dumpTree('hall'); }
+  if (want('store')) {
+    try { globalThis.parkTap('store'); } catch (e) { console.log('parkTap', e.message); }
+    await sleep(400);
+    clickText('走进去');
+    await sleep(500); shot('04-store');
+    try { globalThis.leaveScene && globalThis.leaveScene(); } catch (e) {}
+    await sleep(300);
+  }
+  if (want('courier')) {
+    try { globalThis.parkTap('courier'); } catch (e) {}
+    await sleep(400);
+    clickText('走进去');
+    await sleep(500); shot('05-courier');
+    try { globalThis.leaveScene && globalThis.leaveScene(); } catch (e) {}
+    await sleep(300);
+  }
+  if (want('me')) {
+    try { globalThis.switchTab && globalThis.switchTab('me'); } catch (e) { console.log('switchTab', e.message); }
+    await sleep(500); shot('06-me'); dumpTree('me');
+    try { globalThis.switchTab && globalThis.switchTab('hall'); } catch (e) {}
+    await sleep(300);
+  }
+  if (want('wardrobe')) {
+    try { globalThis.openWardrobe(); } catch (e) { console.log('openWardrobe', e.message); }
+    await sleep(500); shot('07-wardrobe'); dumpMaskTree('wardrobe');
+    try { globalThis.closeMask(); } catch (e) {}
+    await sleep(300);
+  }
+  if (want('rename')) {
+    try { globalThis.renameAsk(); } catch (e) { console.log('renameAsk', e.message); }
+    await sleep(500); shot('08-rename');
+    try { globalThis.closeMask(); } catch (e) {}
+    await sleep(300);
+  }
+  if (want('tut')) {
+    try { globalThis.tutStart(); } catch (e) { console.log('tutStart', e.message); }
+    await sleep(700); shot('09-tut-welcome'); dumpTut();
+    try { globalThis.tutGo(1); } catch (e) { console.log('tutGo', e.message); }
+    await sleep(700); shot('10-tut-step');
+  }
+  console.log('done, frames=' + frames);
+  process.exit(0);
+})();

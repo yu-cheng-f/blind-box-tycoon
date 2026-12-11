@@ -116,7 +116,7 @@ t('C3 主包体积 < 4MB（平台硬限制）', function () {
   let total = 0;
   function size(d) {
     for (const f of fs.readdirSync(d)) {
-      if (f === 'test' || f === 'assets-src' || f === 'node_modules' || f === 'pkg-img' || f === '.git') continue;
+      if (f === 'test' || f === 'assets-src' || f === 'node_modules' || f === 'pkg-img' || f === '.git' || f === '.shots' || f === 'tools') continue;
       const p = path.join(d, f), st = fs.statSync(p);
       if (st.isDirectory()) size(p); else total += st.size;
     }
