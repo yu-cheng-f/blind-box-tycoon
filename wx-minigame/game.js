@@ -246,7 +246,9 @@ const nodeCache = new Map();   /* el -> {key, node} */
 /* boot-in（建号表单）必须进深签名：男女/槽位切换是 toggle 后代 button 的 on class，
    根元素 _raw/_cls 不变，若不递归收集后代 class，cachedNode 一直命中旧缓存，
    画面选中态永不刷新 —— 表现为「男女切不了、存档位点不了」。 */
-const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1 };
+/* hdr：顶栏资金/净资产/天数/称号靠 textContent 逐帧更新，<header> 原本无 id 不进深签名，
+   缓存 key 只看根元素 → 钱花了/赚了顶栏数字纹丝不动。加 id 后必须走深签名。 */
+const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1, 'hdr': 1 };
 function deepSig(e) {
   let s = '';
   (function walk(n) {
@@ -462,11 +464,15 @@ function frame(ts) {
   }
 
   /* 场景层：头栏 → 走马灯 → 可滚动场景 → 返回条 → 底部导航 */
-  let y = 0;
+  /* 主界面要从刘海/状态栏安全区下面开始，不能像 boot/launch 那样从 y=0 画。
+     真机右上角还有微信系统胶囊（···◎），顶栏右栏的「声音/音乐/重开」
+     从 y=0 起画会被状态栏和胶囊压住、三个按钮叠成一团。
+     统一加 SAFE_TOP 偏移，胶囊区就空出来了。 */
+  let y = SAFE_TOP;
   const hdrOn = !hasCls(headerEl, 'hdhide');
   if (hdrOn) {
     const hdr = cachedNode(headerEl);
-    engine.drawRoot(hdr, 0);
+    engine.drawRoot(hdr, SAFE_TOP);
     loadImages(hdr);
     /* 头栏与正文是分开两棵树绘制的，header 自己的 marginBottom 在自己树里算不进
        正文起点。网页版 header{border-bottom;padding-bottom:10px;margin-bottom:10px}

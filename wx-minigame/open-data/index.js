@@ -214,9 +214,14 @@ function load(force) {
     fail: function (e) {
       state.loading = false;
       var msg = (e && (e.errMsg || e.message)) || '';
-      state.err = /auth|scope|permission/i.test(msg)
-        ? '没有好友榜权限\n请确认已登录微信并授权'
-        : ('拉取失败\n' + String(msg).slice(0, 30));
+      /* 不要把微信原始 errMsg（getFriendCloudStorage:fail ...）截半截显示出来，
+         开发工具/未登录时它就是一串英文，看着像报错/乱码，很难看。
+         一律给固定中文文案：引导去真机、登录、确认授权。 */
+      if (/auth|scope|permission/i.test(msg)) {
+        state.err = '还没有好友榜权限\n请在真机登录微信后查看';
+      } else {
+        state.err = '好友榜需要真机 + 微信登录\n开发工具里暂时用不了';
+      }
       draw();
     }
   });

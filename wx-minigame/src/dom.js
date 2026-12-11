@@ -232,7 +232,10 @@ const CLASS_MAP = {
   /* 换装弹层的性别/造型切换块（.skbtn，选中 .probing 描金边） */
   'skbtn':     { flex: 1, paddingY: 8, paddingX: 6, innerPad: 0, extraH: 0, borderRadius: 8,
                  borderColor: C.line, borderWidth: 1, bg: '#1c1b19', color: '#a89c86',
-                 fontSize: 12, align: 'center', nowrap: true },
+                 fontSize: 12, align: 'center' },
+                 /* 不能全局 nowrap：侦查技能按钮是「名称<br>¥15 Lv.1」两行结构，
+                    nowrap 会把 br 压掉、三行黏成一行挤在一起。
+                    换装间的单行短按钮本就不会换行，无需 nowrap。 */
   'probing':   { borderColor: '#d8b45c', color: '#e6e1d6', bg: '#241f1a' },
   /* ---- 新手引导：整层挖洞遮罩 ----
      .tut 全屏；.tut-block 本来是一层暗色，但挖洞要"透出底下"，所以这里不画，
@@ -1347,7 +1350,12 @@ function createDocument(G) {
   }
   function textOf(el) {
     let t = '';
-    el.children.forEach(function (c) { t += c.text != null ? c.text : textOf(c); });
+    el.children.forEach(function (c) {
+      /* <br> 必须是真换行，不能像普通空元素那样被吞掉：
+         侦查技能按钮是「X光扫描<br>¥15 Lv.1」，吞掉 br 就挤成一行黏字。 */
+      if (c.tag === 'br') { t += '\n'; return; }
+      t += c.text != null ? c.text : textOf(c);
+    });
     return t;
   }
 
