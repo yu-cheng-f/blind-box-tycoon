@@ -234,6 +234,10 @@ const CLASS_MAP = {
   'illo':      { width: 58, height: 58, borderRadius: 6 },
   /* 藏品三选一弹层里的主图：58 太小（真机上看像张邮票），放到 92 */
   'big-illo':  { width: 92, height: 92, borderRadius: 8 },
+  /* 拍卖场拍品图：网页版 .auc-stage .illo 是 min(150px,52vw) 且 margin:auto 居中，
+     小游戏原来落回 58px 无居中 → 图缩在卡片左下角、和居中的标题价格脱节。
+     这里钉死 108 大图并居中（390 宽下留白足够），art 由 renderAuction 挂 auc-illo。 */
+  'auc-illo':  { width: 108, height: 108, borderRadius: 10, align: 'center', marginTop: 2, marginBottom: 2 },
   'stamp':     { fontSize: 19, color: '#cc6d55', borderColor: '#b8563f', borderWidth: 2, padding: 7, align: 'center' },
   'me-card':   { borderColor: '#3a2a22', borderWidth: 1, borderRadius: 14, padding: 10, gap: 8, marginBottom: 12 },
   'me-chip':   { dir: 'row', gap: 8, padding: 6, borderRadius: 20, marginBottom: 5 },

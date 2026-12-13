@@ -1069,12 +1069,15 @@ const SKILLS = {
 };
 
 /* AI 出价上限系数（高阶地图更激进：加 MAPS.aiBoost）；act=每轮出手概率，避免玩家一加价就被全员顶一遍 */
+/* V8.0.4：每个对手按人设/性别钉死头像编号，不再用 aiPool 序号取 av1/av2——
+   教学局取 [李姐,阿飞] 时 ai=0/1 会拿到 av1(白胡子老者)/av2(中年)，
+   "保守李姐"配老者头像就是这么来的。av5 是唯一女性头像，给李姐。 */
 const AI_TYPES = [
-  { name:'激进老张', style:'激进', cap:[0.80,0.96], step:0.10, quit:0.08, act:0.78, c:'#c8503c' },
-  { name:'保守李姐', style:'保守', cap:[0.66,0.78], step:0.05, quit:0.04, act:0.62, c:'#4a6a8a' },
-  { name:'捡漏阿飞', style:'捡漏', cap:[0.52,0.64], step:0.12, quit:0.20, act:0.55, c:'#4f9a6a' },
-  { name:'乱抬价王五', style:'乱抬价', cap:[0.92,1.12], step:0.16, quit:0.24, act:0.70, c:'#b88a3a' },
-  { name:'富豪陈总', style:'富豪', cap:[0.95,1.18], step:0.07, quit:0.06, act:0.66, c:'#8a6ab8' }
+  { name:'激进老张', style:'激进', cap:[0.80,0.96], step:0.10, quit:0.08, act:0.78, c:'#c8503c', av:'av3' },
+  { name:'保守李姐', style:'保守', cap:[0.66,0.78], step:0.05, quit:0.04, act:0.62, c:'#4a6a8a', av:'av5' },
+  { name:'捡漏阿飞', style:'捡漏', cap:[0.52,0.64], step:0.12, quit:0.20, act:0.55, c:'#4f9a6a', av:'av2' },
+  { name:'乱抬价王五', style:'乱抬价', cap:[0.92,1.12], step:0.16, quit:0.24, act:0.70, c:'#b88a3a', av:'av4' },
+  { name:'富豪陈总', style:'富豪', cap:[0.95,1.18], step:0.07, quit:0.06, act:0.66, c:'#8a6ab8', av:'av6' }
 ];
 
 /* ===== V4.66 桌上的小动作 =====
@@ -1810,7 +1813,11 @@ function hydrateAuction(o){
   const A = o.auction;
   if(!Array.isArray(A.ais) || !A.tier){ o.auction = null; return o; }
   if(A.done){ o.auction = null; return o; }
-  A.ais.forEach(function(a, i){ if(!a.img) a.img = IMG['av' + ((i % 6) + 1)]; });
+  A.ais.forEach(function(a, i){
+    if(a.img) return;
+    const t = AI_TYPES.find(function(x){ return x.name === a.name; });
+    a.img = IMG[(t && t.av) || ('av' + ((i % 6) + 1))];
+  });
   A.busy = false; A.paused = true;          /* 读过档的场子先停住，等玩家自己举牌 */
   if(A.phase !== 'ready') A.phase = 'run';
   return o;
@@ -4430,7 +4437,7 @@ function startAuction(offer){
     cap = Math.max(cap, Math.min(base * 1.05, S.money * 0.985));   /* 起拍价总得有人接 */
     return {
       name:a.name, style:a.style, c:a.c, est:aiEst,
-      img:IMG['av' + ((ai % 6) + 1)],
+      img:IMG[a.av || ('av' + ((ai % 6) + 1))],
       cap: cap, step:a.step, quit:a.quit, act:a.act, bluffed:false,
       exitAt: 99, guard:false
     };
@@ -8480,7 +8487,14 @@ function renderAuction(){
         '<div class="center sub">图录估值 ' + money(A.est) + ' · 落槌才付款，鉴定才见真章</div>' +
         (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
-        (A.art || '') +
+        /* 拍品图居中放大：给 art 里的 img/svg 挂 auc-illo（108 圆角大图+居中），
+           否则 Canvas 侧落回 58px 无居中，图缩在左下和居中的标题价格脱节。 */
+        (A.art ? '<div class="center">' + String(A.art).replace(/class="([^"]*)"/g, function(m0, cls){
+          /* 只改 class 里的完整 token（illo/photo → auc-illo），
+             绝不裸 replace 全串——art 里内嵌 base64，字符串里可能碰巧出现 "photo" 子串 */
+          const toks = cls.split(/\s+/).map(function(tk){ return (tk === 'illo' || tk === 'photo') ? 'auc-illo' : tk; });
+          return 'class="' + toks.join(' ') + '"';
+        }) + '</div>' : '') +
         /* V8.0.3 价格与说明分行：30px 主价后面接四段说明，在 390 宽的机器上必然折成
            「还没人／出价」这种断句。主价独占一行，说明降成 12px 小字排在下面。 */
         '<div class="price" style="font-size:30px">'+money(A.price)+'</div>' +
