@@ -86,5 +86,16 @@ t('节点树：居中容器里的拍品图 x 落在外框中线', function () {
     '居中属性没传进节点树');
 });
 
+/* ---- 6. 源码顺序：拍品图在前、名字紧贴图后、价格再后（名字在图片正下方） ---- */
+t('源码契约：拍品图→名字→价格 顺序（名字在图片正下方）', function () {
+  const artPos = DATA.indexOf("(A.art ? '<div class=\"center\">'");
+  const titlePos = DATA.indexOf("'<div class=\"auc-title\">' + A.tier.name + '</div>'");
+  const pricePos = DATA.indexOf("'<div class=\"price\" style=\"font-size:30px\">'");
+  assert(artPos > 0 && titlePos > 0 && pricePos > 0,
+    '拍品图/名字/价格三行没都找到：art=' + artPos + ' title=' + titlePos + ' price=' + pricePos);
+  assert(artPos < titlePos, '拍品图应在名字之前（图在上）');
+  assert(titlePos < pricePos, '名字应在价格之前（名字紧贴图下方、价格再下）');
+});
+
 console.log('\n' + ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);

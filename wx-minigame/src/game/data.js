@@ -8483,7 +8483,6 @@ function renderAuction(){
       '<div class="card auc-stage">' +
 
         '<div class="auc-fg">' +
-        '<div class="auc-title">' + A.tier.name + '</div>' +
         '<div class="center sub">图录估值 ' + money(A.est) + ' · 落槌才付款，鉴定才见真章</div>' +
         (A.big ? '<div class="center"><span class="tag" style="color:#e8b84a;border-color:#e8b84a">大额标的 · 图录存疑</span></div>' : '') +
         (A.gtag ? '<div class="center" style="margin:4px 0">' + A.gtag + '</div>' : '') +
@@ -8495,6 +8494,9 @@ function renderAuction(){
           const toks = cls.split(/\s+/).map(function(tk){ return (tk === 'illo' || tk === 'photo') ? 'auc-illo' : tk; });
           return 'class="' + toks.join(' ') + '"';
         }) + '</div>' : '') +
+        /* V8.0.5 名字紧贴拍品图正下方：原来 auc-title 放在卡片最顶部，
+           与图之间隔着「图录估值／教学场」两行，图文对不上。现在移到图后、价格前。 */
+        '<div class="auc-title">' + A.tier.name + '</div>' +
         /* V8.0.3 价格与说明分行：30px 主价后面接四段说明，在 390 宽的机器上必然折成
            「还没人／出价」这种断句。主价独占一行，说明降成 12px 小字排在下面。 */
         '<div class="price" style="font-size:30px">'+money(A.price)+'</div>' +
