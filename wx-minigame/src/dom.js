@@ -1316,7 +1316,11 @@ function createDocument(G) {
     }
     const kind = S.grid ? 'grid' : (isRow || isHeader || isNav ? 'row' : 'col');
     const cn = mk(kind, S, kids);
-    if (el._onclick && kids.length) cn.s.onTap = function () { tapEl(el); };
+    /* 空 div 带 onclick 也要可点：新手引导的 .tut-tap 就是
+       <div class="tut-tap" style="left/top/width/height" onclick="tutClick()"></div>，
+       零子节点。旧版这里要求 kids.length>0 才注册 onTap，导致挖洞高亮框点不动，
+       引导卡在「点一下它」永远推不动。尺寸由 inline width/height 给出，命中盒有效。 */
+    if (el._onclick) cn.s.onTap = function () { tapEl(el); };
     /* 新手引导：把气泡锚到洞的矩形上（洞的 left/top/width/height 是内联 style 给的） */
     if (el.attrs && el.attrs.id === 'tut') {
       let hole = null, tip = null;

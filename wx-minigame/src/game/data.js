@@ -4098,22 +4098,25 @@ const MAP_ART = {
 };
 function mapCardsHtml(){
   const opened = MAP_ORDER.filter(function(k){ return S.unlocked[k]; }).length;
-  return '<div class="sub" style="margin-bottom:8px">已解锁 <b style="color:var(--cash)">' + opened + '</b> / ' + MAP_ORDER.length + ' 站 · 左右滑动长卷，点站点看详情</div>' +
-    '<div class="lmap"><div class="lmap-inner">' +
-    '<img class="lmap-bg" draggable="false" src="' + MAP_ART.map + '" alt="">' +
+  /* Canvas 自绘版：网页版用 .lmap 百分比长卷 + 横向滚动，但引擎的弹层只支持
+     纵向滚动，且 .lmap/.lmap-inner/.lmap-bg/.stn* 一整套 class 没有 CSS 映射，
+     真机上整个地图区塌成空白（只剩底部一个站名）。改为纵向站点卡片列表：
+     .map-card/.map-ic/.map-name 这套映射齐全，整卡可点进站点详情，纵向滚动原生支持。 */
+  /* 用基础符号不用花哨 emoji：💎🚢🏺 等在小游戏字体里会显示成方框 */
+  const ICON = { home:'箱', area:'市', cont:'柜', air:'飞', customs:'港', old:'旧', rich:'富', sea:'船', anti:'古' };
+  return '<div class="sub" style="margin-bottom:8px">已解锁 ' + opened + ' / ' + MAP_ORDER.length + ' 站 · 点站点看详情</div>' +
     MAP_ORDER.map(function(k, idx){
       const m = MAPS[k];
       const here = k === S.map, un = S.unlocked[k];
       const locked = S.brokeLock && k !== 'home' && !here;
       const can = !un && !locked && canUnlock(k);
-      const cls = 'stn' + (here ? ' here' : '') + (un && !here ? ' un' : '') +
-                  (can ? ' can' : '') + ((!un && !can) ? ' lock' : '');
-      return '<div class="' + cls + '" style="left:' + MAP_ART.stn[k].pos[0] + '%;top:' + MAP_ART.stn[k].pos[1] + '%" onclick="stnTap(\'' + k + '\')">' +
-        (here ? '<i class="stn-pin"></i>' : '') +
-        '<img class="stn-pic" draggable="false" src="' + MAP_ART.stn[k].img + '" alt="">' +
-        '<span class="stn-name">' + (idx + 1) + '·' + (STN_SHORT[k] || m.name) + '</span></div>';
-    }).join('') +
-    '</div></div>';
+      const badge = here ? '当前所在' : un ? '已解锁' : locked ? '保底锁定' : can ? '可解锁' : '未解锁';
+      const cost = un || here ? '' : (' · ' + (m.fee ? money(m.fee) : '免费'));
+      return '<div class="map-card" onclick="stnTap(\'' + k + '\')">' +
+        '<div class="map-ic">' + (ICON[k] || '📍') + '</div>' +
+        '<div class="map-name"><b>' + (idx + 1) + '·' + (STN_SHORT[k] || m.name) + '</b>' +
+          '<div class="sub">' + badge + cost + '</div></div></div>';
+    }).join('');
 }
 function mapCondItems(k){
   const m = MAPS[k], items = [];
