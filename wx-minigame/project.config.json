@@ -14,6 +14,7 @@
   "setting": {
     "es6": true,
     "minified": true,
-    "urlCheck": false
+    "urlCheck": false,
+    "bigPackageSizeSupport": true
   }
 }
