@@ -226,6 +226,20 @@ const CLASS_MAP = {
   /* ---- V5.11 后续界面高频排版类：Canvas 引擎无 grid，grid 类退化为纵向堆叠（gap 生效） ---- */
   /* grid 列数严格照网页版：lotgrid 2 / boxgrid 3 / statgrid 3 / dex-grid 4 / ach-grid 3 / skillbar 3 */
   'lotgrid':   { grid: 2, gap: 8, marginTop: 8 },
+  /* 拍卖行拍品卡片：网页版 .lotcell 有底色/圆角/居中内边距，.lot-ico 里的图 80×80 居中。
+     Canvas 侧原先这几个 class 全无映射 → 卡片裸排、lot-ico 里的 base64 图落默认 img
+     样式被拉成整行宽横条，图和名字互相叠，看着「乱七八糟」。照 H5 还原：
+     lotcell 做居中列+底色，lot-ico 固定 80 高并居中，图钉死 80×80。 */
+  'lotcell':   { bg: '#1c1b19', borderColor: '#3a3226', borderWidth: 1, borderRadius: 6, padding: 8, align: 'center', gap: 1 },
+  'big-lot':   { bg: '#221c18', borderColor: '#7a2c1c', borderWidth: 1 },
+  'lot-ico':   { height: 88, align: 'center', paddingTop: 9, marginBottom: 2 },
+  'lot-nm':    { fontSize: 11, color: C.text, fontWeight: 'bold', align: 'center' },
+  'lot-tag':   { minHeight: 18, align: 'center' },
+  'lot-est':   { fontSize: 10, color: C.dim, align: 'center', marginTop: 2 },
+  'lot-price': { fontSize: 12, color: C.cash || '#d8b45c', fontWeight: 'bold', align: 'center', marginTop: 2 },
+  /* lot-ico 内的拍品图：H5 是 80×80 居中；Canvas 缺映射时默认 img 撑满整行。
+     illlo 默认 58，这里给专用类钉死 80 并居中。 */
+  'lot-illo':  { width: 80, height: 80, borderRadius: 8, align: 'center' },
   'boxgrid':   { grid: 3, gap: 9, marginTop: 10, marginBottom: 10 },
   'dex-grid':  { grid: 4, gap: 6, marginTop: 4 },
   'ach-grid':  { grid: 3, gap: 6, marginTop: 4 },
@@ -1033,6 +1047,9 @@ function createDocument(G) {
       if (el._cls.indexOf('snd') >= 0) {
         return mk('btn', Object.assign({
           label: label, fontSize: 11, paddingY: 5, paddingX: 9, extraH: 0, innerPad: 0,
+          /* 顶栏胶囊声/乐/重开原来命中高只有 ~21px，真机手指点不准（与 boot-dice 同源）。
+             hitH 只扩触摸命中、不改绘制视觉，扩到 34。 */
+          hitH: 34,
           bg: 'transparent', color: '#9d9384', borderColor: C.line, borderWidth: 1,
           borderRadius: 20, align: 'center', shrink: true, nowrap: true, onTap: onTap
         }, S));

@@ -253,7 +253,10 @@ const nodeCache = new Map();   /* el -> {key, node} */
    画面选中态永不刷新 —— 表现为「男女切不了、存档位点不了」。 */
 /* hdr：顶栏资金/净资产/天数/称号靠 textContent 逐帧更新，<header> 原本无 id 不进深签名，
    缓存 key 只看根元素 → 钱花了/赚了顶栏数字纹丝不动。加 id 后必须走深签名。 */
-const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1, 'hdr': 1 };
+/* rainMask：雨停后 rainFoot/rainStage 反复改 innerHTML 换「退出／一口气拆开」按钮，
+   根节点 _raw/_cls 不变 → 缓存命中旧树 → 新按钮不进命中表 → 包裹雨弹窗关不掉。
+   与 hdr/boot-in 同源，进深签名。 */
+const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1, 'hdr': 1, 'rainMask': 1 };
 function deepSig(e) {
   let s = '';
   (function walk(n) {

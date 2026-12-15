@@ -8606,7 +8606,12 @@ function renderAuction(){
         const catHue = { '古钱币':'#b8a05a','玉器':'#8aa896','瓷器':'#9ab0c0','首饰':'#c09ab0','铜器':'#b08a6a','书画':'#c08a7a','老玩具':'#c0a090','老相机':'#8a9ab0','徽章':'#a8a0b8','钟表':'#b09070','武器藏品':'#9088a0','手工摆件':'#a8b08a','邮票':'#c0b090','纪念币':'#b09868','老唱片':'#8888a8' };
         const hue = o.paint ? '#c08a7a' : (catHue[(o.tier.name||'').split(' · ')[0]] || (o.tier.name||'').indexOf(' · 杂件')>=0 ? '#6a655c' : '#8a857a');
         return '<div class="lotcell'+(o.big?' big-lot':'')+'" style="opacity:'+(o.used?0.4:1)+';border-left:2px solid '+hue+'" onclick="'+(lock ? '' : 'startAuction(S.offers['+i+'])')+'">' +
-          '<div class="lot-ico">' + (o.art || itemArt({a:'goods'})) + '</div>' +
+          /* 拍品卡片图钉死 80×80 居中：lot-ico 无映射时 illo(58) 落默认 img 样式被拉成
+             整行宽横条，图和名字互相叠。只替换 class 里的完整 token，不碰 base64 串。 */
+          '<div class="lot-ico">' + String(o.art || itemArt({a:'goods'})).replace(/class="([^"]*)"/g, function(m0, cls){
+            const toks = cls.split(/\s+/).map(function(tk){ return (tk === 'illo' || tk === 'photo') ? 'lot-illo' : tk; });
+            return 'class="' + toks.join(' ') + '"';
+          }) + '</div>' +
           '<div class="lot-nm">' + o.tier.name + '</div>' +
           '<div class="lot-tag">' + (o.gtag || '') + '</div>' +
           '<div class="lot-est">图录估值 ' + money(o.est) + '</div>' +

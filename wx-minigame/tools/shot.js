@@ -297,6 +297,22 @@ function shot(name) {
     try { globalThis.tutSkip && globalThis.tutSkip(); } catch (e) {}
     await sleep(500); shot('13-collect'); dumpMaskTree('collect');
   }
+  if (want('auclist')) {
+    /* 拍卖行「拍品图录」列表页：清空进行中的拍卖，渲染 S.offers 卡片格 */
+    const S = globalThis.getS && globalThis.getS();
+    if (S) {
+      S.auction = null; S.money = 58400; S.day = 5; S.discount = 1;
+      /* 拍卖日由 renderAll 里的 rollOffers 自动生成 12 件 */
+      if (globalThis.rollOffers) globalThis.rollOffers();
+    }
+    try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+    try { globalThis.switchTab && globalThis.switchTab('auction'); globalThis.renderAll && globalThis.renderAll(); } catch (e) { console.log('auclist', e.message); }
+    await sleep(700);
+    /* 滚到「今日拍品」卡片区，验证 lotcell 图 80×80 居中 */
+    try { globalThis.__scrollScene && globalThis.__scrollScene(560); } catch (e) {}
+    try { const ev = { touches: [] }; } catch(e){}
+    await sleep(400); shot('16-auclist'); dumpTree('auclist');
+  }
   if (want('auction')) {
     /* 造一场进行中的教学局（两个对手），复现真机拍卖页的排版 */
     try {

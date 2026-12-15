@@ -194,6 +194,7 @@ function draw() {
 }
 
 /* ---------------- 拉数据 ---------------- */
+var loadTimer = null;
 function load(force) {
   state.loading = true; state.err = '';
   draw();
@@ -202,6 +203,18 @@ function load(force) {
     state.err = '当前环境不支持好友榜\n需要正式 AppID 才能拉取';
     draw(); return;
   }
+  /* 开发者工具 / 未登录时 getFriendCloudStorage 既不 success 也不 fail，
+     state.loading 永远是 true → sharedCanvas 一直画「拉取中…」转圈，
+     主域看到 shared 存在就贴它，降级中文文案永远出不来。
+     4 秒超时强制转中文提示，避免弹层里孤零零一个转圈。 */
+  if (loadTimer) { try { clearTimeout(loadTimer); } catch (e) {} loadTimer = null; }
+  loadTimer = setTimeout(function () {
+    loadTimer = null;
+    if (!state.loading) return;   /* 已经 success/fail 了就不覆盖 */
+    state.loading = false;
+    state.err = '好友榜需要真机 + 微信登录\n开发者工具里暂时拉不到';
+    draw();
+  }, 4000);
   wx.getFriendCloudStorage({
     keyList: ['nw', 'day'],
     success: function (res) {
