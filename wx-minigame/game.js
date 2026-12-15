@@ -580,7 +580,7 @@ function frame(ts) {
      三者都是全屏遮罩，必须在画自己之前清掉下层命中——否则遮罩看着盖住了，
      手指点下去还是会点到下面的建筑/导航（"点哪都没反应或者莫名跳页"多半是这里）。 */
   if (tutOn || rainOn || maskOn) engine.getHits().length = 0;
-  if (rainOn) { const rn = cachedNode(rainEl); engine.mask(rn); loadImages(rn); }
+  if (rainOn) { const rn = cachedNode(rainEl); engine.overlay(rn); loadImages(rn); }
   if (maskOn) {
     const boxEl = el('mask-box');
     const box = cachedNode(boxEl);

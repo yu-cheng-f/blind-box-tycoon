@@ -268,7 +268,7 @@ const CLASS_MAP = {
   'mask-x':    { abs: true, top: 8, right: 9, width: 28, height: 28, borderRadius: 14,
                  bg: 'rgba(20,16,12,.92)', borderColor: '#34302a', borderWidth: 1,
                  color: '#cfc7b5', fontSize: 15, padding: 0, align: 'center', extraH: 0,
-                 innerPad: 0, fontWeight: 'normal' },
+                 innerPad: 0, fontWeight: 'normal', hitH: 40 },
   'mask-foot': { bg: 'rgba(36,29,18,.96)', paddingY: 10, paddingX: 18, marginTop: 12 },
   /* 换装弹层的性别/造型切换块（.skbtn，选中 .probing 描金边） */
   'skbtn':     { flex: 1, paddingY: 8, paddingX: 6, innerPad: 0, extraH: 0, borderRadius: 8,
@@ -309,7 +309,29 @@ const CLASS_MAP = {
   'pl-main':   { gap: 4 },
   'bidbox':    { bg: C.cardBg, borderRadius: 10, padding: 12, gap: 8 },
   'fee-table': { bg: C.cardBg, borderRadius: 8, padding: 8, gap: 4 },
-  'rain-hud':  { dir: 'row', gap: 8, padding: 10 }
+  /* ---- 天降包裹雨弹层：H5 .rain-mask 是全屏 flex 列（hud/note/stage/foot），
+     之前只映射了 rain-hud，其余 7 个 class 全缺 → 弹窗透明、文字跑到走马灯上、
+     关闭按钮 ✕ 退回成砖红大块（点不动）。逐条照 H5 样式表补齐。 ---- */
+  'rain-mask': { bg: 'rgba(8,7,6,.9)' },
+  'rain-hud':  { dir: 'row', justify: 'between', alignItems: 'center', gap: 8,
+                 paddingTop: 14, paddingBottom: 4, paddingLeft: 16, paddingRight: 16 },
+  'rain-title':{ fontSize: 16, fontWeight: 'bold', color: '#e6e1d6' },
+  'rain-cnt':  { fontSize: 14, fontWeight: 'bold', color: '#e6e1d6', bg: 'rgba(200,69,44,.12)',
+                 borderColor: '#34302a', borderWidth: 1, borderRadius: 20,
+                 paddingTop: 6, paddingBottom: 6, paddingLeft: 12, paddingRight: 12, align: 'center' },
+  'rain-x':    { width: 30, height: 30, borderRadius: 15, borderColor: '#34302a', borderWidth: 1,
+                 bg: 'rgba(20,16,12,.9)', color: '#c9c2b2', fontSize: 15,
+                 padding: 0, align: 'center', extraH: 0, innerPad: 0, fontWeight: 'normal', hitH: 40 },
+  'rain-note': { fontSize: 12, color: '#9d9384', paddingLeft: 16, paddingRight: 16, paddingBottom: 4 },
+  /* #rainStage{position:relative;flex:1;overflow:hidden} —— 舞台吃掉中段剩余高度，
+     底部 rain-foot 才能贴底（overlay 里会把根节点的 _availH 设为屏高，fillH 生效） */
+  'rain-stage':{ fillH: true, minHeight: 40 },
+  /* .rain-announce 在 H5 是 absolute 居中卡片；Canvas 用普通块 + 86% 宽 + 居中 */
+  'rain-announce': { width: '86%', marginTop: 70, align: 'center', bg: '#352d23',
+                 borderColor: C.line, borderWidth: 1, borderRadius: 14,
+                 paddingTop: 20, paddingBottom: 20, paddingLeft: 18, paddingRight: 18 },
+  'rain-foot': { paddingTop: 12, paddingBottom: 18, paddingLeft: 16, paddingRight: 16,
+                 borderTop: true, borderColor: '#2c251e', bg: 'rgba(16,13,9,.94)', gap: 8 }
 };
 
 /* ---------- HTML 解析器（子集足够，快而不求全） ---------- */
@@ -767,9 +789,21 @@ function createDocument(G) {
   /* V5.01：统一点击入口 —— 求值内联串后再派发 document click（捕获监听），
      对齐 H5 行为：按钮点击音 sfx('click') + BGM 启动 + 教程点击追踪都靠它 */
   function tapEl(el) {
-    evalInline(el._onclick);
+    /* 赋值式绑定（b.onclick = () => switchTab(...)、$('#snd').onclick = toggleSound）
+       存的是函数本身，不是内联串。旧实现一律交给 evalInline，而 doEval 遇到
+       非字符串直接 return undefined —— 于是「按钮绑了 onclick、命中表也有，
+       点了就是没反应」（底部导航四个 tab / 顶栏声音·音乐·重开全是这样）。
+       函数型直接调用，字符串型才走静态解释器。 */
+    if (typeof el._onclick === 'function') {
+      try { el._onclick(); } catch (e) { console.warn('[dom] onclick 出错:', e && e.message); }
+    } else {
+      evalInline(el._onclick);
+    }
     doc._fire('click', { target: el });
   }
+  /* 原生 HTMLElement.click()：新手引导 tutClick() 是 tgt.click()，
+     旧实现没有这个方法 → 点高亮框直接 TypeError，引导照样卡死。 */
+  EP.click = function () { tapEl(this); };
 
   /* ---------- MiniElement 树 → ui.js 节点树 ---------- */
   function toNode(el, inh) {
@@ -1034,11 +1068,14 @@ function createDocument(G) {
         if (isOn) Object.assign(base, { borderColor: '#d8b45c', color: C.ink, bg: '#221a10' });
         return mk('btn', base);
       }
-      /* 底部导航：无底色、10px 字、均分（nav button{flex:1;font-size:10px;background:none}） */
+      /* 底部导航：无底色、10px 字、均分（nav button{flex:1;font-size:10px;background:none}）
+         hitH 44：按钮绘制高只有 ~22px（10px 字 + 6px 上下内边距），真机手指点不准，
+         和顶栏三个胶囊同源（当时加 hitH:34 修好）。只扩触摸区、不改外观。 */
       if (el.parent && el.parent.tag === 'nav') {
         return mk('btn', Object.assign({
           label: label, flex: 1, fontSize: 10, paddingY: 6, paddingX: 0, extraH: 0,
-          bg: 'transparent', color: isOn ? C.ink : C.dim, align: 'center', onTap: onTap
+          bg: 'transparent', color: isOn ? C.ink : C.dim, align: 'center', onTap: onTap,
+          hitH: 44
         }, S));
       }
       /* 顶栏 .snd：透明底 + 1px 描边 + 20 圆角 + 11px。

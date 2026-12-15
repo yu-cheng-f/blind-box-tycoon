@@ -5946,7 +5946,11 @@ const BLACK_SWANS = [
   { n:'技术革命突破', m:0.08 }, { n:'超预期财政刺激', m:0.09 },
   { n:'和平红利释放', m:0.07 }, { n:'消费信心指数爆表', m:0.06 }
 ];
+/* 演示期临时解锁开关：答辩/测试要直接进交易所看页面，先不卡「6 图 + 15 万」。
+   交付前把 true 改回 false 即恢复原解锁条件。 */
+const DEMO_UNLOCK_INVEST = true;
 function investUnlocked(){
+  if(DEMO_UNLOCK_INVEST) return true;
   /* V4.1：交易所提前到「6 图 + 15 万净资产」，让中后期有真正的资金池，而不是攒到最后才开 */
   const n = Object.keys(S.unlocked || {}).filter(function(k){ return MAPS[k]; }).length;
   return n >= 6 && netWorth() >= 150000 && !S.brokeLock;
@@ -7423,9 +7427,9 @@ function startBoxRain(){
   setRain({ caught:0, phase:'wait' });
   $('#rainStage').innerHTML =
     '<div class="rain-announce">' +
-      '<div style="font-size:26px;letter-spacing:6px;color:#e6e1d6">拆</div>' +
-      '<div style="color:#e6e1d6;font-size:18px;font-weight:700;letter-spacing:2px">天降包裹雨</div>' +
-      '<p class="sub" style="margin:10px 0 2px">福袋从天而降，点按接住，全部免费当场拆</p>' +
+      '<div style="font-size:26px;letter-spacing:6px;color:#e6e1d6;text-align:center">拆</div>' +
+      '<div style="color:#e6e1d6;font-size:18px;font-weight:700;letter-spacing:2px;text-align:center">天降包裹雨</div>' +
+      '<p class="sub" style="margin:10px 0 2px;text-align:center">福袋从天而降，点按接住，全部免费当场拆</p>' +
       '<button class="btn" onclick="rainGo()">开始接</button>' +
     '</div>';
   $('#rainCnt').textContent = '接住 ×0';

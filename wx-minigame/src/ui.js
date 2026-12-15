@@ -1063,10 +1063,12 @@ function createEngine(canvas) {
         draw(root, 0, base);
       }
     },
-    /* 全屏覆盖层（新手引导）：根节点高度锁成屏幕高，内部用绝对定位挖洞 */
+    /* 全屏覆盖层（新手引导 / 包裹雨）：根节点高度锁成屏幕高，内部用绝对定位或 fillH 铺满 */
     overlay(root) {
       if (!root) return;
       root.s.height = H;
+      /* 供 layoutCol 的 fillH 机制使用：雨幕 #rainStage 吃掉 hud/note/foot 之外的剩余高度 */
+      root.s._availH = H;
       layoutNode(root, W);
       root._x = 0; root._y = 0;
       draw(root, 0, 0);
