@@ -333,6 +333,15 @@ function shot(name) {
     try { globalThis.tutGo(1); } catch (e) { console.log('tutGo', e.message); }
     await sleep(700); shot('10-tut-step');
   }
+  if (want('map')) {
+    /* 选择地图弹层：纵向带图站点卡片 + 点第一张进站点详情 */
+    try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+    await sleep(300);
+    try { globalThis.openMapPicker && globalThis.openMapPicker(); } catch (e) { console.log('openMapPicker', e.message); }
+    await sleep(900); shot('17-map'); dumpMaskTree('map');
+    try { globalThis.stnTap && globalThis.stnTap('home'); } catch (e) { console.log('stnTap', e.message); }
+    await sleep(900); shot('18-map-detail'); dumpMaskTree('map-detail');
+  }
   console.log('done, frames=' + frames);
   process.exit(0);
 })();

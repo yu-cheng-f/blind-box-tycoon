@@ -4098,12 +4098,11 @@ const MAP_ART = {
 };
 function mapCardsHtml(){
   const opened = MAP_ORDER.filter(function(k){ return S.unlocked[k]; }).length;
-  /* Canvas 自绘版：网页版用 .lmap 百分比长卷 + 横向滚动，但引擎的弹层只支持
-     纵向滚动，且 .lmap/.lmap-inner/.lmap-bg/.stn* 一整套 class 没有 CSS 映射，
-     真机上整个地图区塌成空白（只剩底部一个站名）。改为纵向站点卡片列表：
-     .map-card/.map-ic/.map-name 这套映射齐全，整卡可点进站点详情，纵向滚动原生支持。 */
-  /* 用基础符号不用花哨 emoji：💎🚢🏺 等在小游戏字体里会显示成方框 */
-  const ICON = { home:'箱', area:'市', cont:'柜', air:'飞', customs:'港', old:'旧', rich:'富', sea:'船', anti:'古' };
+  /* 纵向带图站点卡片：图在上、站名/状态在下，整卡 onclick=stnTap。
+     旧版 .lmap 是网页端的百分比横卷，Canvas 引擎没有对应 CSS 映射、
+     弹层也不支持横向滚动，真机上图片按 0 尺寸/未定位直接塌成空白。
+     这里改用映射齐全的 .map-card 纵向列表：弹层原生纵向滚动，
+     每张站点图走与藏品图相同的 data URI webp 加载链路（MAP_ART.stn[k].img）。 */
   return '<div class="sub" style="margin-bottom:8px">已解锁 ' + opened + ' / ' + MAP_ORDER.length + ' 站 · 点站点看详情</div>' +
     MAP_ORDER.map(function(k, idx){
       const m = MAPS[k];
@@ -4111,11 +4110,16 @@ function mapCardsHtml(){
       const locked = S.brokeLock && k !== 'home' && !here;
       const can = !un && !locked && canUnlock(k);
       const badge = here ? '当前所在' : un ? '已解锁' : locked ? '保底锁定' : can ? '可解锁' : '未解锁';
+      const badgeCls = here || can ? ' y' : un ? ' g' : '';
       const cost = un || here ? '' : (' · ' + (m.fee ? money(m.fee) : '免费'));
       return '<div class="map-card" onclick="stnTap(\'' + k + '\')">' +
-        '<div class="map-ic">' + (ICON[k] || '📍') + '</div>' +
-        '<div class="map-name"><b>' + (idx + 1) + '·' + (STN_SHORT[k] || m.name) + '</b>' +
-          '<div class="sub">' + badge + cost + '</div></div></div>';
+        '<img class="map-pic" draggable="false" src="' + MAP_ART.stn[k].img + '" alt="">' +
+        '<div class="map-row">' +
+          '<div class="map-name"><b>' + (idx + 1) + '·' + (STN_SHORT[k] || m.name) + '</b></div>' +
+          '<span class="tag' + badgeCls + '">' + badge + '</span>' +
+        '</div>' +
+        '<div class="sub">' + (m.desc || '') + cost + '</div>' +
+      '</div>';
     }).join('');
 }
 function mapCondItems(k){

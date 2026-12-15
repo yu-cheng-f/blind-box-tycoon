@@ -36,8 +36,20 @@ t('tutClick 仍导出到全局',function(){
     var code=seg.replace(/\/\*[\s\S]*?\*\//g,'');
     assert(code.indexOf('lmap-inner')<0,'仍在用无映射的 lmap-inner 长卷');
   });
-  t('地图卡片图标用通用字符（避免花哨emoji显示成方框）',function(){
-    assert(/ICON = \{ home:'箱'/.test(data),'图标仍是花哨 emoji');
+  t('地图站点卡带站点插图（纵向流式，不再用 lmap 横卷）',function(){
+    const seg2=data.slice(data.indexOf('function mapCardsHtml()'),data.indexOf('function mapCondItems'));
+    assert(/<img class="map-pic"[^>]*src="' \+ MAP_ART\.stn\[k\]\.img/.test(seg2),'站点卡没有挂 MAP_ART 图片');
+    assert(/class="map-row"/.test(seg2),'站名行缺失');
+  });
+  t('地图卡片样式映射齐全（map-pic 固定宽高 + cover 裁切）',function(){
+    const dom2=fs.readFileSync(path.join(root,'src/dom.js'),'utf8');
+    assert(/'map-pic':\s*\{[^}]*width:\s*'100%'[^}]*height:\s*\d+[^}]*fit:\s*'cover'/.test(dom2),'map-pic 未固定尺寸/未 cover');
+    assert(/'map-card':\{ dir: 'column'/.test(dom2),'map-card 仍是横排小卡');
+    assert(/'stn-hero':\{/.test(dom2),'站点详情主图 stn-hero 无样式映射');
+  });
+  t('img 绘制支持 fit:cover 居中裁切',function(){
+    const ui=fs.readFileSync(path.join(root,'src/ui.js'),'utf8');
+    assert(/s\.fit === 'cover'/.test(ui),'ui.js img 分支未处理 cover');
   });
 })();
 

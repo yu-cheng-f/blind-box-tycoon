@@ -144,10 +144,13 @@ const CLASS_MAP = {
   /* .rk{display:flex;gap:8px;align-items:baseline} 朱点 + 短标题 + 说明 */
   rk:        { dir: 'row', gap: 8, alignItems: 'top', padding: 7 },
   /* .map-card{display:flex;gap:11px;align-items:flex-start} */
-  'map-card':{ dir: 'row', gap: 11, alignItems: 'top', padding: 11,
-               bg: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 12, marginBottom: 9 },
-  'map-ic':  { flex: 0, width: 34, align: 'center', fontSize: 20 },
-  'map-name':{ flex: 1 },
+  'map-card':{ dir: 'column', gap: 7, padding: 9,
+               bg: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 12, marginBottom: 10 },
+  'map-pic': { width: '100%', height: 136, borderRadius: 8, fit: 'cover' },
+  'map-row': { dir: 'row', gap: 8, alignItems: 'center', justify: 'between' },
+  'map-name':{ flex: 1, fontSize: 13.5, color: C.text },
+  /* 站点详情弹层主图：同样固定宽高比 + 居中裁切，避免原图按 1:1 撑成 318px 高墙 */
+  'stn-hero':{ width: '100%', height: 186, borderRadius: 10, fit: 'cover' },
   'mu-cat-h':{ dir: 'row', gap: 10, padding: 9, alignItems: 'center',
                bg: 'rgba(0,0,0,.14)', borderColor: 'rgba(230,225,214,.10)', borderWidth: 1, borderRadius: 7 },
   fbrow:     { dir: 'row', gap: 8, alignItems: 'center' },

@@ -821,7 +821,17 @@ function createEngine(canvas) {
       const r0 = s.borderRadius || 0;
       if (s._img) {
         ctx.save(); rr(x, y, n._w, n._h, r0); ctx.clip();
-        try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e) {}
+        /* fit:'cover'（地图站点卡/详情主图）：按目标框比例居中裁切，图不会被拉扁 */
+        const iw0 = s._img.width || s._img.naturalWidth || 0;
+        const ih0 = s._img.height || s._img.naturalHeight || 0;
+        if (s.fit === 'cover' && iw0 && ih0 && n._w && n._h) {
+          const sc = Math.max(n._w / iw0, n._h / ih0);
+          const sw = n._w / sc, sh = n._h / sc;
+          try { ctx.drawImage(s._img, (iw0 - sw) / 2, (ih0 - sh) / 2, sw, sh, x, y, n._w, n._h); }
+          catch (e) { try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e2) {} }
+        } else {
+          try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e) {}
+        }
         ctx.restore();
         if (s.borderWidth && s.borderColor) {
           ctx.strokeStyle = s.borderColor; ctx.lineWidth = s.borderWidth;
