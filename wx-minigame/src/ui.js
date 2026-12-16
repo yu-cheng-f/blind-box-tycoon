@@ -820,6 +820,9 @@ function createEngine(canvas) {
     } else if (n.t === 'img') {
       const r0 = s.borderRadius || 0;
       if (s._img) {
+        /* 图标底块（底部导航选中态/未选中态的米色圆角衬底）：有图时也要先铺底色，
+           否则深棕图标直接落在深色栏上，等于看不见。 */
+        if (s.bg && s.bg !== 'transparent') { ctx.fillStyle = s.bg; rr(x, y, n._w, n._h, r0); ctx.fill(); }
         ctx.save(); rr(x, y, n._w, n._h, r0); ctx.clip();
         /* fit:'cover'（地图站点卡/详情主图）：按目标框比例居中裁切，图不会被拉扁 */
         const iw0 = s._img.width || s._img.naturalWidth || 0;

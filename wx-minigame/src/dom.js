@@ -33,6 +33,34 @@ const C = {
 
 /* 未知 class 的兜底：无样式，照常渲染内容 */
 const CLASS_MAP = {
+  /* ---- 行里手册（米绢纸书册）：logic_07 注入的 <style> 在 Canvas 引擎里不生效，
+     类名必须在这里有映射。缺映射时 .bk-mi 等 button 会走默认砖红主按钮，
+     整页书册变成"全红"；补上米色纸底、朱红章节印、装订页脚。 ---- */
+  'book':     { bg: '#efe5d0', color: '#3a3126', borderRadius: 3, borderColor: '#c9b692', borderWidth: 1 },
+  'bk-top':   { dir: 'row', justify: 'between', alignItems: 'center', gap: 8, paddingY: 11, paddingX: 14,
+                borderBottom: true, borderColor: 'rgba(140,110,70,.32)' },
+  'bk-top-b': { fontSize: 14, color: '#5a4326', fontWeight: 'bold' },
+  'bk-top-s': { fontSize: 9.5, color: '#9c8764' },
+  'bk-body':  { paddingY: 12, paddingX: 15, minHeight: 300 },
+  'bk-toc':   { grid: 2, gap: 8 },
+  'bk-mi':    { fontSize: 11.5, color: '#4a3a24' },
+  'bk-mi-i':  { width: 16, lineHeight: 16, fontSize: 9, color: '#b8452c', borderColor: '#b8452c',
+                borderWidth: 1, borderRadius: 2, align: 'center', flex: 0 },
+  'bk-mi-s':  { fontSize: 11.5, color: '#4a3a24', flex: 1 },
+  'bk-sec':   { marginBottom: 13 },
+  'bk-h':     { dir: 'row', alignItems: 'center', gap: 7, marginBottom: 4,
+                fontSize: 12.5, fontWeight: 'bold', color: '#4a3318' },
+  'bk-h-i':   { width: 17, lineHeight: 17, fontSize: 9.5, color: '#f6efe3', bg: '#b8452c',
+                borderRadius: 9, align: 'center', flex: 0 },
+  'bk-p':     { fontSize: 12, lineHeight: 1.95, color: '#4d4132', padding: 0 },
+  'bk-b':     { color: '#6a4520', fontWeight: 'bold' },
+  'bk-foot':  { dir: 'row', justify: 'between', alignItems: 'center', gap: 8, paddingY: 8, paddingX: 13,
+                borderTop: true, borderColor: 'rgba(140,110,70,.32)', bg: 'rgba(160,125,75,.07)' },
+  'bk-nav':   { bg: 'transparent', borderWidth: 0, color: '#7a5a2e', fontSize: 11.5, paddingY: 5, paddingX: 3,
+                innerPad: 0, nowrap: true },
+  'bk-pg':    { bg: 'rgba(255,250,235,.55)', borderColor: 'rgba(140,110,70,.45)', borderWidth: 1,
+                borderRadius: 3, color: '#7a5a2e', fontSize: 10, paddingY: 3, paddingX: 9,
+                innerPad: 0, nowrap: true },
   /* ---- 显隐控制：原版 CSS 里 .hide/.navhide/.hdhide 都是 display:none。
      Canvas 引擎没有样式表，switchTab 全靠 classList.toggle 这三个类切页面——
      缺了映射就会「切了 tab 但九个 scene 全堆在页面上」，这是界面跳转失效的根因。 ---- */
@@ -1064,6 +1092,27 @@ function createDocument(G) {
       const label = textOf(el) || el._text || S.label || '';
       const isOn = el._cls.indexOf('on') >= 0;
       const inGender = !!(el.parent && el.parent._cls && el.parent._cls.indexOf('gender') >= 0);
+      /* 手册目录项：<button class="bk-mi"><i class="bk-mi-i">1</i><span>标题</span></button>
+         默认 button 会把整串文字当 label 压成砖红实心按钮（没有红框数字、没有两栏目录）。
+         这里还原成「朱红数字框 + 标题」的透明列表行，可点。 */
+      if (el._cls.indexOf('bk-mi') >= 0) {
+        const bkKids = [];
+        el.children.forEach(function (c) {
+          if (c.text != null) {
+            const t0 = String(c.text).trim();
+            if (t0) bkKids.push(mk('text', { text: t0, color: '#4a3a24', fontSize: 11.5 }));
+            return;
+          }
+          const n0 = toNode(c, ci);
+          if (n0) bkKids.push(n0);
+        });
+        return mk('row', Object.assign({
+          dir: 'row', alignItems: 'top', gap: 7, paddingY: 8, paddingX: 2,
+          bg: 'transparent', color: '#4a3a24', fontSize: 11.5,
+          borderBottom: true, borderColor: 'rgba(140,110,70,.3)', dashed: true,
+          onTap: onTap, hitH: 32
+        }, S), bkKids);
+      }
       /* .gender 里的按钮是「选择块」：flex:1 均分、深底描边，选中换金边——
          和 .btn（砖红实心主按钮）是两套完全不同的外观，不能混用 */
       if (inGender) {
@@ -1079,6 +1128,28 @@ function createDocument(G) {
          hitH 44：按钮绘制高只有 ~22px（10px 字 + 6px 上下内边距），真机手指点不准，
          和顶栏三个胶囊同源（当时加 hitH:34 修好）。只扩触摸区、不改外观。 */
       if (el.parent && el.parent.tag === 'nav') {
+        /* 导航按钮里是 <img data:image/webp> + <span>文字</span>。
+           旧实现只取 textOf(el)，img 被整个丢掉 —— 底栏只剩四个光秃秃的字。
+           抽成「图标 22×22 + 文字」的竖排可点块，img 节点交给主循环 loadImages 加载。 */
+        let navIcon = null;
+        el.children.forEach(function (c) { if (c.tag === 'img' && c.attrs && c.attrs.src && !navIcon) navIcon = c; });
+        if (navIcon) {
+          /* 图标原图是深棕线稿（#201a11），直接贴深色底栏等于看不见。
+             照网页版 nav button img 给 27×27 圆角 8 的米色衬底：
+             选中态 0.26 + 金边，未选中 0.14 + 弱边，轮廓清晰可辨。 */
+          const ico = mk('img', {
+            width: 27, height: 27, flex: 0, _src: navIcon.attrs.src,
+            borderRadius: 8,
+            bg: isOn ? 'rgba(234,224,198,.28)' : 'rgba(234,224,198,.18)',
+            borderColor: isOn ? 'rgba(185,152,98,.60)' : 'rgba(185,152,98,.28)',
+            borderWidth: 1
+          });
+          const ttl = mk('text', { text: label, fontSize: 10, color: isOn ? C.ink : C.dim, align: 'center' });
+          return mk('col', Object.assign({
+            dir: 'column', alignItems: 'center', align: 'center', gap: 2, flex: 1, paddingY: 4, paddingX: 0,
+            bg: 'transparent', onTap: onTap, hitH: 44
+          }, S), [ico, ttl]);
+        }
         return mk('btn', Object.assign({
           label: label, flex: 1, fontSize: 10, paddingY: 6, paddingX: 0, extraH: 0,
           bg: 'transparent', color: isOn ? C.ink : C.dim, align: 'center', onTap: onTap,

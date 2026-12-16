@@ -55,7 +55,7 @@ t('el.click() 存在且能触发内联串 onclick（新手引导 tutClick 依赖
 
 /* ---- 静态回归 ---- */
 t('底部导航按钮命中区 hitH:44（防真机点不准）', function () {
-  assert(/el\.parent\.tag === 'nav'[\s\S]{0,400}hitH:\s*44/.test(domSrc), 'nav button 映射缺 hitH:44');
+  assert(/el\.parent\.tag === 'nav'[\s\S]{0,1400}hitH:\s*44/.test(domSrc), 'nav button 映射缺 hitH:44');
 });
 
 t('parcel rain 系列 class 已映射', function () {

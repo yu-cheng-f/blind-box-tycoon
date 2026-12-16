@@ -256,7 +256,9 @@ const nodeCache = new Map();   /* el -> {key, node} */
 /* rainMask：雨停后 rainFoot/rainStage 反复改 innerHTML 换「退出／一口气拆开」按钮，
    根节点 _raw/_cls 不变 → 缓存命中旧树 → 新按钮不进命中表 → 包裹雨弹窗关不掉。
    与 hdr/boot-in 同源，进深签名。 */
-const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1, 'hdr': 1, 'rainMask': 1 };
+/* bnav：底部导航当前项是 toggle 后代 button 的 on class，nav 根元素自己的 class 不变
+   （只有进子场景才切 navhide）→ 不在深签名时缓存一直命中旧树，选中高亮永远停在上一页。 */
+const DEEP_SIG = { 'launch-in': 1, 'law-in': 1, 'boot-body': 1, 'boot-in': 1, 'mask-box': 1, 'hdr': 1, 'rainMask': 1, 'bnav': 1 };
 function deepSig(e) {
   let s = '';
   (function walk(n) {
@@ -581,6 +583,7 @@ function frame(ts) {
     engine.drawRoot(bb, y);
   }
   if (navNode) {
+    loadImages(navNode);
     engine.drawRoot(navNode, H - navH);
   }
 

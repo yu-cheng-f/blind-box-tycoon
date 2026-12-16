@@ -348,8 +348,8 @@ var MAN = [
     '没人抢就按起拍价拿；有人抢先想清楚这东西值不值。' +
     '买到手可以自用、转卖、捐博物馆（同名不重复收）。'],
   ['整批盲拍（老陈的门路）', '净资产 3 万后老陈请你上台：一车一车拍，不拆封、不看内容，' +
-    '只知道<b>件数、品类构成、起拍、均价</b>。均价 = 起拍 ÷ 件数，是判断值不值的关键锚点。' +
-    '拍下后三选：<b>当场拆</b>（逐件处置：卖 / 存 / 捐）、<b>拉回待拆仓</b>（按批占 1 格）、<b>整批转手</b>（七折，稳但薄）。'],
+    '只知道<b class="bk-b">件数、品类构成、起拍、均价</b>。均价 = 起拍 ÷ 件数，是判断值不值的关键锚点。' +
+    '拍下后三选：<b class="bk-b">当场拆</b>（逐件处置：卖 / 存 / 捐）、<b class="bk-b">拉回待拆仓</b>（按批占 1 格）、<b class="bk-b">整批转手</b>（七折，稳但薄）。'],
   ['冷场与流拍', '每车货有冷热。冷场（约两成）：对手心理价压不过起拍价，' +
     '无人出价，老陈数「一次、两次、三次」，三声没人应就<b>流拍</b>——货撤了，不扣钱。' +
     '冷场是按起拍价捡漏的地方；热场要小心，对手抢着出价，价格容易抬过图录。'],
@@ -401,13 +401,13 @@ function manual(){
     if(st.page <= 0){
       body.innerHTML = '<div class="bk-toc">' + MAN.map(function(s, i){
         return '<button class="bk-mi" onclick="__book.go(' + (Math.floor(i / st.per) + 1) + ')">' +
-          '<i>' + (i + 1) + '</i><span>' + s[0] + '</span></button>';
+          '<i class="bk-mi-i">' + (i + 1) + '</i><span class="bk-mi-s">' + s[0] + '</span></button>';
       }).join('') + '</div>';
     } else {
       var from = (st.page - 1) * st.per;
       body.innerHTML = MAN.slice(from, from + st.per).map(function(s, i){
-        return '<div class="bk-sec"><div class="bk-h"><i>' + (from + i + 1) + '</i>' + s[0] + '</div>' +
-          '<p>' + s[1] + '</p></div>';
+        return '<div class="bk-sec"><div class="bk-h"><i class="bk-h-i">' + (from + i + 1) + '</i>' + s[0] + '</div>' +
+          '<p class="bk-p">' + s[1] + '</p></div>';
       }).join('');
     }
     var pg = document.getElementById('book-pg');
@@ -424,7 +424,7 @@ function manual(){
   st.page = 0;
   B.panel(
     '<div class="book">' +
-      '<div class="bk-top"><b>行里手册</b><span>老城西仓 · 内规</span></div>' +
+      '<div class="bk-top"><b class="bk-top-b">行里手册</b><span class="bk-top-s">老城西仓 · 内规</span></div>' +
       '<div class="bk-body" id="book-body"></div>' +
       '<div class="bk-foot">' +
         '<button class="bk-nav" id="book-prev" onclick="__book.go(__book.page-1)">‹ 上一页</button>' +

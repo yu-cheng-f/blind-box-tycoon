@@ -395,6 +395,15 @@ function shot(name) {
       }
     }
   }
+  if (want('manual')) {
+    /* 行里手册：目录页 + 翻到内文页，验证米色纸册/朱红章节印不再是整页红 */
+    try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+    await sleep(300);
+    try { globalThis.__rival && globalThis.__rival.manual && globalThis.__rival.manual(); } catch (e) { console.log('manual', e.message); }
+    await sleep(700); shot('23-manual-toc'); dumpMaskTree('manual');
+    try { globalThis.__book && globalThis.__book.go(3); } catch (e) { console.log('bookgo', e.message); }
+    await sleep(500); shot('24-manual-page');
+  }
   console.log('done, frames=' + frames);
   process.exit(0);
 })();
