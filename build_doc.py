@@ -3,7 +3,7 @@ import re, os, html
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor, Inches, Emu
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING, WD_BREAK
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.enum.section import WD_SECTION
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
@@ -171,12 +171,13 @@ def flush_table():
                 txt = row[ci] if ci < len(row) else ''
                 txt = txt.replace('\\|', '|')
                 cp = cell.paragraphs[0]
+                cp.alignment = WD_ALIGN_PARAGRAPH.CENTER   # 表格内容居中
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                 cp.paragraph_format.line_spacing = 1.15
                 cp.paragraph_format.space_before = Pt(2)
                 cp.paragraph_format.space_after = Pt(2)
                 add_inline_runs(cp, txt, '宋体', 10, ri == 0)
                 if ri == 0:
-                    cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     cell_border(cell, 'top', 12)
                     cell_border(cell, 'bottom', 6)
                 if ri == len(rows) - 1 and ri > 0:
@@ -258,14 +259,14 @@ while i < len(lines):
         i += 1; continue
     if ln.startswith('图 ') or ln.startswith('表 '):
         p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        para_fmt(p, indent=False, before=0, after=6)
-        r = p.add_run(ln.strip()); set_cn_font(r, '宋体', 10)
+        para_fmt(p, indent=False, before=4 if ln.startswith('表 ') else 0, after=4)
+        r = p.add_run(ln.strip()); set_cn_font(r, '黑体' if ln.startswith('表 ') else '宋体', 10.5 if ln.startswith('表 ') else 10)
         i += 1; continue
     if ln.strip() == '':
         i += 1; continue
     # normal paragraph / caption / bold line
     p = doc.add_paragraph()
-    para_fmt(p, indent=True)
+    para_fmt(p, indent=not ln.strip().startswith('**关键词**'))
     add_inline_runs(p, ln.strip())
     i += 1
 
@@ -292,6 +293,8 @@ md_html = re.sub(r'<h([1-4])([^>]*)>(.*?)</h\1>', repl_heading, md_html, flags=r
 
 # wrap img paragraph + caption paragraph into figure
 md_html = re.sub(r'<p>(<img[^>]+>)</p>\s*<p>(图 \d+[^<]*)</p>', r'<figure>\1<figcaption>\2</figcaption></figure>', md_html)
+# 表题居中加粗
+md_html = re.sub(r'<p>(表 \d+[^<]*)</p>', r'<p class="tabcap">\1</p>', md_html)
 # remove leading h1 from html (cover instead)
 md_html = re.sub(r'^<h1[^>]*>.*?</h1>', '', md_html, count=1, flags=re.S)
 
@@ -350,7 +353,7 @@ ul, ol { margin: 3pt 0 5pt 1.8em; padding: 0; }
 li { line-height: 1.5; margin: 2pt 0; text-align: justify; }
 table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt 0; font-size: 9.5pt; line-height: 1.4; page-break-inside: auto; }
 tr { page-break-inside: avoid; }
-th, td { border: none; padding: 3.5pt 5pt; vertical-align: top; text-align: left; word-break: break-word; }
+th, td { border: none; padding: 3.5pt 5pt; vertical-align: middle; text-align: center; word-break: break-word; }
 th { border-bottom: 0.75pt solid #000; font-weight: 700; text-align: center; white-space: nowrap; }
 td:first-child { white-space: nowrap; }
 table { border-top: 1.5pt solid #000; border-bottom: 1.5pt solid #000; }
