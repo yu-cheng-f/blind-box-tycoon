@@ -66,6 +66,19 @@ t('webp 内联图标非唯一（存在 jpeg 兜底）', function(){
   assert(/data:image\/jpeg;base64/.test(all), '缺少 jpeg 兜底图标');
 });
 
+/* 换装立绘按高宽比显示：只写 height 的 img 不能被默认 width:340 覆盖 */
+t('只给 height 的 img 保持 width 为空（走真实宽高比）', function(){
+  const dom = fs.readFileSync(path.join(root, 'src/dom.js'), 'utf8');
+  assert(/node\.s\.width == null && node\.s\.height == null\) node\.s\.width = 340/.test(dom),
+    'img 节点仍在只给 height 时强塞 width:340');
+  const data = fs.readFileSync(path.join(root, 'src/game/data.js'), 'utf8');
+  assert(/<img src="' \+ chars\[i\] \+ '" style="height:78px/.test(data),
+    '换装立绘不再用 height 定高');
+  const ui = fs.readFileSync(path.join(root, 'src/ui.js'), 'utf8');
+  assert(/n\.t === 'img' && s\.width == null && s\.height != null/.test(ui),
+    'ui.js 缺少按高反推宽的布局分支');
+});
+
 console.log('---');
 console.log('通过 ' + ok + '，失败 ' + bad);
 process.exit(bad ? 1 : 0);

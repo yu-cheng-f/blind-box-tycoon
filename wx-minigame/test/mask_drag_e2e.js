@@ -1,7 +1,7 @@
 /* ============================================================
  * V7.8 弹层滚动端到端（真机触摸链路）
  * 走完整链路：wx.onTouchStart/Move/End → game.js 手势判定 → engine.mask(oy)
- * 场景：320×568 矮屏，换装弹层内容超高 → 向上拖 → 断言：
+ * 场景：320×568 矮屏，长内容弹层超高 → 向上拖 → 断言：
  *   1) 弹层 maxScroll > 0（确实超屏）
  *   2) 拖动后 maskScroll 增大并夹到上限
  *   3) 底层场景 scroll 不被弹层手势带跑（防串层）
@@ -56,12 +56,18 @@ const ev = function (y) { return { changedTouches: [{ clientX: 160, clientY: y }
   await sleep(200);
   ck('已进入园区主场景', globalThis.__scrollState && globalThis.__scrollState().scene === 'scene-hall', JSON.stringify(globalThis.__scrollState && globalThis.__scrollState()));
 
-  /* 打开换装弹层 */
-  globalThis.openWardrobe();
+  /* 打开一个内容够高的弹层：换装立绘按真实比例显示后内容已放得下矮屏，
+     滚动机制改用 flash 注入 30 行长文本验证（与业务弹层同一套 mask 滚动链路）。 */
+  function openLongMask() {
+    const rows = [];
+    for (let i = 0; i < 30; i++) rows.push('<div class="item">第 ' + (i + 1) + ' 行 · 弹层滚动测试内容</div>');
+    globalThis.flash('长弹层', rows.join(''));
+  }
+  openLongMask();
   await sleep(220);
   const s0 = globalThis.__scrollState();
-  ck('换装弹层已打开', s0.maskOpen === true, JSON.stringify(s0));
-  ck('矮屏(320x568)上换装弹层确实超屏（maxScroll>0）', s0.maskMax > 0, 'maskMax=' + s0.maskMax);
+  ck('长内容弹层已打开', s0.maskOpen === true, JSON.stringify(s0));
+  ck('矮屏(320x568)上弹层确实超屏（maxScroll>0）', s0.maskMax > 0, 'maskMax=' + s0.maskMax);
   const sceneScroll0 = s0.sceneScroll;
 
   /* 向上拖：手指 300 → 120（看下方内容） */
@@ -87,7 +93,7 @@ const ev = function (y) { return { changedTouches: [{ clientX: 160, clientY: y }
   await sleep(120);
   ck('关闭后弹层不再打开', globalThis.__scrollState().maskOpen === false);
   /* 先滑一下再关，验证重开归零 */
-  globalThis.openWardrobe();
+  openLongMask();
   await sleep(160);
   touchCbs.start(ev(300));
   for (let y = 290; y >= 150; y -= 10) { touchCbs.move(ev(y)); await sleep(6); }
@@ -95,8 +101,8 @@ const ev = function (y) { return { changedTouches: [{ clientX: 160, clientY: y }
   await sleep(160);
   const s3 = globalThis.__scrollState();
   ck('重开后先滑动产生位移', s3.maskScroll > 0, s3.maskScroll);
-  /* 换一个弹层内容（走 openWardrobe 重新 flash），滚动应归零 */
-  globalThis.openWardrobe();
+  /* 重新 flash 同一内容，滚动应归零 */
+  openLongMask();
   await sleep(200);
   const s4 = globalThis.__scrollState();
   ck('同内容弹层重开滚动位置归零', s4.maskScroll === 0, s4.maskScroll);

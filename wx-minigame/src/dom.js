@@ -1050,7 +1050,9 @@ function createDocument(G) {
       }
       const node = mk('img', S);
       const src = el.attrs.src || '';
-      if (src && node.s.width == null) node.s.width = Math.min(340, 340);
+      /* 只在宽高都没给时兜底 340 上限；换装立绘这类只写 style="height:78px" 的图
+         必须留空 width，交给 ui.js 按真实宽高比反推宽度，否则会被撑成 340x78 横条。 */
+      if (src && node.s.width == null && node.s.height == null) node.s.width = 340;
       if (el._badge) node.s._badge = el._badge;
       node.s._src = src;   /* 游戏主循环里用 engine.loadInto 拉真图 */
       return node;
