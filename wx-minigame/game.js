@@ -312,6 +312,14 @@ let lastSceneId = null;
 const scrollY = {};
 let touch0 = null, dragging = false, scrollStart = 0, maxScroll = 0;
 function curScroll() { return (lastSceneId && scrollY[lastSceneId]) || 0; }
+/* 逻辑层要求回到顶部：window.scrollTo(0,0)（switchTab 每次都调）与
+   __resetSceneScroll()（同一 section 内切换视图，如拍品列表→拍卖进行中）。
+   旧实现 adapter 里是空函数，导致拍卖拍品列表滚到下半屏点进去后，
+   拍卖页还停在同一滚动位置，顶部拍品图/价格被滚出屏幕，看着像"排版没了"。 */
+try {
+  globalThis.scrollTo = function () { if (lastSceneId) scrollY[lastSceneId] = 0; };
+  globalThis.__resetSceneScroll = function () { if (lastSceneId) scrollY[lastSceneId] = 0; };
+} catch (e) {}
 
 /* V7.8 弹层滚动：网页版 .mask .box{max-height:calc(100dvh - 56px);overflow-y:auto}
    小游戏里弹层是 Canvas 自绘，没有原生 overflow，engine.mask 现在返回 maxScroll，

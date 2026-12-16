@@ -114,9 +114,13 @@ const CLASS_MAP = {
                   paddingY: 7, paddingX: 11, marginBottom: 10, fontSize: 10.5, color: '#cfc5b4' },
   /* ---- V7.2 网页版其余 display:flex / column 类（逐条对着 demo 样式表抄） ---- */
   'airow':    { dir: 'row', gap: 14, justify: 'center', marginTop: 8, marginBottom: 8 },
+  /* 默认一场 5 个对手，5 张 84px 头像横排在 318px 内容宽里放不下：
+     flex:1 把每列压到 ~52px，头像被裁成细长条、互相叠在一起。
+     4 人及以上改 3 列网格（3+2 两行），头像保持 84 圆。 */
+  'airow-grid': { grid: 3, gap: 8, marginTop: 8, marginBottom: 8 },
   /* .aiava / .ai-face：对手头像卡。缺映射时里面那张立绘会被当成通栏大图，
      两张脸直接怼满整屏（真机上就是"两张巨脸叠在一起"）。这里钉死 84 圆头像。 */
-  'aiava':    { flex: 1, alignItems: 'center', gap: 3, paddingY: 8, paddingX: 4 },
+  'aiava':    { flex: 1, alignItems: 'center', align: 'center', gap: 3, paddingY: 8, paddingX: 4 },
   'ai-face':  { width: 84, height: 84, borderRadius: 42, borderWidth: 2, clip: true,
                 alignItems: 'center', justify: 'center', bg: '#241d12' },
   'ai-nm':    { fontSize: 12, color: C.text, align: 'center', marginTop: 5 },

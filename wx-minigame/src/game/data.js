@@ -4413,6 +4413,15 @@ function rollOffers(){
   }
 }
 
+/* 拍品卡片直连入口：onclick 只传下标，offer 在闭包里取实时 S.offers。
+   旧写法 onclick="startAuction(S.offers[6])" 取的是 globalThis.S——那是加载时的
+   旧快照（newGame 会整体替换 S），offers 为空，传进 startAuction 的是 undefined，
+   真机上点拍品直接报 "Cannot read properties of undefined (reading 'used')" 没反应。 */
+function aucPick(i){
+  const offer = S.offers && S.offers[i];
+  if(!offer || offer.used) return;
+  startAuction(offer);
+}
 function startAuction(offer){
   if((!isAuctionDay() && !offer.tut) || offer.used) return;
   const tut = !!offer.tut;
@@ -8456,7 +8465,15 @@ function renderAucLite(){ try{ renderAuction(); }catch(e){} try{ renderMoney(); 
   }catch(e){}
 })();
 
+let __aucRenderMode = '';
 function renderAuction(){
+  /* 拍品列表 ↔ 拍卖进行中 ↔ 已落槌 是同一个 section 的三种视图，
+     section id 不变，滚动位置会被沿用；切视图时主动归零，保证从顶部看起。 */
+  const __aucMode = S.auction ? (S.auction.done ? 'done' : 'fight') : 'list';
+  if(__aucMode !== __aucRenderMode){
+    __aucRenderMode = __aucMode;
+    try{ if(globalThis.__resetSceneScroll) globalThis.__resetSceneScroll(); }catch(e){}
+  }
   const A = S.auction;
   if(A && (!A.ais || !A.tier || typeof A.leader === 'undefined')){
     S.auction = null;  /* 残缺拍卖状态直接清场，不让渲染崩掉 */
@@ -8514,7 +8531,7 @@ function renderAuction(){
         '<div class="center sub" style="margin:2px 0 0">' +
           (opening ? '起拍价 · 还没人出价 · 场上 '+aliveN+' 人' : '当前最高价 · 领先：'+lead+' · 场上 '+aliveN+' 人') +
         '</div>' +
-        '<div class="airow">' + aiRow + '</div>' +
+        '<div class="airow' + (A.ais.length > 3 ? ' airow-grid' : '') + '">' + aiRow + '</div>' +
         tellsHtml(A) +
         ((S.day || 1) <= 8 ? '<p class="sub center" style="margin:0 0 6px;font-size:11px">' + TELL_HINT + '</p>' : '') +
         clues(A) +
@@ -8616,7 +8633,7 @@ function renderAuction(){
         const lock = o.used || poor;
         const catHue = { '古钱币':'#b8a05a','玉器':'#8aa896','瓷器':'#9ab0c0','首饰':'#c09ab0','铜器':'#b08a6a','书画':'#c08a7a','老玩具':'#c0a090','老相机':'#8a9ab0','徽章':'#a8a0b8','钟表':'#b09070','武器藏品':'#9088a0','手工摆件':'#a8b08a','邮票':'#c0b090','纪念币':'#b09868','老唱片':'#8888a8' };
         const hue = o.paint ? '#c08a7a' : (catHue[(o.tier.name||'').split(' · ')[0]] || (o.tier.name||'').indexOf(' · 杂件')>=0 ? '#6a655c' : '#8a857a');
-        return '<div class="lotcell'+(o.big?' big-lot':'')+'" style="opacity:'+(o.used?0.4:1)+';border-left:2px solid '+hue+'" onclick="'+(lock ? '' : 'startAuction(S.offers['+i+'])')+'">' +
+        return '<div class="lotcell'+(o.big?' big-lot':'')+'" style="opacity:'+(o.used?0.4:1)+';border-left:2px solid '+hue+'" onclick="'+(lock ? '' : 'aucPick('+i+')')+'">' +
           /* 拍品卡片图钉死 80×80 居中：lot-ico 无映射时 illo(58) 落默认 img 样式被拉成
              整行宽横条，图和名字互相叠。只替换 class 里的完整 token，不碰 base64 串。 */
           '<div class="lot-ico">' + String(o.art || itemArt({a:'goods'})).replace(/class="([^"]*)"/g, function(m0, cls){
@@ -9566,6 +9583,7 @@ try{ d.stListShow=stListShow; }catch(e){}
 try{ d.stToggle=stToggle; }catch(e){}
 try{ d.startAucTut=startAucTut; }catch(e){}
 try{ d.startAuction=startAuction; }catch(e){}
+try{ d.aucPick=aucPick; }catch(e){}
 try{ d.startBoxRain=startBoxRain; }catch(e){}
 try{ d.stepFlows=stepFlows; }catch(e){}
 try{ d.stnTap=stnTap; }catch(e){}
@@ -10343,5 +10361,9 @@ try{ d.xx=xx; }catch(e){}
 try{ d.y=y; }catch(e){}
 try{ d.yp=yp; }catch(e){}
 try{ d.yr=yr; }catch(e){}
+/* 内联 onclick（如 setGender(S.gender...)）经解释器从 globalThis 读 S；
+   newGame/读档会整体替换闭包里的 S，导出的 d.S 只是旧快照。挂成实时 getter，
+   读到的永远是当前存档对象；setter 同步回闭包（兼容外部赋值/测试）。 */
+try{ Object.defineProperty(window, 'S', { get: function(){ return S; }, set: function(v){ S = v; }, configurable: true, enumerable: true }); }catch(e){}
 if(typeof __ctx==="object"&&__ctx){ __ctx.dump=d; } })();
 };

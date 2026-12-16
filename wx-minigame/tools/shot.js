@@ -342,6 +342,59 @@ function shot(name) {
     try { globalThis.stnTap && globalThis.stnTap('home'); } catch (e) { console.log('stnTap', e.message); }
     await sleep(900); shot('18-map-detail'); dumpMaskTree('map-detail');
   }
+  if (want('auctap')) {
+    /* 拍卖行列表页：拖拽滚到拍品区，点第一件拍品，验证 startAuction 命中与 onclick 求值 */
+    const S = globalThis.getS && globalThis.getS();
+    if (S) { S.day = 5; S.money = 58400; S.discount = 1; S.auction = null; S.aucTut = 1; }
+    try { globalThis.tutSkip && globalThis.tutSkip(); globalThis.closeMask && globalThis.closeMask(); } catch (e) {}
+    try { globalThis.switchTab && globalThis.switchTab('auction'); } catch (e) {}
+    try { globalThis.rollOffers && globalThis.rollOffers(); } catch (e) {}
+    try { globalThis.renderAll && globalThis.renderAll(); } catch (e) {}
+    await sleep(700);
+    function swipe(y0, y1) {
+      const t0 = Date.now();
+      touchCbs.start({ changedTouches: [{ clientX: 195, clientY: y0 }], touches: [{ clientX: 195, clientY: y0 }], timeStamp: t0 });
+      touchCbs.move({ changedTouches: [{ clientX: 195, clientY: (y0 + y1) / 2 }], touches: [{ clientX: 195, clientY: (y0 + y1) / 2 }], timeStamp: t0 + 40 });
+      touchCbs.move({ changedTouches: [{ clientX: 195, clientY: y1 }], touches: [{ clientX: 195, clientY: y1 }], timeStamp: t0 + 80 });
+      touchCbs.end({ changedTouches: [{ clientX: 195, clientY: y1 }], touches: [], timeStamp: t0 + 100 });
+    }
+    for (let k = 0; k < 5; k++) { try { swipe(720, 260); } catch (e) { console.log('swipe', e.message); } await sleep(140); }
+    await sleep(400);
+    shot('19-auclist-scrolled');
+    let lotHits = [];
+    try {
+      lotHits = globalThis.__engine.getHits().filter(function (h) {
+        return h.n && h.n._el && /aucPick|startAuction/.test(String(h.n._el._onclick || ''));
+      });
+      console.log('  lotHits=' + lotHits.length + ' ' + lotHits.map(function (h) {
+        return Math.round(h._x) + ',' + Math.round(h._y) + ' ' + Math.round(h._w) + 'x' + Math.round(h._h);
+      }).join(' | '));
+    } catch (e) { console.log('lotHits', e.message); }
+    if (lotHits.length) {
+      const h = lotHits[0];
+      const ok = globalThis.__engine.onTouch(h._x + h._w / 2, h._y + h._h / 2);
+      await sleep(700);
+      console.log('  tap=' + ok + ' auctionStarted=' + !!(globalThis.getS() && globalThis.getS().auction));
+      shot('20-auction-after-tap');
+      /* 继续下滑看技能/出价区，并点一次「起拍」验证成交链路 */
+      for (let k = 0; k < 4; k++) { try { swipe(720, 260); } catch (e) {} await sleep(130); }
+      await sleep(300); shot('21-auction-scrolled');
+      const bh = globalThis.__engine.getHits().filter(function (h) {
+        return h.n && h.n._el && String(h.n._el._onclick || '').indexOf('playerBid') >= 0;
+      })[0];
+      console.log('  bidHit=' + (bh ? JSON.stringify({ x: Math.round(bh._x), y: Math.round(bh._y), w: Math.round(bh._w), h: Math.round(bh._h) }) : 'none'));
+      if (bh) {
+        const A0 = globalThis.getS().auction;
+        console.log('  A0=' + JSON.stringify({ leader: A0.leader, price: A0.price, busy: A0.busy, done: A0.done, t: A0.tier && A0.tier.name }));
+        console.log('  hasPlayerBid=' + typeof globalThis.playerBid + ' hitOnclick=' + String(bh.n._el._onclick));
+        globalThis.__engine.onTouch(bh._x + bh._w / 2, bh._y + bh._h / 2);
+        await sleep(1600);
+        const A1 = globalThis.getS().auction;
+        console.log('  bidTap leader=' + (A0 && A0.leader) + '->' + (A1 && A1.leader) + ' price=' + (A0 && A0.price) + '->' + (A1 && A1.price));
+        shot('22-auction-bid');
+      }
+    }
+  }
   console.log('done, frames=' + frames);
   process.exit(0);
 })();

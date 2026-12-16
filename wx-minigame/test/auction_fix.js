@@ -97,5 +97,32 @@ t('源码契约：拍品图→名字→价格 顺序（名字在图片正下方�
   assert(titlePos < pricePos, '名字应在价格之前（名字紧贴图下方、价格再下）');
 });
 
+/* ---- 7. 拍品卡片点不动：onclick 读 globalThis.S 旧快照 → aucPick(i) ---- */
+t('拍品卡片点击改走 aucPick(i)，不再用 S.offers 旧快照', function () {
+  assert(/function aucPick\(i\)\{/.test(DATA), 'aucPick 未定义');
+  assert(/onclick="'\+\(lock \? '' : 'aucPick\('\+i\+'\)'\)\+'"/.test(DATA), '拍品卡仍是旧 onclick');
+  assert(!/onclick="'\+\(lock \? '' : 'startAuction\(S\.offers\[/.test(DATA), '拍品卡 onclick 仍用旧写法');
+  assert(/try\{ d\.aucPick=aucPick; \}catch\(e\)\{\}/.test(DATA), 'aucPick 未导出全局');
+});
+
+t('全局 S 改为实时 getter（内联 onclick 读到当前存档）', function () {
+  assert(/Object\.defineProperty\(window, 'S', \{ get: function\(\)\{ return S; \}/.test(DATA),
+    'data.js 未把全局 S 挂成实时 getter');
+});
+
+t('同一 section 切视图归零滚动（列表→拍卖/落槌归还）', function () {
+  const GAME = fs.readFileSync(path.join(root, 'game.js'), 'utf8');
+  assert(/globalThis\.__resetSceneScroll = function/.test(GAME), 'game.js 缺 __resetSceneScroll');
+  assert(/globalThis\.scrollTo = function/.test(GAME), 'game.js 未接管 scrollTo 归零场景滚动');
+  assert(/__aucRenderMode/.test(DATA) && /__resetSceneScroll/.test(DATA), 'renderAuction 未在视图切换时重置滚动');
+});
+
+t('5 个对手头像改 3 列网格，不再挤成一条/重叠', function () {
+  const DOMS = fs.readFileSync(path.join(root, 'src/dom.js'), 'utf8');
+  assert(/'airow-grid':\s*\{\s*grid:\s*3/.test(DOMS), 'dom.js 缺 airow-grid 3 列映射');
+  assert(/class="airow' \+ \(A\.ais\.length > 3 \? ' airow-grid' : ''\)/.test(DATA),
+    'renderAuction 未按人数挂 airow-grid');
+});
+
 console.log('\n' + ok + ' passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);
