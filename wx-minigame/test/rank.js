@@ -21,10 +21,23 @@ globalThis.localStorage = {
 const posted = [];
 const pushes = [];
 let odcMode = 'ok';                       /* ok | throw | none */
-const sharedCanvas = { width: 0, height: 0 };
+/* 真机调试（新基础库）下共享画布宽高只读：赋值会抛
+   "Cannot assign to read only canvas."，这里用同样会抛的 setter 复现。
+   尺寸给屏幕物理像素（750x1334），开放数据域应读取后 setTransform 适配。 */
+const sharedCanvas = {};
+Object.defineProperty(sharedCanvas, 'width', {
+  get() { return 750; }, set() { throw new Error('Cannot assign to read only canvas.'); }, configurable: true
+});
+Object.defineProperty(sharedCanvas, 'height', {
+  get() { return 1334; }, set() { throw new Error('Cannot assign to read only canvas.'); }, configurable: true
+});
+let lastTransform = null;
 
 function makeCtx(rec) {
-  const base = { measureText: t => ({ width: String(t).length * 13 }) };
+  const base = {
+    measureText: t => ({ width: String(t).length * 13 }),
+    setTransform() { lastTransform = Array.prototype.slice.call(arguments); }
+  };
   return new Proxy(base, {
     get(t, k) {
       if (k in t) return t[k];
@@ -231,11 +244,17 @@ require('../open-data/index.js');
 ck('开放数据域已注册 onMessage', typeof msgHandler === 'function');
 
 ctxCalls.length = 0;
+lastTransform = null;
 let odErr = null;
 try { msgHandler({ type: 'show', w: 320, h: 380, dpr: 3 }); } catch (e) { odErr = e.message; }
-ck('show 消息触发拉取绘制不炸', odErr === null, odErr);
-ck('sharedCanvas 按 dpr 放大', sharedCanvas.width === 960 && sharedCanvas.height === 1140,
+ck('show 消息触发拉取绘制不炸（只读画布不再被赋值）', odErr === null, odErr);
+ck('不再改写 sharedCanvas 尺寸（沿用只读的 750x1334）',
+  sharedCanvas.width === 750 && sharedCanvas.height === 1334,
   sharedCanvas.width + 'x' + sharedCanvas.height);
+ck('绘制按共享画布实际尺寸缩放（750/320 x 1334/380），内容铺满并居中',
+  !!lastTransform && Math.abs(lastTransform[0] - 750 / 320) < 1e-6 &&
+  Math.abs(lastTransform[3] - 1334 / 380) < 1e-6,
+  JSON.stringify(lastTransform));
 ck('绘制调用了 avatar / fillText', ctxCalls.includes('fillText'), ctxCalls.slice(0, 12));
 
 friendMode = 'fail';

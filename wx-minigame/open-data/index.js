@@ -126,9 +126,18 @@ function avatar(url, x, y, d) {
 function redraw() { draw(); }
 
 function draw() {
+  /* 共享画布的 width/height 在真机调试（新基础库）下是只读的：
+     直接赋值会抛 "Cannot assign to read only canvas."，
+     show 消息处理在第二句 height 赋值处中断，load() 压根没跑，
+     画面还停在被清空/半截的旧状态，文字全部跑到右下角甚至被裁掉。
+     所以不再改写画布尺寸，而是读取它的实际像素大小，
+     用 setTransform 把逻辑坐标 (0..W, 0..H) 等比映射到整张共享画布。
+     主域把整张 sharedCanvas 贴进内容区，两边缩放互补，内容自然居中。 */
+  var cw = sharedCanvas.width || 0, ch = sharedCanvas.height || 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, sharedCanvas.width, sharedCanvas.height);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!cw || !ch) return;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.setTransform(cw / W, 0, 0, ch / H, 0, 0);
 
   /* 底（标题条由主域画，这里只画列表区） */
   ctx.fillStyle = C.bg;
@@ -244,17 +253,15 @@ function load(force) {
 wx.onMessage(function (msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'size') {
+    /* 只更新逻辑尺寸；画布物理尺寸由主域共享画布决定，不能写 */
     W = Math.max(120, Math.round(msg.w || W));
     H = Math.max(120, Math.round(msg.h || H));
     DPR = msg.dpr || 1;
-    sharedCanvas.width = Math.round(W * DPR);
-    sharedCanvas.height = Math.round(H * DPR);
     draw();
   } else if (msg.type === 'show') {
     if (msg.w) {
-      W = Math.round(msg.w); H = Math.round(msg.h); DPR = msg.dpr || 1;
-      sharedCanvas.width = Math.round(W * DPR);
-      sharedCanvas.height = Math.round(H * DPR);
+      W = Math.max(120, Math.round(msg.w)); H = Math.max(120, Math.round(msg.h));
+      DPR = msg.dpr || 1;
     }
     load(true);
   } else if (msg.type === 'hide') {
