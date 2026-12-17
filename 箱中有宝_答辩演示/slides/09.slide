@@ -1,0 +1,16 @@
+<Slide style={{ width: 1280, height: 720, background: '#0E3F8C', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
+    <Box style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 8, background: '#FFC107' }} />
+    <Box style={{ width: 90, height: 5, background: '#FFC107', marginBottom: 32 }} />
+    <Text style={{ fontSize: 92, fontWeight: 'bold', color: '#FFFFFF', letterSpacing: 12 }}>谢谢</Text>
+    <Box style={{ width: 620, height: 1, background: 'rgba(255,255,255,0.35)', marginTop: 32, marginBottom: 30 }} />
+    <Text style={{ fontSize: 26, color: '#D6E4F7', lineHeight: 1.7, textAlign: 'center' }}>
+      一套玩法逻辑，网页和微信小游戏都能跑。<br />
+      从拆第一个包裹，到把古玩送上拍卖台，这间旧仓库的经营算是走通了。
+    </Text>
+    <Box style={{ position: 'absolute', bottom: 52, flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+      <Text style={{ fontSize: 18, color: '#BFD4F2' }}>方辰瑜　·　2024210222049　·　2026.12.22</Text>
+      <Text style={{ fontSize: 15, color: '#8FAFD9' }}>移动应用开发课程设计答辩</Text>
+    </Box>
+  </Box>
+</Slide>

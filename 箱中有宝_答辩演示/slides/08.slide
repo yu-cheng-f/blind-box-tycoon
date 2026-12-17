@@ -1,0 +1,31 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <Box style={{ height: 80, background: '#0E3F8C', flexDirection: 'row', alignItems: 'center', padding: '0 48px', gap: 16 }}>
+      <Box style={{ width: 5, height: 28, background: '#FFC107' }} />
+      <Text style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: 1 }}>AI 使用情况</Text>
+    </Box>
+    <Box style={{ padding: '48px 72px 0 72px' }}>
+      <Box style={{ height: 88, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>工具用在哪里，判断由谁做</Text>
+      </Box>
+      <Box style={{ height: 1, background: '#D6DCE5', marginBottom: 34 }} />
+      <Box style={{ background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '26px 36px' }}>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.7 }}>
+          这个项目里 AI 帮了不少忙，我如实说。玩法数值、PRD 和页面结构是我自己先定的，具体的函数、适配层还有一部分测试脚本，是让 AI 先写初稿，我再一段段看、一段段改。像拍卖对手的出价上限、资金流的写回规则、换装立绘的宽度，第一版其实都有问题，跑完模拟、看过真机截图才慢慢改对。
+        </Text>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.7, marginTop: 16 }}>
+          功能留哪些、数值怎么定、什么算测过，这些最后都是我自己拿主意，也由我负责。文档和这份汇报里的数据、截图、接口返回，都是项目真跑出来的，不是编出来的样子。
+        </Text>
+      </Box>
+      <Box style={{ height: 70, background: '#E8EFF8', borderRadius: 10, flexDirection: 'row', alignItems: 'center', padding: '0 28px', marginTop: 18 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold', lineHeight: 1.45 }}>
+          AI 搭架子、查错确实省时间。可数值平不平衡，真机上能不能跑起来，功能到底留不留，都得自己动手试过才算数。
+        </Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 48, bottom: 18, flexDirection: 'row', justifyContent: 'space-between', width: 1184 }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>移动应用开发课程设计 · 箱中有宝</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>08 / 09</Text>
+    </Box>
+  </Box>
+</Slide>

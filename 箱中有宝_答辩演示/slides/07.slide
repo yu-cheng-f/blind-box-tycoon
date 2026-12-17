@@ -1,0 +1,65 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <Box style={{ height: 80, background: '#0E3F8C', flexDirection: 'row', alignItems: 'center', padding: '0 48px', gap: 16 }}>
+      <Box style={{ width: 5, height: 28, background: '#FFC107' }} />
+      <Text style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: 1 }}>测试与真机适配</Text>
+    </Box>
+    <Box style={{ padding: '0 48px' }}>
+      <Box style={{ height: 86, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>每个问题先复现，再补一条回归断言</Text>
+      </Box>
+      <Box style={{ height: 1, background: '#D6DCE5' }} />
+      <Box style={{ height: 452, flexDirection: 'row', gap: 24, paddingTop: 18 }}>
+        {/* 左：KPI 竖排 */}
+        <Box style={{ width: 360, background: '#0E3F8C', borderRadius: 12, padding: 26, flexDirection: 'column', justifyContent: 'space-around' }}>
+          {[
+            { n: '45', u: '个自动化脚本' },
+            { n: '600+', u: '条断言' },
+            { n: '16', u: '条边界用例' },
+          ].map((k, i) => (
+            <Box key={i} style={{ flexDirection: 'column' }}>
+              <Text style={{ fontSize: 68, fontWeight: 'bold', color: '#FFC107', lineHeight: 1 }}>{k.n}</Text>
+              <Text style={{ fontSize: 22, color: '#E8EFF8', marginTop: 6 }}>{k.u}</Text>
+            </Box>
+          ))}
+        </Box>
+        {/* 右：覆盖 + 真机 */}
+        <Box style={{ width: 800, flexDirection: 'column', gap: 12 }}>
+          <Box style={{ height: 150, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 10, padding: 18, flexDirection: 'column' }}>
+            <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230', marginBottom: 10 }}>测试覆盖五类</Text>
+            <Box style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {['逻辑与数值', '渲染与布局', '点击交互', '合规检查', '打包验证'].map((t, i) => (
+                <Box key={i} style={{ padding: '8px 16px', background: '#E8EFF8', borderRadius: 18 }}>
+                  <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>{t}</Text>
+                </Box>
+              ))}
+            </Box>
+            <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.35, marginTop: 6 }}>逻辑用模拟脚本校概率和价格，交互用模拟触摸去点，看节点状态对不对，不只断言函数被调过。</Text>
+          </Box>
+          <Box style={{ height: 262, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: 18, flexDirection: 'column' }}>
+            <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230', marginBottom: 10 }}>真机暴露并解决的问题</Text>
+            {[
+              'window 只读：给导出的属性加了保护，交给垫片接管',
+              '共享画布尺寸只读：改成读实际尺寸，再做变换适配',
+              '图片被拉长：只给高度时，按真实宽高比把宽度算回来',
+              '拍品点不动：改成从闭包里读实时存档，不读旧快照了',
+              '弹层不能滚：按可视窗口裁剪，再让点击区域跟着滚',
+            ].map((t, i) => (
+              <Box key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginBottom: 8 }}>
+                <Text style={{ fontSize: 17, color: '#D9534F', fontWeight: 'bold' }}>·</Text>
+                <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.4, flex: 1 }}>{t}</Text>
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      </Box>
+      <Box style={{ height: 42, background: '#E8EFF8', borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingLeft: 20 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>结论：同类问题按根因一起处理，一次就能修好一批界面</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 48, bottom: 18, flexDirection: 'row', justifyContent: 'space-between', width: 1184 }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>移动应用开发课程设计 · 箱中有宝</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>07 / 09</Text>
+    </Box>
+  </Box>
+</Slide>

@@ -1,0 +1,44 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <Box style={{ height: 80, background: '#0E3F8C', flexDirection: 'row', alignItems: 'center', padding: '0 48px', gap: 16 }}>
+      <Box style={{ width: 5, height: 28, background: '#FFC107' }} />
+      <Text style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: 1 }}>系统架构</Text>
+    </Box>
+    <Box style={{ padding: '0 48px' }}>
+      <Box style={{ height: 86, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>四层结构：逻辑层原样复用，只重写表现层</Text>
+      </Box>
+      <Box style={{ height: 1, background: '#D6DCE5' }} />
+      <Box style={{ height: 452, flexDirection: 'column', justifyContent: 'center', gap: 0, paddingTop: 10 }}>
+        {[
+          { tag: '表现层', file: 'ui.js · dom.js · rainfx.js', desc: '界面全在 Canvas 上画，位置、文字、点击区域都自己算；逻辑层照旧输出 HTML，由 dom.js 转成节点树', c: '#0E3F8C', bg: '#0E3F8C', fg: '#FFFFFF' },
+          { tag: '逻辑层', file: 'data.js · logic_00~09.js', desc: '玩法和数值都在这里，开箱概率、拍卖、行情、馆藏、成就、存档，都是从 H5 原型原样搬过来的', c: '#1E4FA8', bg: '#E8EFF8', fg: '#1A2230' },
+          { tag: '适配层', file: 'adapter.js · cloud.js · storage', desc: '用垫片补齐 window、document 这些环境差异，把 wx.request 和本地存储封起来；网络不通就退回本地档', c: '#1E4FA8', bg: '#F0F5FC', fg: '#1A2230' },
+          { tag: '服务层', file: 'server.py · FastAPI + SQLite', desc: '提供 8 个业务接口，注册登录、云存档校验、埋点上报和统计；用 Docker 一条命令就能启动', c: '#1E4FA8', bg: '#E8EFF8', fg: '#1A2230' },
+        ].map((l, i) => (
+          <Box key={i} style={{ flexDirection: 'column' }}>
+            <Box style={{ height: 92, background: l.bg, borderRadius: 8, border: '1px solid #D6DCE5', flexDirection: 'row', alignItems: 'center', padding: '0 24px', gap: 24 }}>
+              <Box style={{ width: 110, height: 52, borderRadius: 8, background: i === 0 ? '#FFC107' : '#1E4FA8', justifyContent: 'center', alignItems: 'center' }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold', color: i === 0 ? '#1A2230' : '#FFFFFF' }}>{l.tag}</Text>
+              </Box>
+              <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: l.fg }}>{l.file}</Text>
+                <Text style={{ fontSize: 18, color: i === 0 ? '#D6E4F7' : '#4A5568', lineHeight: 1.4, marginTop: 4 }}>{l.desc}</Text>
+              </Box>
+            </Box>
+            {i < 3 ? <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ fontSize: 14, color: '#8B97A8' }}>▼</Text>
+            </Box> : null}
+          </Box>
+        ))}
+      </Box>
+      <Box style={{ height: 42, background: '#E8EFF8', borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingLeft: 20 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>结论：迁移的难点不在玩法，而是给微信环境重写表现层、补上垫片</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 48, bottom: 18, flexDirection: 'row', justifyContent: 'space-between', width: 1184 }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>移动应用开发课程设计 · 箱中有宝</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>05 / 09</Text>
+    </Box>
+  </Box>
+</Slide>

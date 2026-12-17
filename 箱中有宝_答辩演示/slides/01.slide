@@ -1,0 +1,28 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', flexDirection: 'row' }}>
+    {/* 左侧深色信息区 */}
+    <Box style={{ width: 700, height: '100%', background: '#0E3F8C', padding: '0 56px', justifyContent: 'center' }}>
+      <Box style={{ width: 56, height: 5, background: '#FFC107', marginBottom: 30 }} />
+      <Text style={{ fontSize: 72, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.1, letterSpacing: 2 }}>箱中有宝</Text>
+      <Text style={{ fontSize: 28, color: '#BFD4F2', lineHeight: 1.3, marginTop: 14 }}>A Curio Warehouse Simulator</Text>
+      <Text style={{ fontSize: 24, color: '#E8EFF8', lineHeight: 1.6, marginTop: 34 }}>
+        从一间旧仓库起步，拆包裹、鉴古玩、上拍卖，慢慢把生意做起来。<br />
+        这是一款能在手机上玩的模拟经营小游戏。
+      </Text>
+      <Box style={{ width: 560, height: 1, background: 'rgba(255,255,255,0.30)', marginTop: 40, marginBottom: 26 }} />
+      <Text style={{ fontSize: 21, color: '#FFFFFF', lineHeight: 1.9 }}>
+        移动应用开发课程设计答辩<br />
+        <span style={{ color: '#BFD4F2' }}>汇报人：方辰瑜</span>
+        <span style={{ color: '#BFD4F2' }}>　学号：2024210222049</span>
+        <span style={{ color: '#BFD4F2' }}>　日期：2026.12.22</span>
+      </Text>
+    </Box>
+    {/* 右侧手机截图 */}
+    <Box style={{ flex: 1, height: '100%', background: '#F7F9FC', justifyContent: 'center', alignItems: 'center', padding: 36 }}>
+      <Box style={{ width: 336, height: 560, borderRadius: 22, overflow: 'hidden', border: '8px solid #1A2230', boxShadow: '0 16px 40px rgba(14,63,140,0.22)' }}>
+        <Image src="assets/launch.jpg" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </Box>
+      <Text style={{ fontSize: 15, color: '#8B97A8', marginTop: 20, textAlign: 'center' }}>真机尺寸运行截图 · 登录页</Text>
+    </Box>
+  </Box>
+</Slide>

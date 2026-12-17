@@ -1,0 +1,49 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <Box style={{ height: 80, background: '#0E3F8C', flexDirection: 'row', alignItems: 'center', padding: '0 48px', gap: 16 }}>
+      <Box style={{ width: 5, height: 28, background: '#FFC107' }} />
+      <Text style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: 1 }}>功能范围与长线目标</Text>
+    </Box>
+    <Box style={{ padding: '0 48px' }}>
+      <Box style={{ height: 90, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>把玩法串成有目标的长线进程</Text>
+      </Box>
+      {/* KPI 三联 */}
+      <Box style={{ height: 104, flexDirection: 'row', gap: 20 }}>
+        {[
+          { n: '12', u: '项编号功能', c: '#1E4FA8' },
+          { n: '10+', u: '个可达场景', c: '#1E4FA8' },
+          { n: '16', u: '条边界用例', c: '#D9534F' },
+        ].map((k, i) => (
+          <Box key={i} style={{ flex: 1, background: '#F0F5FC', borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, border: '1px solid #D6DCE5' }}>
+            <Text style={{ fontSize: 62, fontWeight: 'bold', color: k.c, lineHeight: 1 }}>{k.n}</Text>
+            <Text style={{ fontSize: 21, color: '#4A5568' }}>{k.u}</Text>
+          </Box>
+        ))}
+      </Box>
+      <Box style={{ height: 1, background: '#D6DCE5', marginTop: 16 }} />
+      {/* 双图 */}
+      <Box style={{ height: 348, flexDirection: 'row', gap: 24, paddingTop: 18 }}>
+        <Box style={{ width: 580, flexDirection: 'column', gap: 8 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>地图：9 站逐步解锁</Text>
+          <Box style={{ height: 290, borderRadius: 10, overflow: 'hidden', border: '1px solid #D6DCE5' }}>
+            <Image src="assets/map.jpg" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }} />
+          </Box>
+        </Box>
+        <Box style={{ width: 580, flexDirection: 'column', gap: 8 }}>
+          <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>行里手册：玩法与规则速查</Text>
+          <Box style={{ height: 290, borderRadius: 10, overflow: 'hidden', border: '1px solid #D6DCE5' }}>
+            <Image src="assets/manual.jpg" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%' }} />
+          </Box>
+        </Box>
+      </Box>
+      <Box style={{ height: 42, background: '#E8EFF8', borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingLeft: 20, marginTop: 4 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>结论：地图告诉玩家去哪儿开店，手册讲清楚怎么玩，两样合起来就是长线目标</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 48, bottom: 18, flexDirection: 'row', justifyContent: 'space-between', width: 1184 }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>移动应用开发课程设计 · 箱中有宝</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>04 / 09</Text>
+    </Box>
+  </Box>
+</Slide>

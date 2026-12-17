@@ -1,0 +1,60 @@
+<Slide style={{ width: 1280, height: 720, background: '#FFFFFF', padding: 0, fontFamily: 'Noto Sans CJK SC, Arial, sans-serif' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <Box style={{ height: 80, background: '#0E3F8C', flexDirection: 'row', alignItems: 'center', padding: '0 48px', gap: 16 }}>
+      <Box style={{ width: 5, height: 28, background: '#FFC107' }} />
+      <Text style={{ fontSize: 20, color: '#FFFFFF', letterSpacing: 1 }}>核心玩法与界面</Text>
+    </Box>
+    <Box style={{ padding: '0 48px' }}>
+      <Box style={{ height: 92, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>一个园区，把整条经营线串起来</Text>
+      </Box>
+      <Box style={{ height: 1, background: '#D6DCE5' }} />
+      <Box style={{ height: 448, flexDirection: 'row', gap: 24, paddingTop: 18 }}>
+        {/* 左：园区大图 */}
+        <Box style={{ width: 470, flexDirection: 'column', gap: 10 }}>
+          <Box style={{ height: 34, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Box style={{ width: 26, height: 26, borderRadius: 6, background: '#1E4FA8', justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ fontSize: 15, color: '#FFFFFF', fontWeight: 'bold' }}>1</Text>
+            </Box>
+            <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>古玩仓储园区 · 主界面</Text>
+          </Box>
+          <Box style={{ height: 386, borderRadius: 10, overflow: 'hidden', border: '1px solid #D6DCE5' }}>
+            <Image src="assets/courtyard.png" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 42%' }} />
+          </Box>
+        </Box>
+        {/* 右：拍卖图 + 说明 */}
+        <Box style={{ width: 618, flexDirection: 'column', gap: 10 }}>
+          <Box style={{ height: 34, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Box style={{ width: 26, height: 26, borderRadius: 6, background: '#1E4FA8', justifyContent: 'center', alignItems: 'center' }}>
+              <Text style={{ fontSize: 15, color: '#FFFFFF', fontWeight: 'bold' }}>2</Text>
+            </Box>
+            <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>拍卖行 · 与 AI 对手竞价</Text>
+          </Box>
+          <Box style={{ height: 386, flexDirection: 'row', gap: 18 }}>
+            <Box style={{ width: 250, borderRadius: 10, overflow: 'hidden', border: '1px solid #D6DCE5' }}>
+              <Image src="assets/auction.jpg" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%' }} />
+            </Box>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 10, padding: 18, flexDirection: 'column', gap: 10 }}>
+              <Text style={{ fontSize: 15, color: '#D9534F', fontWeight: 'bold', letterSpacing: 1 }}>画面里能看到</Text>
+              <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.55 }}>
+                <span style={{ fontWeight: 'bold', color: '#1A2230' }}>拍品</span>：图录上的估值只是参考，成交之后才见真章；<br />
+                <span style={{ fontWeight: 'bold', color: '#1A2230' }}>五位 AI 对手</span>：各有各的脾气，出价上限跟着玩家的家底走；<br />
+                <span style={{ fontWeight: 'bold', color: '#1A2230' }}>节奏</span>：自己开价，不举牌就退场，拍品照常挂在那里。
+              </Text>
+              <Box style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #E5E7EB' }}>
+                <Text style={{ fontSize: 16, color: '#1E4FA8', fontWeight: 'bold' }}>截图为真实渲染，非设计稿</Text>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+      </Box>
+      <Box style={{ height: 42, background: '#E8EFF8', borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingLeft: 20 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>结论：10 个以上场景走得通，开箱、估值、拍卖、投资串成一条完整的经营线</Text>
+      </Box>
+    </Box>
+    <Box style={{ position: 'absolute', left: 48, bottom: 18, flexDirection: 'row', justifyContent: 'space-between', width: 1184 }}>
+      <Text style={{ fontSize: 14, color: '#8B97A8' }}>移动应用开发课程设计 · 箱中有宝</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>03 / 09</Text>
+    </Box>
+  </Box>
+</Slide>
