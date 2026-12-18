@@ -204,7 +204,10 @@ function createEngine(canvas) {
       case 'row': {
         let w = padL(n) + padR(n), cnt = 0;
         (n.c || []).forEach(function (k) {
-          if (k.s && (k.s.abs || (k.s.flex || 0) > 0)) return;
+          if (k.s && k.s.abs) return;
+          /* flex:1 子项也要计入自然宽：CSS 里 flex-basis:0 只在有可用宽时分配，
+             行自身的固有内容宽仍是子项内容相加。房产卡右侧那排「买」按钮整组 flex:0，
+             旧写法跳过 flex 子项 → 整组自然宽 0，被左侧 flex:1 文字吃光后按钮塌成 0 宽看不见 */
           w += natW(k, cap); cnt++;
         });
         if (cnt > 1) w += (s.gap != null ? s.gap : 0) * (cnt - 1);
@@ -250,7 +253,7 @@ function createEngine(canvas) {
       case 'row': {
         let w = padL(n) + padR(n), cnt = 0;
         (n.c || []).forEach(function (k) {
-          if (k.s && (k.s.abs || (k.s.flex || 0) > 0)) return;
+          if (k.s && k.s.abs) return;
           w += minW(k, cap); cnt++;
         });
         if (cnt > 1) w += (s.gap != null ? s.gap : 0) * (cnt - 1);
@@ -835,6 +838,12 @@ function createEngine(canvas) {
           const sc = Math.max(n._w / iw0, n._h / ih0);
           const sw = n._w / sc, sh = n._h / sc;
           try { ctx.drawImage(s._img, (iw0 - sw) / 2, (ih0 - sh) / 2, sw, sh, x, y, n._w, n._h); }
+          catch (e) { try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e2) {} }
+        } else if (s.fit === 'contain' && iw0 && ih0 && n._w && n._h) {
+          /* object-fit:contain（房产图标 .hs-ico）：整图按比例缩进 46×46，不裁不拉扁 */
+          const sc = Math.min(n._w / iw0, n._h / ih0);
+          const dw = iw0 * sc, dh = ih0 * sc;
+          try { ctx.drawImage(s._img, x + (n._w - dw) / 2, y + (n._h - dh) / 2, dw, dh); }
           catch (e) { try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e2) {} }
         } else {
           try { ctx.drawImage(s._img, x, y, n._w, n._h); } catch (e) {}

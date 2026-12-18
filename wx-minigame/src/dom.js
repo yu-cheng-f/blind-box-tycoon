@@ -178,6 +178,10 @@ const CLASS_MAP = {
   /* .map-card{display:flex;gap:11px;align-items:flex-start} */
   'map-card':{ dir: 'column', gap: 7, padding: 9,
                bg: C.panel, borderColor: C.line, borderWidth: 1, borderRadius: 12, marginBottom: 10 },
+  /* 房产卡片图标 .hs-ico{width:46px;height:46px;object-fit:contain;border-radius:8px;flex:none}：
+     素材是 240×353 / 240×316 / 240×286 的竖图，缺映射会落 340 兜底变成一张 314×462 的巨图，
+     把同一行的标题/市价/按钮挤成 0 宽（房产页文字竖排成一条、占满整屏，就是它） */
+  'hs-ico':  { width: 46, height: 46, borderRadius: 8, fit: 'contain', flex: 0 },
   'map-pic': { width: '100%', height: 136, borderRadius: 8, fit: 'cover' },
   'map-row': { dir: 'row', gap: 8, alignItems: 'center', justify: 'between' },
   'map-name':{ flex: 1, fontSize: 13.5, color: C.text },
