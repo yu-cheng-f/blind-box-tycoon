@@ -35,6 +35,7 @@ const dataSrc = fs.readFileSync(path.join(root, 'src/game/data.js'), 'utf8');
   const m = domSrc.indexOf("indexOf('mini')");
   const mseg = domSrc.slice(m, m + 220);
   ck('dom.js 对 .mini 内图片钉 30×30 cover', /S\.width\s*=\s*30;\s*S\.height\s*=\s*30;\s*S\.fit\s*=\s*'cover'/.test(mseg), mseg.slice(0, 120));
+  ck('CLASS_MAP 给 .photo 默认 120×120，其他单独出现的实拍图不再落 340', /'photo':\s*\{\s*width:\s*120,\s*height:\s*120/.test(domSrc));
 })();
 
 /* ---------- 运行时：嵌套布局下滑条偏移在屏幕右侧仍可命中 ---------- */

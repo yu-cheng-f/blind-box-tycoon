@@ -281,6 +281,9 @@ const CLASS_MAP = {
   'skillbar':  { grid: 3, gap: 7, marginTop: 8 },
   'boxico':    { width: 60, height: 60, align: 'center' },
   'illo':      { width: 58, height: 58, borderRadius: 6 },
+  /* 网页版 .photo{width:min(120px,42vw);height:min(120px,42vw)}：实拍图默认 120 方图。
+     缺这条时所有单独出现的 .photo（画卷、黑市、包裹雨战报等）都落 340 兜底。 */
+  'photo':     { width: 120, height: 120, borderRadius: 8 },
   /* 藏品三选一弹层里的主图：58 太小（真机上看像张邮票），放到 92 */
   'big-illo':  { width: 92, height: 92, borderRadius: 8 },
   /* 拍卖场拍品图：网页版 .auc-stage .illo 是 min(150px,52vw) 且 margin:auto 居中，
