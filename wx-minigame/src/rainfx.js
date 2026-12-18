@@ -99,7 +99,8 @@ function create(engine, hooks) {
     return false;
   }
 
-  function done() { return boxes.length === 0 && floats.length === 0; }
+  /* 只看箱子是否落完：+1 飘字是纯视觉残留，旧实现等它 0.6s 飘完才肯结算，雨停后还要多卡半秒 */
+  function done() { return boxes.length === 0; }
 
   return { spawn: spawn, tick: tick, draw: draw, touch: touch, done: done, active: active,
            count: function () { return boxes.length; } };

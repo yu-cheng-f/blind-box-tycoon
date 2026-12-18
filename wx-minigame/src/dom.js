@@ -312,6 +312,21 @@ const CLASS_MAP = {
   'skbtn':     { flex: 1, paddingY: 8, paddingX: 6, innerPad: 0, extraH: 0, borderRadius: 8,
                  borderColor: C.line, borderWidth: 1, bg: '#1c1b19', color: '#a89c86',
                  fontSize: 12, align: 'center' },
+  /* ---- 买入/卖出弹层（交易面板）：网页版 .tr-* / .tf* 是 flex 排版的小字界面，
+     之前一条映射都没写：可用现金/费率全挤成大白字，「¼ 半 全」走默认主按钮变成
+     三块通栏砖红巨砖竖着叠，整个弹层占满一屏 ---- */
+  'tr-wrap':   { marginTop: 12, marginBottom: 4 },
+  'tr-kv':     { dir: 'row', justify: 'between', alignItems: 'center', gap: 8,
+                 fontSize: 11.5, color: C.dim, marginBottom: 6 },
+  'tr-inline': { dir: 'row', alignItems: 'center', gap: 7, borderColor: C.line, borderWidth: 1,
+                 borderRadius: 6, paddingY: 3, paddingX: 11, bg: 'rgba(0,0,0,.22)',
+                 fontSize: 13, color: '#8a8272' },
+  'tr-quick':  { dir: 'row', gap: 6, marginTop: 7 },
+  'tr-prev':   { fontSize: 11.5, color: C.dim, lineHeight: 1.9, marginTop: 8, minHeight: 21 },
+  'tf':        { paddingY: 5, paddingX: 8, marginTop: 5, marginBottom: 4,
+                 bg: 'rgba(255,255,255,.03)', borderRadius: 6, borderColor: C.line, borderWidth: 1 },
+  'tf-row':    { dir: 'row', justify: 'between', gap: 10, fontSize: 11, color: '#9e947f' },
+  'tf-sum':    { borderTop: true, dashed: true, marginTop: 3, paddingTop: 3 },
                  /* 不能全局 nowrap：侦查技能按钮是「名称<br>¥15 Lv.1」两行结构，
                     nowrap 会把 br 压掉、三行黏成一行挤在一起。
                     换装间的单行短按钮本就不会换行，无需 nowrap。 */
@@ -1095,12 +1110,18 @@ function createDocument(G) {
     if (el.tag === 'input') {
       /* 小游戏无 DOM input：画成文本条，点击时用 wx 键盘。
          外观照抄 .field input：深底 #161210 + 1px 边框 + 圆角 10 + padding 11/12，
-         之前是浅灰实心条，跟网页版的"凹进去的输入格"完全不像。 */
+         之前是浅灰实心条，跟网页版的"凹进去的输入格"完全不像。
+         交易弹层的 .tr-inline input 是嵌在描边行里的无框输入（flex:1、右对齐、18px）：
+         仍画成自带深底圆角框的话，整行会被切成一块黑砖。 */
+      const inTr = !!(el.parent && el.parent._cls && el.parent._cls.indexOf('tr-inline') >= 0);
       const inpNode = mk('btn', Object.assign({
         label: el._value || el.attrs.placeholder || '点击输入',
-        fontSize: 14, padding: 11, paddingX: 12, extraH: 0,
-        bg: C.inputBg, borderColor: C.line, borderWidth: 1, borderRadius: 10,
-        color: el._value ? C.text : C.faint, align: 'left',
+        fontSize: inTr ? 18 : 14, padding: inTr ? 0 : 11, paddingX: inTr ? 0 : 12,
+        paddingY: inTr ? 7 : 11, extraH: 0,
+        flex: inTr ? 1 : undefined,
+        bg: inTr ? 'transparent' : C.inputBg, borderColor: C.line, borderWidth: inTr ? 0 : 1,
+        borderRadius: inTr ? 0 : 10,
+        color: el._value ? (inTr ? '#f2ead8' : C.text) : C.faint, align: inTr ? 'right' : 'left',
         onTap: function () { doc._focus = el; doc._onInputNeed && doc._onInputNeed(el); }
       }, S));
       inpNode.s.read = function () { return el._value || el.attrs.placeholder || ''; };
@@ -1114,6 +1135,17 @@ function createDocument(G) {
       const label = textOf(el) || el._text || S.label || '';
       const isOn = el._cls.indexOf('on') >= 0;
       const inGender = !!(el.parent && el.parent._cls && el.parent._cls.indexOf('gender') >= 0);
+      /* .tr-quick button{flex:1;padding:6px 0;border:1px solid var(--line);background:none;
+         color:#c8b88a;font-size:11.5px;border-radius:5px}：交易弹层里「¼ / 半 / 全」
+         是并排的透明描边小按钮，不是三块砖红主按钮 */
+      if (el.parent && el.parent._cls && el.parent._cls.indexOf('tr-quick') >= 0) {
+        return mk('btn', Object.assign({
+          label: label, flex: 1, fontSize: 11.5, fontWeight: 'normal',
+          paddingY: 6, paddingX: 0, extraH: 0, innerPad: 0,
+          bg: 'transparent', color: '#c8b88a', borderColor: C.line, borderWidth: 1,
+          borderRadius: 5, align: 'center', onTap: onTap
+        }, S));
+      }
       /* 手册目录项：<button class="bk-mi"><i class="bk-mi-i">1</i><span>标题</span></button>
          默认 button 会把整串文字当 label 压成砖红实心按钮（没有红框数字、没有两栏目录）。
          这里还原成「朱红数字框 + 标题」的透明列表行，可点。 */
@@ -1542,12 +1574,16 @@ function createDocument(G) {
       if (c.tag === 'br') { out.push({ t: '\n', fs: b0.fs, color: b0.color }); return; }
       const st = Object.assign({}, styleOfClass(c), parseStyle(c.attrs && c.attrs.style || ''));
       const isB = c.tag === 'b' || c.tag === 'strong' || st.fontWeight === 'bold';
+      const isSmall = c.tag === 'small';
       const cls = c._cls || [];
+      /* <small> 是块级注脚：.price small 是 12px 灰字独占一行。旧实现按普通行内 span 画，
+         30px 的价格数字后面跟着 30px 的「现价 · 数字互联」，整行挤爆 */
+      if (isSmall && out.length) out.push({ t: '\n', fs: b0.fs, color: b0.color });
       const seg = {
         t: textOf(c),
-        fs: st.fontSize || b0.fs,
-        color: st.color || (isB ? C.ink : b0.color),
-        bold: isB || b0.bold
+        fs: st.fontSize || (isSmall ? (b0.fs >= 24 ? 12 : 11) : b0.fs),
+        color: st.color || (isSmall ? C.dim : (isB ? C.ink : b0.color)),
+        bold: isSmall ? false : (isB || b0.bold)
       };
       /* 段级点击：地图 chip / 称号 link 在富文本里仍要各自可点。
          闭包捕获当前 c，避免循环变量串到最后一项。 */

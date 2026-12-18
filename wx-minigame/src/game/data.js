@@ -1858,6 +1858,7 @@ function newGame(opts){
   S.mods.ledger = { snap: S.money, in: 0, out: 0 };
   /* 新开一局：市场上不该留着上一局的退市、戴帽记录 */
   S.secPrev = {};   /* V4.93 新局昨收基准重建：新档不走旧档迁移段，缺它首日看板恒 0.00% */
+  S.estMkt = {};    /* 房产市价系数：原来只在过天 tick 里懒建，首日切「房产」标签会 undefined[flat] 崩溃 */
   if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
     if(x.delist || x.st || x.halt){ relistStock(x, true); }
     x.fin = int(52, 92); x.risk = 0; x.fraud = 0; x.trLeft = 0; x.vs = 1; x.dayGap = 0;
@@ -1882,6 +1883,7 @@ function resumeGame(){
   if(S && (typeof S === 'object')){
     S.mods = S.mods || {};
     if(!S.mods.ledger || typeof S.mods.ledger.snap !== 'number') S.mods.ledger = { snap: S.money | 0, in: 0, out: 0 };
+    S.estMkt = S.estMkt || {};
   }
   applyEconParam();   /* V4.47：带 ?econ=rich 打开旧档，也照样切过去 */
   /* V4.53：这三行以前会「吃掉」一笔钱和一件货——
@@ -6580,6 +6582,13 @@ function drawKline(cv, hist, up, down){
 }
 /* ---- 投资页渲染（独立子模块界面，参考图1） ---- */
 let INV_TAB = 'stock', INV_SEL = null;
+/* 内联 onclick 的解释器只认 globalThis，直接写 INV_TAB='fund' 只会挂到全局同名变量上，
+   闭包里的 INV_TAB 纹丝不动（页面上标签永远停在「股票」）。统一走这个导出函数改状态并重绘。 */
+function setInvTab(t){
+  if(t !== 'stock' && t !== 'fund' && t !== 'estate') return;
+  INV_TAB = t; INV_SEL = null;
+  renderAll();
+}
 /* ---- 今日看板：涨跌家数、板块当日涨跌、涨跌幅榜 —— 一眼看清今天盘面 */
 function secDayChg(k){
   const arr = ALL_SEC.filter(function(x){ return x.sec === k && x.kind === 'stock' && !x.delist; });
@@ -6629,6 +6638,7 @@ function updateBoard(){
 
 function renderInvest(){
   const el = $('#scene-invest'); if(!el) return;
+  S.estMkt = S.estMkt || {};   /* 双保险：任何进页面的路径都不能因缺字段崩掉整个标签页 */
   const ph = S.mktPhase || { type:'side' };
   const phN = ph.type === 'bull' ? '牛市' : (ph.type === 'bear' ? '熊市' : '震荡市');
   const phC = ph.type === 'bull' ? '#c8543f' : (ph.type === 'bear' ? '#5d8a6b' : '#c8b88a');
@@ -6675,7 +6685,7 @@ function renderInvest(){
     '<div class="card">' +
       '<div class="row" style="margin-bottom:8px">' +
         [['stock','股票'],['fund','基金'],['estate','房产']].map(t =>
-          '<button class="skbtn' + (INV_TAB===t[0] ? ' probing' : '') + '" onclick="INV_TAB=\'' + t[0] + '\'; INV_SEL=null; renderAll()">' + t[1] + '</button>').join('') +
+          '<button class="skbtn' + (INV_TAB===t[0] ? ' probing' : '') + '" onclick="setInvTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('') +
       '</div>' +
       '<div class="mktline">' +
         (INV_TAB === 'estate'
@@ -7466,6 +7476,14 @@ function startBoxRain(){
   $('#rainMask').classList.remove('hide');
   sfx('rare');
 }
+/* 真机上 window 可能 undefined（基础库 3.x 只读且为空），离屏/测试环境也只挂了 globalThis，
+   统一从这里取 Canvas 包裹雨接口，避免一面走 DOM 一面看 API 的错位判断 */
+function rainApi(){
+  try {
+    const w = (typeof window !== 'undefined' && window && window.__rainAPI);
+    return w || globalThis.__rainAPI || null;
+  } catch(e){ return null; }
+}
 function rainGo(){
   if(!RAIN || RAIN.phase !== 'wait') return;
   RAIN.phase = 'rain';
@@ -7475,22 +7493,31 @@ function rainGo(){
   let spawned = 0;
   const iv = setInterval(function(){
     if(!RAIN){ clearInterval(iv); return; }
-    if(spawned >= total){ clearInterval(iv); RAIN.allSpawned = true; return; }
     spawnRainBox(); spawned++;
+    if(spawned >= total){ clearInterval(iv); RAIN.allSpawned = true; }   /* 最后一盒落地当帧就置位，不再多等一拍 760ms */
   }, 760);
-  /* 实时监测：最后一盒落出屏幕/被接住的瞬间立即结算，不再死等定时器 */
+  /* 实时监测：最后一盒落出屏幕/被接住的瞬间立即结算，不再死等定时器。
+     小游戏（Canvas 覆盖层）没有 .rain-box DOM，document.querySelector 会返回兜底桩对象（truthy），
+     旧写法 !querySelector(...) 恒为 false → watcher 永远不结算，玩家得干等最后的兜底 setTimeout。
+     Canvas 模式只看 __rainAPI.done()，H5 模式才看 DOM。 */
   const watcher = setInterval(function(){
     if(!RAIN){ clearInterval(watcher); return; }
     if(RAIN.phase !== 'rain') return;
-    if(RAIN.allSpawned && !document.querySelector('.rain-box:not(.got)') && (!window.__rainAPI || !window.__rainAPI.done())){
+    if(!RAIN.allSpawned) return;
+    const api = rainApi();
+    const fxMode = !!api;
+    const fxLeft = fxMode && !api.done();
+    const domLeft = !fxMode && !!document.querySelector('.rain-box:not(.got)');
+    if(!fxLeft && !domLeft){
       clearInterval(watcher); rainEnd();
     }
-  }, 280);
+  }, 200);
   setTimeout(rainEnd, total * 760 + 7000);   /* 兜底：防止后台标签页动画暂停导致监测失效 */
 }
 function spawnRainBox(){
   /* V5.01 小游戏接入：有下落动画钩子就交给 Canvas 覆盖层 */
-  if(typeof window !== 'undefined' && window.__rainAPI && window.__rainAPI.spawn){ window.__rainAPI.spawn(); return; }
+  const api = rainApi();
+  if(api && api.spawn){ api.spawn(); return; }
   const b = document.createElement('button');
   b.className = 'rain-box';
   b.innerHTML = '<svg viewBox="0 0 100 100" width="40" height="40"><rect x="20" y="32" width="60" height="42" rx="4" fill="#8a6543" stroke="#2e2519" stroke-width="3"/><rect x="15" y="22" width="70" height="13" rx="3" fill="#a67c52" stroke="#2e2519" stroke-width="3"/><rect x="46" y="22" width="8" height="52" fill="#5a4426"/></svg>';
@@ -9747,6 +9774,7 @@ try{ d.IMG=IMG; }catch(e){}
 try{ d.INTRO=INTRO; }catch(e){}
 try{ d.INV_FUND_OPS=INV_FUND_OPS; }catch(e){}
 try{ d.INV_TAB=INV_TAB; }catch(e){}
+try{ d.setInvTab=setInvTab; }catch(e){}
 try{ d.ITEM_CATS=ITEM_CATS; }catch(e){}
 try{ d.ITEM_LORE=ITEM_LORE; }catch(e){}
 try{ d.JUNKS=JUNKS; }catch(e){}

@@ -130,10 +130,11 @@ const fakeEngine = { ctx: noopCtx(), W: 390, H: 780 };
   let hit = false;
   for (let x = 0; x < 390 && !hit; x += 6) for (let y = 0; y < 780 && !hit; y += 6) hit = rain.touch(x, y);
   ck('扫屏能接住包裹并回调 onCatch', hit && caught === 1, 'caught=' + caught);
-  rain.tick(300);
-  ck('接住后 done() 为假（动画播放中）→ 监测器不会提前结算', !rain.done());
-  rain.tick(700);
-  ck('接住动画放完 → done()', rain.done());
+  rain.tick(100);
+  ck('接住后 done() 为假（0.18s 收尾动画还没放完）→ 监测器不会提前结算', !rain.done());
+  rain.tick(200);
+  /* 此时 +1 飘字（0.6s）还没飘完，但箱子已经收尾消失：done() 应立刻为真，不再被飘字多拖 0.4s */
+  ck('箱子收尾消失即 done()，不等 +1 飘字', rain.done());
 
   const spawnRainBox = get('spawnRainBox');
   const c0 = rain.count();
@@ -145,8 +146,8 @@ const fakeEngine = { ctx: noopCtx(), W: 390, H: 780 };
 /* ========== 3. 包裹雨结算条件（源码静态断言：垫片下 querySelector 撑不起 :not） ========== */
 (function rainWatcher() {
   const src = fs.readFileSync(path.join(__dirname, '../src/game/data.js'), 'utf8');
-  ck('rainGo 监测器接入 __rainAPI.done()', /RAIN\.allSpawned && !document\.querySelector\('\.rain-box:not\(\.got\)'\) && \(!window\.__rainAPI \|\| !window\.__rainAPI\.done\(\)\)\)/.test(src));
-  ck('spawnRainBox 有覆盖层守卫', src.indexOf('window.__rainAPI && window.__rainAPI.spawn') > 0);
+  ck('rainGo 监测器接入 rainApi().done()', /const api = rainApi\(\);[\s\S]{0,160}const fxLeft = fxMode && !api\.done\(\)/.test(src));
+  ck('spawnRainBox 走 rainApi() 覆盖层守卫', /const api = rainApi\(\);\s*if\(api && api\.spawn\)\{ api\.spawn\(\); return; \}/.test(src) && /function rainApi\(\)/.test(src));
   ck('celebrate 有覆盖层守卫', src.indexOf('window.__fxBurst') > 0);
 })();
 
