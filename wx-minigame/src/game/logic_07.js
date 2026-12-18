@@ -57,7 +57,7 @@ var AGGRO = 0.38;                 /* 你举牌他跟的概率（基础） */
    不挂钩子的每一次加钱扣钱——那样旧玩法（拆包裹、卖库房、日票）
    直接改 S.money 的路径全都漏记。改成睡一觉结一次账：
    今天的钱减昨天的钱，正的进账、负的支出，什么路径都逃不掉。 */
-G.on('day', function(){
+function ledgerFlush(){
   try{
     if(!B.ready) return;
     var L = B.state('ledger');
@@ -66,10 +66,10 @@ G.on('day', function(){
     var d = now - L.snap;
     if(d > 0) L.in = (L.in||0) + d;
     else if(d < 0) L.out = (L.out||0) - d;
-    L.snap = now;
-    B.save();
+    if(d !== 0){ L.snap = now; B.save(); }
   }catch(e){ console.error('[rival:ledger]', e); }
-});
+}
+G.on('day', ledgerFlush);
 
 /* ===================== 弹窗排队：等前面的说完 ===================== */
 function whenClear(fn, tries){
@@ -311,6 +311,7 @@ function injectTeach(hall, title, text){
    页面里不再塞「玩法手册」「账房」整卡：手册入口在小院「屋里」，账房在这里。 */
 window.openLedgerPanel = function(){
   try{
+    ledgerFlush();   /* 先结当日现金变动，账房打开就能看到最新累计 */
     var r = state(), s = lotState() || {}, L = B.state('ledger');
     var c = B.state('chen');
     var bonds = (B.state('fate').bonds || {});
@@ -330,6 +331,7 @@ window.openLedgerPanel = function(){
         '<p class="sub" style="margin:8px 0 0">交情：' + (bl.length ? bl.join('、') : '还没记下谁的人情') + '</p>' +
         '<p class="sub" style="margin:4px 0 0">老陈：' + (c.met ? '认识了' + (c.lv||0) + ' 分交情' + ((c.lv||0) >= 2 ? '，肯给你递话' : '') : '还没通过姓名') +
           ' · 老周：' + (r.met ? (r.peace ? '和了，面子上过得去' : '结着' + r.grudge + ' 分怨') + '，你 ' + r.wins + ' 胜 ' + r.losses + ' 负' : '还没照过面') + '</p>' +
+        (s.unlocked ? '' : '<p class="sub" style="margin:4px 0 0">拍下批次 / 流拍让手 / 冷场捡漏是整批拍卖的账，净资产满 3 万、老陈带你开张后才开始记。</p>') +
       '</div></div>' +
       '<button class="btn ghost" style="margin-top:10px" onclick="closeMask()">合上</button>'
     );

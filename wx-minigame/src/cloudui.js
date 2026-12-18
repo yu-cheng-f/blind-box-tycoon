@@ -70,7 +70,7 @@ function createCloudUI(engine, Cloud, opts) {
     ctx.strokeStyle = '#4a3f2e'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(px, card.y + 50); ctx.lineTo(card.x + card.w - 20, card.y + 50); ctx.stroke();
 
-    txt('服务器：' + Cloud.state.host, px, card.y + 62, '#b9ae96', 12);
+    txt('服务器：' + (Cloud.state.host || '未配置（本地存档）'), px, card.y + 62, '#b9ae96', 12);
     txt('状态：' + status, px, card.y + 84, Cloud.state.online ? '#8fd39a' : '#d9a15e', 13, true);
     txt('账号：' + (Cloud.state.user ? Cloud.state.user.name : '未登录（本地档照玩）'), px, card.y + 106, '#b9ae96', 12);
     txt(info, px, card.y + 130, '#cfc8ba', 12);

@@ -21,6 +21,15 @@ function createRank(engine, opts) {
   opts = opts || {};
   var ctx = engine.ctx, W = engine.W, H = engine.H;
   var DPR = opts.dpr || 2;
+  /* 开发者工具里 getFriendCloudStorage 不回调、sharedCanvas 也画不出东西，
+     主域直接给中文提示，避免弹窗里一片空白（真机登录后走开放数据域） */
+  var IS_DEVTOOLS = (function () {
+    try {
+      if (typeof wx === 'undefined' || typeof wx.getSystemInfoSync !== 'function') return false;
+      var si = wx.getSystemInfoSync();
+      return !!(si && si.platform === 'devtools');
+    } catch (e) { return false; }
+  })();
   var getScore = opts.getScore || function () { return 0; };
   var getDay = opts.getDay || function () { return 0; };
   var navH = opts.navH || 58;
@@ -182,11 +191,11 @@ function createRank(engine, opts) {
     var sig = inner.w + 'x' + inner.h;
     if (sig !== lastSize) {
       lastSize = sig;
-      if (ctxOfOpenData()) post({ type: 'show', w: inner.w, h: inner.h, dpr: DPR });
+      if (!IS_DEVTOOLS && ctxOfOpenData()) post({ type: 'show', w: inner.w, h: inner.h, dpr: DPR });
     }
 
-    /* 内容区：开放数据域的 sharedCanvas 直接贴过来 */
-    if (shared) {
+    /* 内容区：开放数据域的 sharedCanvas 直接贴过来；开发者工具里直接给提示 */
+    if (shared && !IS_DEVTOOLS) {
       try {
         ctx.fillStyle = '#17110a';
         ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
@@ -195,9 +204,15 @@ function createRank(engine, opts) {
     } else {
       var cx0 = card.x + card.w / 2;
       var cy0 = card.y + card.h / 2;
-      label('好友榜不可用', cx0, cy0 - 22, '#cfc8ba', 14, true, 'center');
-      label('开发者工具需正式 AppID', cx0, cy0 + 2, '#8f8a80', 11, false, 'center');
-      label('真机预览即可正常拉取', cx0, cy0 + 20, '#8f8a80', 11, false, 'center');
+      if (IS_DEVTOOLS) {
+        label('好友榜需真机查看', cx0, cy0 - 24, '#cfc8ba', 14, true, 'center');
+        label('开发者工具里拉不到好友数据', cx0, cy0 + 2, '#8f8a80', 11, false, 'center');
+        label('手机扫码预览即可正常显示', cx0, cy0 + 22, '#8f8a80', 11, false, 'center');
+      } else {
+        label('好友榜不可用', cx0, cy0 - 22, '#cfc8ba', 14, true, 'center');
+        label('开发者工具需正式 AppID', cx0, cy0 + 2, '#8f8a80', 11, false, 'center');
+        label('真机预览即可正常拉取', cx0, cy0 + 20, '#8f8a80', 11, false, 'center');
+      }
     }
 
     label('点击空白处关闭', W / 2, card.y + card.h + 18, '#6f6a60', 10, false, 'center');

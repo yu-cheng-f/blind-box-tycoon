@@ -607,8 +607,12 @@ function createEngine(canvas) {
          网页版是用 offsetHeight 现算的，Canvas 里量不到，改成用洞的矩形推。 */
       if (s._below) {
         const a = s._below;
-        const below = a.top + a.h + 14;
-        y = (below + h2 <= ph - 12) ? below : Math.max(12, a.top - 14 - h2);
+        /* tutTrack 会把坐标回写成 '339.9px' 这种字符串，直接相加会变成字符串拼接，
+           below<=ph-12 恒为 false、aTop-14-h2 算成 NaN，气泡掉到屏幕最顶上。
+           这里先统一转成数值。 */
+        const aTop = parseFloat(a.top) || 0, aH = parseFloat(a.h) || 0;
+        const below = aTop + aH + 14;
+        y = (below + h2 <= ph - 12) ? below : Math.max(12, aTop - 14 - h2);
         x = 14;
       }
       c._x = x || 0;
@@ -1091,7 +1095,11 @@ function createEngine(canvas) {
     sliderAt(x, y) {
       for (let i = sliders.length - 1; i >= 0; i--) {
         const n = sliders[i];
-        if (x >= n._x - 8 && x <= n._x + n._w + 8 && y >= n._y - 8 && y <= n._y + n._h + 8) return n;
+        /* 触摸坐标是屏幕绝对坐标，节点 _x/_y 只是相对父容器；
+           顶栏音量条嵌在右列里，用相对坐标判命中会整条落在屏幕外，拖不动 */
+        const sx = n._ax != null ? n._ax : n._x;
+        const sy = n._ay != null ? n._ay : n._y;
+        if (x >= sx - 8 && x <= sx + n._w + 8 && y >= sy - 8 && y <= sy + n._h + 8) return n;
       }
       return null;
     },

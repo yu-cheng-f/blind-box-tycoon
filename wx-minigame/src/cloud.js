@@ -21,7 +21,8 @@ var state = {
 };
 
 function cfg(host) {
-  if (host) state.host = String(host).replace(/\/+$/, '');
+  /* 传空串表示关闭云端（开发者工具/未配置）：明确允许，不能沿用默认值 */
+  if (host !== undefined && host !== null) state.host = String(host).replace(/\/+$/, '');
   try { state.token = wx.getStorageSync(TOKEN_KEY) || null; } catch (e) {}
   try { state.user = wx.getStorageSync(USER_KEY) || null; } catch (e) {}
   return state;
@@ -29,6 +30,12 @@ function cfg(host) {
 
 /* 统一请求：4xx 提示用户改、5xx 提示重试、网络失败回调 err（触发离线降级） */
 function request(method, path, data, cb) {
+  if (!state.host) {
+    state.online = false;
+    state.lastErr = '未配置云端地址';
+    cb && cb({ type: 'network', msg: '云端未配置，已用本地存档' });
+    return;
+  }
   var url = state.host + path;
   var header = { 'content-type': 'application/json' };
   if (state.token) header.Authorization = 'Bearer ' + state.token;

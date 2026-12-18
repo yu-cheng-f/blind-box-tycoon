@@ -195,7 +195,18 @@ const rank = Rank.createRank(engine, {
 });
 
 /* ---------- 云同步（F12）：本地优先，后端连不上照玩 ---------- */
-Cloud.cfg('http://127.0.0.1:8000');
+/* 开发者工具里 127.0.0.1 会被「request 合法域名」校验拦下来，控制台刷红错。
+   当前为答辩联调本地后端，已注释掉开发者工具的空地址降级，直连本地 8000 端口。
+   使用前必须在「详情→本地设置」勾选「不校验合法域名、web-view、TLS 版本以及 HTTPS 证书」，
+   否则会重新出现合法域名红错。真机需备案 HTTPS 域名。 */
+(function () {
+  var host = 'http://127.0.0.1:8000';
+  try {
+    // var si = wx.getSystemInfoSync && wx.getSystemInfoSync();
+    // if (si && si.platform === 'devtools') host = '';
+  } catch (e) {}
+  Cloud.cfg(host);
+})();
 /* 逻辑层（wxGo/doLogin/doReg）拿不到模块，这里挂一份供登录时后台换 openid / 建云端账号。
    连不上就静默失败——本地存档永远是主档。 */
 globalThis.__cloudApi = Cloud;
@@ -267,6 +278,9 @@ function deepSig(e) {
     /* 类名也要进签名：登录⇄注册是靠 toggle('hide') 切的，只看文字不会重建，
        结果就是「点了去注册，界面纹丝不动」 */
     s += '\u0003' + ((n._cls && n._cls.join('.')) || '');
+    /* V8.0.12 顶栏音乐按钮切的是 #bgmBar 的内联 display（关→滑条展开），
+       类名/文字都不变，不进签名的话缓存命中毒旧树，滑条永远出不来 */
+    s += '\u0004' + ((n.style && n.style.display) || '');
     s += '\u0002' + (n._text || n.text || '');
     (n.children || []).forEach(walk);
   })(e);
@@ -642,7 +656,9 @@ wx.onTouchStart(function (e) {
 wx.onTouchMove(function (e) {
   const t = e.changedTouches[0];
   if (sDrag) {
-    const k = Math.max(0, Math.min(1, (t.clientX - sDrag._x - 10) / Math.max(1, sDrag._w - 20)));
+    /* 滑条 _x 是相对父容器坐标，拖动换算要用屏幕绝对坐标 _ax，否则一碰就跳满格或不动 */
+    const baseX = sDrag._ax != null ? sDrag._ax : sDrag._x;
+    const k = Math.max(0, Math.min(1, (t.clientX - baseX - 10) / Math.max(1, sDrag._w - 20)));
     if (sDrag.s.onInput) sDrag.s.onInput(k);
     return;
   }

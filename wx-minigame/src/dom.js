@@ -1048,6 +1048,23 @@ function createDocument(G) {
       if (el.parent && el.parent._cls && el.parent._cls.indexOf('ai-face') >= 0) {
         S.width = 84; S.height = 84;
       }
+      /* 包裹池格子里的箱子图：父级 .boxico 是 60×60 方框，但图本身没写宽高，
+         会吃下面的 340 兜底被撑成大图，冲出方框互相重叠、压住价格标签。
+         这里钉死 60×60 并居中裁切（cover），让箱子规规矩矩待在圆角框里。 */
+      if (el.parent && el.parent._cls && el.parent._cls.indexOf('boxico') >= 0) {
+        S.width = 60; S.height = 60; S.fit = 'cover'; S.borderRadius = 6;
+      }
+      /* 列表缩略图：网页版 .mini img{30×30 object-fit:cover;border-radius:6px}。
+         画卷类 art 走 <img class="photo"> 没有 class 尺寸映射，缺这条会落到
+         340 兜底并被原图比例拉高，整幅画冲出列表、把「出售/捐赠」挤出屏外。 */
+      if (el.parent && el.parent._cls && el.parent._cls.indexOf('mini') >= 0) {
+        S.width = 30; S.height = 30; S.fit = 'cover'; S.borderRadius = 6;
+      }
+      /* 藏品三选一主图（.big-illo）：92×92 方框会把竖长画卷压扁；改成只钉高度，
+         宽度交给 ui.js 按原图真实比例反推，画卷/方图都不变形、也不会撑破弹层 */
+      if (el._cls && el._cls.indexOf('big-illo') >= 0) {
+        delete S.width; S.height = 112; S.borderRadius = 8;
+      }
       const node = mk('img', S);
       const src = el.attrs.src || '';
       /* 只在宽高都没给时兜底 340 上限；换装立绘这类只写 style="height:78px" 的图
@@ -1446,7 +1463,10 @@ function createDocument(G) {
         if (k.s && k.s._tip) tip = k;
       });
       if (hole && tip && hole.s.top != null && hole.s.height != null) {
-        tip.s._below = { top: hole.s.top, h: hole.s.height };
+        /* 转成数值再存：tutTrack 回写的是 '339.9px' 这类字符串，
+           带着字符串进 _below 会让气泡定位算成 NaN 掉到屏幕顶上 */
+        const hTop = parseFloat(hole.s.top), hH = parseFloat(hole.s.height);
+        tip.s._below = { top: isFinite(hTop) ? hTop : 0, h: isFinite(hH) ? hH : 0 };
       }
     }
     return cn;

@@ -133,7 +133,7 @@ r = p2.add_run('箱中有宝——微信小游戏模拟经营'); set_cn_font(r, 
 p3 = doc.add_paragraph(); p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
 r = p3.add_run('开发文档'); set_cn_font(r, '黑体', 22, True)
 for _ in range(6): doc.add_paragraph()
-for line in ['课程名称：移动项目开发（2026—2027）', '班　级：____________', '学　号：____________', '姓　名：____________', '日　期：2026 年 12 月']:
+for line in ['课程名称：移动项目开发（2026—2027）', '班　级：数科 242', '学　号：2024210222049', '姓　名：方辰瑜', '日　期：2026 年 12 月']:
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = p.add_run(line); set_cn_font(r, '宋体', 14)
 doc.add_page_break()
@@ -311,9 +311,9 @@ cover_html = '''
   <div class="cover-doc">开发文档</div>
   <div class="cover-info">
     <p>课程名称：移动项目开发（2026—2027）</p>
-    <p>班　级：____________</p>
-    <p>学　号：____________</p>
-    <p>姓　名：____________</p>
+    <p>班　级：数科 242</p>
+    <p>学　号：2024210222049</p>
+    <p>姓　名：方辰瑜</p>
     <p>日　期：2026 年 12 月</p>
   </div>
 </div>

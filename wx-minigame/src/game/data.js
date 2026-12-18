@@ -1852,6 +1852,10 @@ function newGame(opts){
   applyEconParam();                             /* V4.47：?econ=rich / ?econ=balanced 直接指定手感 */
   const _fd = FORTUNES.find(function(x){ return x.k === S.fortune.k; });
   if(_fd) S.money = Math.round(START_MONEY * _fd.cash);
+  /* V8.0.12 账本基准：从开局现金起算。旧逻辑第一次打烊才建基准，
+     第 1 天的进账/支出会被整段漏掉，账房一直显示 0。 */
+  S.mods = S.mods || {};
+  S.mods.ledger = { snap: S.money, in: 0, out: 0 };
   /* 新开一局：市场上不该留着上一局的退市、戴帽记录 */
   S.secPrev = {};   /* V4.93 新局昨收基准重建：新档不走旧档迁移段，缺它首日看板恒 0.00% */
   if(typeof ALL_SEC !== 'undefined') ALL_SEC.forEach(function(x){
@@ -1874,6 +1878,11 @@ function resumeGame(){
   const sv = loadGame();
   if(!sv){ newGame(); return; }
   S = sv;
+  /* V8.0.12 旧档迁移：没有账本基准的，以当前现金为起点，之后正常累计 */
+  if(S && (typeof S === 'object')){
+    S.mods = S.mods || {};
+    if(!S.mods.ledger || typeof S.mods.ledger.snap !== 'number') S.mods.ledger = { snap: S.money | 0, in: 0, out: 0 };
+  }
   applyEconParam();   /* V4.47：带 ?econ=rich 打开旧档，也照样切过去 */
   /* V4.53：这三行以前会「吃掉」一笔钱和一件货——
      ① S.auction=null：拍卖中途退出/刷新，场子没了，而那件拍品的 used 已经存进档，等于凭空作废；
@@ -3676,7 +3685,9 @@ function collectModal(o){
   flash('藏品三选一 · ' + (o.from || '开箱'),
     /* 主图居中放大：原来 58px 贴左上角，稀有度标签掉在它下面，整块像没排过 */
     '<div class="center" style="margin:2px 0 6px">' +
-      String(o.art || '').replace('class="illo', 'class="illo big-illo') + '</div>' +
+      /* V8.0.14：画卷走 photo 图（<img class="photo">），原来只替换 class="illo，
+         photo 图挂不上大图尺寸，落到 340 兜底按原图比例撑满整屏、冲出弹层 */
+      String(o.art || '').replace(/class="(illo|photo)\b/, 'class="$1 big-illo') + '</div>' +
     '<div class="center" style="margin:6px 0 2px">' + (o.gradeTag || '<span class="tag y">' + o.name + '</span>') + '</div>' +
     '<div class="center" style="font-size:15px;margin-top:4px"><b>' + o.name + '</b></div>' +
     (o.meta || '') +
@@ -5167,7 +5178,7 @@ function tutPaint(){
     '</div>' +
     '<button class="tut-skip" onclick="tutSkip()">跳过指引</button>';
   const tip = el.querySelector('.tut-tip');
-  const th = tip ? tip.offsetHeight : 110;
+  const th = (tip && tip.offsetHeight) || 110;
   let ty;
   if(y + h + 14 + th <= window.innerHeight - 12) ty = y + h + 14;                       /* 目标下方放得下 */
   else if(y - 14 - th >= 64) ty = y - 14 - th;                                          /* 放上方 */
@@ -6633,6 +6644,10 @@ function renderInvest(){
   });
   let html =
     '<div class="disclaim">免责提示：本模块所有标的、行情、新闻均为程序算法虚构生成，仅游戏娱乐模拟，不对应现实证券市场，不构成任何现实投资建议。</div>' +
+    (DEMO_UNLOCK_INVEST
+      ? '<div class="notice" style="margin-top:8px"><p class="sub" style="color:#d8b45c;font-weight:bold">测试模式 · 交易所已临时开放</p>' +
+        '<p class="sub">正式版需走完 6 张城市地图、净资产达到 15 万才解锁。此处为答辩演示提前开放，方便直接查看页面。</p></div>'
+      : '') +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">' +
       '<div><span class="sub">持仓总市值</span><div class="money" style="font-size:22px" id="hold-val">' + money(totHold) + '</div></div>' +
       '<div style="text-align:right"><span class="sub">今日 <span id="day-chg" style="color:' + (dayChg>=0?'#c8543f':'#5d8a6b') + '">' + (dayChg>=0?'+':'') + dayChg.toFixed(2) + '%</span></span>' +
@@ -9163,8 +9178,8 @@ function bootSkip(mode){
 
 function resetGame(){
   flash('重新开始', '<p class="sub center">这局进度已自动存在槽 ' + ((typeof S._slot === 'number' ? S._slot : curSlot()) + 1) + '，不会丢。<br>想另开一间仓库，还是去存档列表看看？</p>' +
-    '<button class="btn" onclick="closeMask();showBoot(&#39;create&#39;)">另开一间新仓库</button>' +
-    '<button class="btn ghost" onclick="closeMask();showBoot(&#39;pick&#39;)">查看三个存档位</button>' +
+    '<button class="btn" onclick="closeMask();showBoot(\'create\')">另开一间新仓库</button>' +
+    '<button class="btn ghost" onclick="closeMask();showBoot(\'pick\')">查看三个存档位</button>' +
     '<button class="btn ghost" onclick="closeMask()">取消</button>');
 }
 function resetGo(){
