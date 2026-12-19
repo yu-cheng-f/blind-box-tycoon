@@ -1445,18 +1445,24 @@ function createDocument(G) {
         const rc = kids[1].c;
         const snds = rc.filter(function (k) { return k.t === 'btn' && k.s && k.s.borderRadius === 20; });
         if (snds.length >= 2) {
-          const rowKids = [], rest = [];
+          const rowKids = [], rest = [], bars = [];
           rc.forEach(function (k) {
             if ((k.t === 'btn' && k.s && k.s.borderRadius === 20) ||
                 (k.t === 'col' && (!k.c || !k.c.length))) {
               if (k.s) { k.s.marginTop = 0; k.s.marginLeft = 0; }
               if (k.s) k.s.align = 'center';
               rowKids.push(k);
+            } else if (k.t === 'slider') {
+              /* 音量滑条挪到三个按钮的下面：原来它落在 rest 里，被 rest.concat([btnRow])
+                 排在按钮行上方，压着「净资产」那行。展开态是 slider 节点，单独挑出来
+                 放到 btnRow 之后；收起态仍是空 col、随按钮一起进 rowKids，不占位。 */
+              if (k.s) { k.s.align = 'right'; k.s.marginLeft = 0; }
+              bars.push(k);
             } else rest.push(k);
           });
           if (rowKids.length >= 2) {
             const btnRow = h('row', { dir: 'row', gap: 6, justify: 'right', alignItems: 'center', marginTop: 6 }, rowKids);
-            kids[1].c = rest.concat([btnRow]);
+            kids[1].c = rest.concat([btnRow], bars);
           }
         }
       }
